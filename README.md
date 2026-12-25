@@ -1,2 +1,7 @@
 # Adaptive-SDR-Pro
-Advanced AI-driven SDR wireless communication research platform
+
+Personal SDR research platform targeting two USRP B210 radios and a unified bidirectional application.
+
+Development takes place on `develop`. Hardware-tested releases belong on `main`.
+
+This repository currently contains architecture scaffolding only. See ROADMAP.md.

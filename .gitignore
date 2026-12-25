@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# SDR local artifacts and secrets
+*.c64
+*.cf32
+*.iq
+*.key
+*.pem
+*.zip
+/datasets/raw/
+/captures/
+/configs/local/
