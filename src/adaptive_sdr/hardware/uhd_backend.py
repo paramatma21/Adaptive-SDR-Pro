@@ -30,6 +30,7 @@ class UHDBackend:
         self.config = config
         try:
             self.device = uhd.usrp.MultiUSRP("serial=" + config.serial)
+            tx_config = config.tx_settings()
             for c in config.channels:
                 self.device.set_rx_rate(config.sample_rate, c)
                 self.device.set_rx_freq(uhd.types.TuneRequest(config.frequency_hz), c)
@@ -39,11 +40,13 @@ class UHDBackend:
                 if config.antenna:
                     self.device.set_rx_antenna(config.antenna, c)
                 if self.allow_tx:
-                    self.device.set_tx_rate(config.sample_rate, c)
-                    self.device.set_tx_freq(uhd.types.TuneRequest(config.frequency_hz), c)
-                    self.device.set_tx_gain(config.gain_db, c)
-                    if config.bandwidth_hz is not None:
-                        self.device.set_tx_bandwidth(config.bandwidth_hz, c)
+                    self.device.set_tx_rate(tx_config.sample_rate, c)
+                    self.device.set_tx_freq(uhd.types.TuneRequest(tx_config.frequency_hz), c)
+                    self.device.set_tx_gain(tx_config.gain_db, c)
+                    if tx_config.bandwidth_hz is not None:
+                        self.device.set_tx_bandwidth(tx_config.bandwidth_hz, c)
+                    if tx_config.antenna:
+                        self.device.set_tx_antenna(tx_config.antenna, c)
             args = uhd.usrp.StreamArgs("fc32", "sc16")
             args.channels = list(config.channels)
             self.rx = self.device.get_rx_stream(args)
