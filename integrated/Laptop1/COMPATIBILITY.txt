@@ -1,7 +1,0 @@
-Tested development configuration (from prior project logs):
-Windows 11 x64; Python 3.12.9 radioconda; GNU Radio 3.10.12; UHD 4.8.0; USB 3.0 B210.
-Conda environment packages were NOT supplied to ChatGPT and are NOT in this initial ZIP.
-GUI: Python Tkinter; code: numpy, scipy, gnuradio, GNU Radio UHD; live modem in Python.
-Use official Radioconda installer on a new Windows computer OR pack the donor environment using BUILD_PORTABLE_RUNTIME.ps1.
-Even with a packed runtime, Windows B210 WinUSB driver must be installed per PC.
-Different versions may need troubleshooting.
