@@ -1,0 +1,42 @@
+REAL USRP HARDWARE TEST CHECKLIST — MUST BE RUN ON BOTH LAPTOPS
+================================================================
+
+STATUS: NOT HARDWARE VERIFIED BY THIS PACKAGE'S BUILDER.
+
+BEFORE ANY TRANSMISSION:
+- Laptop 1: B210 USB serial 36C3FB3, TX antenna on TX/RX, feedback RX on RX2.
+- Laptop 2: B210 USB serial 36C3FE5, data RX on RX2, feedback TX on TX/RX.
+- Each B210 needs USB 3.0, compatible Windows UHD driver and radioconda.
+- Use antennas suitable for the selected frequency. Observe local RF rules.
+- Both data frequencies identical (default 2.450 GHz); both feedback
+  frequencies identical (default 2.460 GHz). Keep antennas separated from
+  each other to avoid receiver overload; never transmit into an unconnected
+  TX/RX port or a mismatched load.
+
+FIRST TEST:
+1. Run CHECK_THIS_PC.bat on BOTH. Both should print hash/import PASS.
+2. Start Laptop 2 RX_GUI.py and click Start Receiving.
+3. Start Laptop 1 TX_GUI.py, select a 10-50 kB JPG, choose BPSK.
+4. Watch RX show valid frame and packets. TX should receive valid feedback.
+5. Pass only when Laptop 2 says exact SHA-256 verified, and Laptop 1
+   confirms matching receiver completion (not just START or partial packets).
+
+NEXT TESTS: Repeat with the SAME JPG using QPSK and 16-QAM. Then MP3 and
+MP4 media, using EACH of BPSK, QPSK, 16-QAM. Compare SHA-256, open the
+received files, and record mode/frequency/SNR/packet counts for each run.
+
+AI MODE: Use AI Automatic, ensure controller loads (not BPSK fallback),
+observe valid feedback and modulation selection with reasons. Do not force
+higher modulation to claim a switch.
+
+IDENTITY: UHD local detection is separate from remote identity reported in
+verified RF metadata. The remote serial is NOT cryptographically proven.
+Two-way link confirmed only if valid session-matched receiver feedback is
+successfully decoded by Laptop 1; RX needs acknowledgement for reverse proof.
+
+IMPORTANT: In noisy 16-QAM transfers, cross-capture combining can only reuse
+copies of the exact same short frame; large-file repairs may require full
+packet retransmission. Do NOT claim full hardware reliability until tested.
+
+IF NOT WORKING: Copy logs and the current failed RX capture for debugging.
+Do not overwrite your old working installation; test these in fresh folders.

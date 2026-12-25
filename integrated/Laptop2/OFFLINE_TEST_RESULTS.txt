@@ -1,0 +1,21 @@
+OFFLINE CHECK RESULTS (22 DECEMBER 2026) — NO PHYSICAL USRP WAS USED
+================================================================
+
+Both paired source-code configurations were exercised in a simulated radio
+link (real TX/RX Python link/modem/metadata modules; virtual radio captures,
+channels, feedback, time scheduling, noise/CFO). All 9 media/modulation cases
+passed the end-to-end timed model with each of the two specialized modems.
+
+Actual, valid small files created with FFmpeg were also tested for:
+ JPEG image x BPSK/QPSK/16-QAM = 3/3
+ MP3 audio  x BPSK/QPSK/16-QAM = 3/3
+ MP4 video  x BPSK/QPSK/16-QAM = 3/3
+All recovered bytes exactly, SHA-256 passed, and FFprobe recognized each.
+
+GUI self-tests: TX 53 PASS / 0 FAIL; RX 36 PASS / 0 FAIL.
+Offline RX test for clean 3-modulation decoding + a deliberate SHA mismatch:
+2 tests passed.
+
+Project file integrity checked after archive creation. These results do NOT
+prove real USRP tuning, wireless reception, real GUI display on Windows, or
+actual 16-QAM operation over antennas. Test on both physical B210s first.
