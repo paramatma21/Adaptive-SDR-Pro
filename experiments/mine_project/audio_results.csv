@@ -1,0 +1,6 @@
+﻿noise_voltage,snr_db,ai_prediction,modulation,status,packets,attempts,retransmissions,crc_failures,split_events,delivered_packets,sha256_match,run_folder,error
+0.05,25.9691,64QAM,64QAM,PASS,47,47,0,0,0,47,True,C:\Users\rahul\OneDrive\Desktop\mine project\adaptive_runs\packet_arq_20261121_193312_300975\noise_0.050_64QAM,
+0.1,19.9484,16QAM,16QAM,PASS,47,47,0,0,0,47,True,C:\Users\rahul\OneDrive\Desktop\mine project\adaptive_runs\packet_arq_20261121_193312_300975\noise_0.100_16QAM,
+0.2,13.9275,QPSK,QPSK,PASS,47,47,0,0,0,47,True,C:\Users\rahul\OneDrive\Desktop\mine project\adaptive_runs\packet_arq_20261121_193312_300975\noise_0.200_QPSK,
+0.3,10.4055,QPSK,BPSK,PASS,47,47,0,0,0,47,True,C:\Users\rahul\OneDrive\Desktop\mine project\adaptive_runs\packet_arq_20261121_193312_300975\noise_0.300_BPSK,
+0.4,7.9065,BPSK,BPSK,PASS,47,193,136,136,10,57,True,C:\Users\rahul\OneDrive\Desktop\mine project\adaptive_runs\packet_arq_20261121_193312_300975\noise_0.400_BPSK,
