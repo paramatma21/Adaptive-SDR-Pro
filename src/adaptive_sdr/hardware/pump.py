@@ -1,6 +1,6 @@
 """Dedicated producer/consumer pump for one TDD direction at a time."""
 from queue import Queue, Empty, Full
-from threading import Event, Thread
+from threading import Event, Thread, Lock
 import numpy as np
 
 
@@ -14,6 +14,8 @@ class StreamPump:
         self.timeout = timeout
         self.queue = Queue(capacity)
         self.stop_event = Event()
+        self.draining = Event()
+        self.submit_lock = Lock()
         self.thread = None
         self.error = None
         self.samples = 0
@@ -35,6 +37,8 @@ class StreamPump:
                     try:
                         x = self.queue.get(timeout=self.timeout)
                     except Empty:
+                        if self.draining.is_set():
+                            break
                         continue
                     offset = 0
                     while offset < x.shape[1] and not self.stop_event.is_set():
@@ -76,17 +80,26 @@ class StreamPump:
         x = np.asarray(samples, dtype=np.complex64)
         if x.shape != (len(self.session.config.channels), self.block) or not np.isfinite(x).all():
             raise ValueError("invalid TX block")
-        self.queue.put_nowait(x.copy())
+        with self.submit_lock:
+            self._check('tx')
+            if self.draining.is_set():
+                raise RuntimeError('TX queue is draining')
+            self.queue.put_nowait(x.copy())
 
     def read(self):
         self._check("rx")
         return self.queue.get(timeout=self.timeout)
 
-    def close(self):
-        self.stop_event.set()
+    def close(self, *, drain=True):
+        with self.submit_lock:
+            if drain and self.direction == 'tx':
+                self.draining.set()
+            else:
+                self.stop_event.set()
         if self.thread is not None:
             self.thread.join(timeout=5)
             if self.thread.is_alive():
+                self.stop_event.set()
                 raise TimeoutError("pump did not stop")
         if self.error is not None:
             raise RuntimeError("stream pump failed") from self.error
