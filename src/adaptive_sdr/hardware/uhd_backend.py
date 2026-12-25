@@ -92,6 +92,26 @@ class UHDBackend:
             self.tx_events[name] = self.tx_events.get(name, 0) + 1
         return events
 
+    def readback(self):
+        """Read actual device settings without enabling RF transmission."""
+        if self.device is None:
+            raise RuntimeError("device not open")
+        result = {}
+        for direction in ("rx", "tx"):
+            if direction == "tx" and self.tx is None:
+                continue
+            result[direction] = {}
+            for channel in self.config.channels:
+                values = {}
+                for key, suffix in (("frequency_hz", "freq"),
+                                    ("sample_rate", "rate"),
+                                    ("gain_db", "gain"),
+                                    ("bandwidth_hz", "bandwidth"),
+                                    ("antenna", "antenna")):
+                    values[key] = getattr(self.device, "get_" + direction + "_" + suffix)(channel)
+                result[direction][channel] = values
+        return result
+
     def diagnostics(self):
         return {"rx_errors": self.rx_errors,
                 "rx_overflows": self.rx_overflows,
