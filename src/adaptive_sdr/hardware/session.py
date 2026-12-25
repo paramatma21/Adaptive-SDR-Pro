@@ -52,6 +52,24 @@ class RadioSession:
             self.rx_samples += x.shape[1]
             return x
 
+    def _stream_control(self, name):
+        with self._lock:
+            if not self._open:
+                raise RuntimeError("session closed")
+            getattr(self.backend, name)()
+
+    def start_rx(self):
+        self._stream_control("start_rx")
+
+    def stop_rx(self):
+        self._stream_control("stop_rx")
+
+    def start_tx(self):
+        self._stream_control("start_tx")
+
+    def stop_tx(self):
+        self._stream_control("stop_tx")
+
     def close(self):
         with self._lock:
             if self._open:
