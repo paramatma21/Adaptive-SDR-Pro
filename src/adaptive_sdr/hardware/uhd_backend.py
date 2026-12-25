@@ -14,6 +14,8 @@ class UHDBackend:
         self.tx = None
         self.rx = None
         self.config = None
+        self.tx_events = {}
+        self.tx_short_writes = 0
         self.rx_errors = 0
         self.rx_overflows = 0
         self.rx_timeouts = 0
@@ -66,9 +68,36 @@ class UHDBackend:
         md.start_of_burst = not self._tx_started
         md.end_of_burst = not self._tx_active
         n = self.tx.send(samples, md, timeout)
+        if n < samples.shape[1]:
+            self.tx_short_writes += 1
+        self.poll_tx_events()
         if self._tx_active and n:
             self._tx_started = True
         return n
+
+    def poll_tx_events(self, limit=64):
+        """Drain available asynchronous UHD events without waiting."""
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        if self.tx is None:
+            return {}
+        import uhd
+        md = uhd.types.TXAsyncMetadata()
+        events = {}
+        for _ in range(limit):
+            if not self.tx.recv_async_msg(md, 0.0):
+                break
+            name = str(md.event_code)
+            events[name] = events.get(name, 0) + 1
+            self.tx_events[name] = self.tx_events.get(name, 0) + 1
+        return events
+
+    def diagnostics(self):
+        return {"rx_errors": self.rx_errors,
+                "rx_overflows": self.rx_overflows,
+                "rx_timeouts": self.rx_timeouts,
+                "tx_short_writes": self.tx_short_writes,
+                "tx_events": dict(self.tx_events)}
 
     def start_tx(self):
         if not self.allow_tx or self.tx is None:
