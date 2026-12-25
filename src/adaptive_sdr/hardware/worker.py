@@ -58,6 +58,18 @@ class RadioWorker:
     def receive(self, count, timeout=0.1):
         return self._submit(self.session.receive, count, timeout=timeout)
 
+    def start_rx(self):
+        return self._submit(self.session.start_rx)
+
+    def stop_rx(self):
+        return self._submit(self.session.stop_rx)
+
+    def start_tx(self):
+        return self._submit(self.session.start_tx)
+
+    def stop_tx(self):
+        return self._submit(self.session.stop_tx)
+
     def close(self):
         with self._lock:
             if not self._accepting:
