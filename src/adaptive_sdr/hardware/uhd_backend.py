@@ -15,6 +15,11 @@ class UHDBackend:
         self.rx = None
         self.config = None
         self.rx_errors = 0
+        self.rx_overflows = 0
+        self.rx_timeouts = 0
+        self._rx_active = False
+        self._tx_active = False
+        self._tx_started = False
 
     def open(self, config):
         import uhd
@@ -52,29 +57,84 @@ class UHDBackend:
         import uhd
         if not self.allow_tx or self.tx is None:
             raise PermissionError("RF transmission not enabled")
+        if self._rx_active:
+            raise RuntimeError("stop continuous RX before TX")
         md = uhd.types.TXMetadata()
-        md.start_of_burst = True
-        md.end_of_burst = True
-        return self.tx.send(samples, md, timeout)
+        md.start_of_burst = not self._tx_started
+        md.end_of_burst = not self._tx_active
+        n = self.tx.send(samples, md, timeout)
+        if self._tx_active and n:
+            self._tx_started = True
+        return n
+
+    def start_tx(self):
+        if not self.allow_tx or self.tx is None:
+            raise PermissionError("RF transmission not enabled")
+        if self._rx_active or self._tx_active:
+            raise RuntimeError("stream already active")
+        self._tx_active = True
+        self._tx_started = False
+
+    def stop_tx(self):
+        import uhd
+        if self._tx_active:
+            if self._tx_started:
+                md = uhd.types.TXMetadata()
+                md.end_of_burst = True
+                self.tx.send(np.empty((len(self.config.channels), 0), dtype=np.complex64), md, 0.1)
+            self._tx_active = False
+            self._tx_started = False
+
+    def start_rx(self):
+        import uhd
+        if self.rx is None or self._rx_active or self._tx_active:
+            raise RuntimeError("RX unavailable or stream already active")
+        cmd = uhd.types.StreamCMD(uhd.types.StreamMode.start_cont)
+        cmd.stream_now = True
+        self.rx.issue_stream_cmd(cmd)
+        self._rx_active = True
+
+    def stop_rx(self):
+        import uhd
+        if self._rx_active:
+            cmd = uhd.types.StreamCMD(uhd.types.StreamMode.stop_cont)
+            self.rx.issue_stream_cmd(cmd)
+            self._rx_active = False
 
     def receive(self, count, timeout=0.1):
         import uhd
         if self.rx is None:
             raise RuntimeError("not open")
-        cmd = uhd.types.StreamCMD(uhd.types.StreamMode.num_done)
-        cmd.num_samps = count
-        cmd.stream_now = True
-        self.rx.issue_stream_cmd(cmd)
+        if self._tx_active:
+            raise RuntimeError("stop TX before RX")
+        if not self._rx_active:
+            cmd = uhd.types.StreamCMD(uhd.types.StreamMode.num_done)
+            cmd.num_samps = count
+            cmd.stream_now = True
+            self.rx.issue_stream_cmd(cmd)
         out = np.empty((len(self.config.channels), count), dtype=np.complex64)
         md = uhd.types.RXMetadata()
         n = self.rx.recv(out, md, timeout)
         if md.error_code != uhd.types.RXMetadataErrorCode.none:
             self.rx_errors += 1
+            if md.error_code == uhd.types.RXMetadataErrorCode.overflow:
+                self.rx_overflows += 1
+            if md.error_code == uhd.types.RXMetadataErrorCode.timeout:
+                self.rx_timeouts += 1
             raise RuntimeError(str(md.strerror()))
         return out[:, :n].copy()
 
     def close(self):
-        self.tx = None
-        self.rx = None
-        self.device = None
-        self.config = None
+        try:
+            try:
+                if self._tx_active:
+                    self.stop_tx()
+            finally:
+                if self._rx_active:
+                    self.stop_rx()
+        finally:
+            self._tx_active = self._tx_started = self._rx_active = False
+            self.tx = None
+            self.rx = None
+            self.device = None
+            self.config = None
