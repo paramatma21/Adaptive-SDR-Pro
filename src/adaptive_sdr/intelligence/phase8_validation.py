@@ -168,12 +168,15 @@ def check_junit(path, evidence, require_native=False):
     require(bool(cases), "empty cumulative test result")
     skipped = []
     executed = set()
+    skipped_cases = 0
     for c in cases:
         name = c.get("classname", "")+"::"+c.get("name", "")
         require(c.find("failure") is None and c.find("error") is None, f"test failed: {name}")
-        skip = c.find("skipped")
-        if skip is not None:
-            skipped.append(dict(test=name, reason=skip.get("message") or (skip.text or "unspecified").strip()))
+        skips = c.findall("skipped")
+        if skips:
+            skipped_cases += 1
+            for skip in skips:
+                skipped.append(dict(test=name, reason=skip.get("message") or (skip.text or "unspecified").strip()))
         else:
             executed.add(name)
     for module in ("test_foundation", "test_link_dataset", "test_channel_features", "test_link_quality",
@@ -187,12 +190,38 @@ def check_junit(path, evidence, require_native=False):
         for test in ("test_ann_native_cpu_and_optional_cuda", "test_cnn_native_cpu_and_optional_cuda",
                      "test_rnn_native_cpu_and_optional_cuda"):
             require(any(name.endswith("::"+test) for name in executed), f"AI native test missing: {test}")
+
+    # pytest 9 may count successful subtests in the suite aggregate without
+    # emitting separate testcase elements (pytest issue #13876, PR #15236).
+    # Only the itemized top-level cases establish named test coverage.
+    # An aggregate surplus is reported, never added to the pass count.
     suites = list(root.iter("testsuite"))
-    require(suites and sum(int(s.get("tests", "0")) for s in suites) == len(cases)
-            and not any(int(s.get("errors", "0")) or int(s.get("failures", "0")) for s in suites)
-            and sum(int(s.get("skipped", "0")) for s in suites) == len(skipped),
-            "JUnit aggregate counts mismatch")
-    return dict(tests=len(cases), passed=len(cases)-len(skipped), skipped=len(skipped), skip_details=skipped)
+    require(suites and all(s.find("testsuite") is None for s in suites)
+            and sum(len(s.findall("testcase")) for s in suites) == len(cases),
+            "invalid JUnit suite structure")
+    declared_tests = declared_skips = 0
+    for suite in suites:
+        totals = {key: int(suite.attrib[key]) for key in ("tests", "skipped", "errors", "failures")}
+        nodes = suite.findall("testcase")
+        skip_events = sum(len(node.findall("skipped")) for node in nodes)
+        passed_nodes = sum(node.find("skipped") is None for node in nodes)
+        require(all(v >= 0 for v in totals.values()) and
+                totals["errors"] == totals["failures"] == 0,
+                "JUnit aggregate reports failure/error or invalid counts")
+        require(totals["tests"] >= len(nodes) and totals["skipped"] == skip_events
+                and totals["tests"] - totals["skipped"] >= passed_nodes,
+                "JUnit aggregate counts mismatch: "
+                f"declared tests={totals['tests']}, testcase nodes={len(nodes)}, "
+                f"declared skips={totals['skipped']}, skip elements={skip_events}")
+        declared_tests += totals["tests"]
+        declared_skips += totals["skipped"]
+    surplus = declared_tests-len(cases)
+    return dict(tests=len(cases), passed=len(cases)-skipped_cases, skipped=skipped_cases,
+                skip_details=skipped, junit_declared_tests=declared_tests,
+                junit_declared_skips=declared_skips, junit_unitemized_reports=surplus,
+                junit_count_note=("Aggregate includes reports without individual testcase nodes; "
+                                  "only itemized cases counted as passed/skipped."
+                                  if surplus else "Aggregate and itemized testcase counts agree."))
 
 
 def check_runtime(evidence_dir, evidence):
@@ -503,7 +532,10 @@ def main(argv=None):
                             args.evidence_dir,args.output,commit)
     print(json.dumps({k:result[k] for k in ("status","selected_acm","selected_amr","milestones","gpu")}, indent=2))
     for name,r in result["runtime"].items():
-        print(f"{name}: {r['passed']} passed, {r['skipped']} skipped")
+        print(f"{name}: {r['passed']} itemized passed, {r['skipped']} itemized skipped")
+        if r["junit_unitemized_reports"]:
+            print(f"  JUnit aggregate: {r['junit_declared_tests']} reports; "
+                  f"{r['junit_unitemized_reports']} not individually itemized")
     print(f"Verified artifacts: {len(result['verified_artifacts'])}")
     print("PHASE 0 TO 8 CUMULATIVE VERIFICATION: PASS")
     print("PHASE 8 SOFTWARE VALIDATION: COMPLETE")

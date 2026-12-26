@@ -239,6 +239,59 @@ class TestPhase8Validation(unittest.TestCase):
         finally:
             path.write_bytes(original)
 
+    def test_pytest_subtest_aggregate_surplus_counted_separately(self):
+        path = self.root/"subtest-surplus.junit.xml"
+        junit(path)
+        suite = ET.parse(path).getroot()
+        n = int(suite.attrib["tests"])
+        suite.attrib["tests"] = str(n+8)
+        ET.ElementTree(suite).write(path)
+        result = check_junit(path, Evidence(), require_native=True)
+        self.assertEqual(result["tests"], n)
+        self.assertEqual(result["passed"], n)
+        self.assertEqual(result["junit_declared_tests"], n+8)
+        self.assertEqual(result["junit_unitemized_reports"], 8)
+
+    def test_junit_surplus_does_not_hide_failures_or_bad_counts(self):
+        path = self.root/"subtest-invalid.junit.xml"
+        junit(path, skip_native=True)
+        original = path.read_bytes()
+        for attr, value, message in (
+                ("tests", "1", "counts mismatch"),
+                ("skipped", "4", "counts mismatch"),
+                ("failures", "1", "failure/error"),
+                ("errors", "1", "failure/error")):
+            with self.subTest(attribute=attr):
+                suite = ET.fromstring(original)
+                suite.attrib["tests"] = str(int(suite.attrib["tests"])+8)
+                suite.attrib[attr] = value
+                ET.ElementTree(suite).write(path)
+                with self.assertRaisesRegex(ValueError, message):
+                    check_junit(path, Evidence())
+        suite = ET.fromstring(original)
+        suite.attrib["tests"] = str(int(suite.attrib["tests"])+8)
+        ET.SubElement(suite[0], "failure", message="failed subtest")
+        ET.ElementTree(suite).write(path)
+        with self.assertRaisesRegex(ValueError, "test failed"):
+            check_junit(path, Evidence())
+
+    def test_multiple_skipped_subtests_not_counted_as_passes(self):
+        path = self.root/"subtest-skips.junit.xml"
+        junit(path)
+        suite = ET.parse(path).getroot()
+        ET.SubElement(suite[0], "skipped", message="subtest one")
+        ET.SubElement(suite[0], "skipped", message="subtest two")
+        # Retain another executed test from the same required module.
+        ET.SubElement(suite, "testcase", classname=MODULES[0], name="test_other")
+        suite.attrib["tests"] = str(len(suite)+2)
+        suite.attrib["skipped"] = "2"
+        ET.ElementTree(suite).write(path)
+        result = check_junit(path, Evidence(), require_native=True)
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(len(result["skip_details"]), 2)
+        self.assertEqual(result["junit_declared_skips"], 2)
+        self.assertEqual(result["passed"], len(suite)-1)
+
     def test_missing_or_failed_tests_and_gpu_evidence(self):
         path=self.env/"asdr-ai.junit.xml"
         original=path.read_bytes()

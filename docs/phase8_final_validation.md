@@ -80,3 +80,21 @@ all neural models or of GPU availability. The tests validate a complete
 20-stage audit and reject modified receiver bytes, rehashed invalid
 packet sequence, modified feature data and failed/skipped required
 neural tests. Full user Windows/CUDA evidence remains necessary.
+
+### pytest JUnit subtest compatibility
+
+pytest 9's aggregate count can include successful subtests that share
+the parent testcase element (upstream pytest issue #13876 and proposed
+PR #15236). The audit therefore records both the declared aggregate
+count and itemized testcase count. It does not inflate the named-test
+pass count using non-itemized reports. It still rejects every explicit
+failure/error, nonzero aggregate failure/error count, declared test
+count below the number of testcase nodes, inconsistent skip-event
+counts, malformed suite structure, and missing required executed tests.
+When a testcase contains multiple skipped subtests, it counts as one
+skipped testcase with every skip event listed separately.
+
+The existing cumulative XML remains usable following this audit-only
+parser correction. Rerun the targeted validation tests to verify the
+new parser; previously saved full-suite XML predates that correction.
+No changes to the underlying DSP/AI implementations are required.
