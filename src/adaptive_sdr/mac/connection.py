@@ -191,6 +191,7 @@ class ConnectionEndpoint:
         self._request = None
         self._transcript = None
         self._session = None
+        self._health_monitor_claimed = False
         self._pending = None
         self._deadline = None
         self._attempts = 0
@@ -203,6 +204,13 @@ class ConnectionEndpoint:
     @property
     def session(self) -> ConnectionSession | None:
         return self._session if self.state == ConnectionState.ESTABLISHED else None
+
+    def _claim_health_monitor(self, session: ConnectionSession) -> int:
+        """Reserve one heartbeat sequence space for this local session."""
+        if self.session is not session or self._health_monitor_claimed:
+            raise ValueError("session already has a health monitor or is no longer established")
+        self._health_monitor_claimed = True
+        return self._last_time
 
     @property
     def sent_counts(self) -> dict[str, int]:
