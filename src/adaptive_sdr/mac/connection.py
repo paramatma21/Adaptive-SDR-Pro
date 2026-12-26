@@ -192,6 +192,7 @@ class ConnectionEndpoint:
         self._transcript = None
         self._session = None
         self._health_monitor_claimed = False
+        self._fragmentation_claimed = False
         self._pending = None
         self._deadline = None
         self._attempts = 0
@@ -210,6 +211,13 @@ class ConnectionEndpoint:
         if self.session is not session or self._health_monitor_claimed:
             raise ValueError("session already has a health monitor or is no longer established")
         self._health_monitor_claimed = True
+        return self._last_time
+
+    def _claim_fragmentation(self, session: ConnectionSession) -> int:
+        """Reserve one data-message ID space for this local session."""
+        if self.session is not session or self._fragmentation_claimed:
+            raise ValueError("session already has fragmentation or is no longer established")
+        self._fragmentation_claimed = True
         return self._last_time
 
     @property
