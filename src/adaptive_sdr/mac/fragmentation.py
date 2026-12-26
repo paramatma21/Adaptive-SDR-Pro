@@ -168,7 +168,8 @@ class FragmentationEndpoint:
     returns a service indication only after exact complete SDU reconstruction.
     """
 
-    def __init__(self, endpoint: ConnectionEndpoint, config: FragmentationConfig | None = None):
+    def __init__(self, endpoint: ConnectionEndpoint, config: FragmentationConfig | None = None,
+                 *, reserved_overhead_bytes: int = 0):
         if not isinstance(endpoint, ConnectionEndpoint) or endpoint.session is None:
             raise ValueError("fragmentation requires an established connection")
         if config is not None and not isinstance(config, FragmentationConfig):
@@ -177,7 +178,11 @@ class FragmentationEndpoint:
         self._session = endpoint.session
         self._session_bytes = bytes.fromhex(self._session.session_id)
         self.config = config if config is not None else FragmentationConfig()
-        self.fragment_payload_bytes = self._session.agreed_pdu_bytes - FRAGMENT_OVERHEAD_BYTES
+        if type(reserved_overhead_bytes) is not int or reserved_overhead_bytes < 0:
+            raise ValueError("invalid reserved overhead")
+        self.reserved_overhead_bytes = reserved_overhead_bytes
+        self.fragment_payload_bytes = (self._session.agreed_pdu_bytes - FRAGMENT_OVERHEAD_BYTES
+                                       - reserved_overhead_bytes)
         if self.fragment_payload_bytes < 1:
             raise ValueError("negotiated PDU limit too small for data fragmentation")
         self._last_time = endpoint._claim_fragmentation(self._session)
@@ -260,24 +265,30 @@ class FragmentationEndpoint:
         self._conflicts += 1
         return self._reject()
 
-    def on_packet(self, packet: MacPacket, now_ns: int) -> ReassembledSdu | None:
-        if not self._advance(now_ns):
-            return None
+    def _validate_packet(self, packet: MacPacket) -> DataFragment:
+        """Validate stateless admission, shared with the sequencing layer."""
         if (not isinstance(packet, MacPacket) or packet.source != self._endpoint.peer_address
                 or packet.destination != self._endpoint.local_address
-                or packet.wire_size > self._session.agreed_pdu_bytes):
-            return self._reject()
-        try:
-            fragment = DataFragment.from_packet(packet)
-        except ValueError:
-            return self._reject()
+                or packet.wire_size + self.reserved_overhead_bytes > self._session.agreed_pdu_bytes):
+            raise ValueError("invalid fragment packet addresses or size")
+        fragment = DataFragment.from_packet(packet)
         cap = self.fragment_payload_bytes
         if (fragment.session_id != self._session_bytes
                 or fragment.total_bytes > self._endpoint.limits.max_sdu_bytes
                 or fragment.offset % cap
                 or len(fragment.payload) != min(cap, fragment.total_bytes - fragment.offset)
                 or self._count(fragment.total_bytes) > self.config.max_fragments_per_message):
+            raise ValueError("invalid fragment session, geometry or admission limit")
+        return fragment
+
+    def on_packet(self, packet: MacPacket, now_ns: int) -> ReassembledSdu | None:
+        if not self._advance(now_ns):
+            return None
+        try:
+            fragment = self._validate_packet(packet)
+        except ValueError:
             return self._reject()
+        cap = self.fragment_payload_bytes
         mid = fragment.message_id
         if mid in self._recent:
             self._duplicates += 1
