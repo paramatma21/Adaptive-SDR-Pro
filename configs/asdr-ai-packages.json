@@ -1,4 +1,4 @@
-﻿[
+[
   {
     "base_url": "https://conda.anaconda.org/pypi",
     "build_number": 0,
@@ -1228,6 +1228,16 @@
     "name": "pyzmq",
     "platform": "pypi",
     "version": "27.3.0"
+  },
+  {
+    "base_url": "https://conda.anaconda.org/pypi",
+    "build_number": 0,
+    "build_string": "pypi_0",
+    "channel": "pypi",
+    "dist_name": "reedsolo-1.7.0-pypi_0",
+    "name": "reedsolo",
+    "platform": "pypi",
+    "version": "1.7.0"
   },
   {
     "base_url": "https://conda.anaconda.org/pypi",
