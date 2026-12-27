@@ -172,6 +172,7 @@ class _PyAvEncoder:
         self.config=config
         self.time_base=Fraction(config.fps_den,config.fps_num)
         self.context=None
+        self._force_keyframe=False
         try:
             context=self.av.CodecContext.create("libx264","w")
         except Exception as exc:
@@ -190,7 +191,7 @@ class _PyAvEncoder:
             # Bounded GOP and no automatic scene-cut IDRs. SPS/PPS are
             # repeated in-band so complete IDR units need no container.
             context.options={
-                "preset":options.preset,"tune":"zerolatency","profile":"baseline",
+                "preset":options.preset,"tune":"zerolatency","profile":"baseline","forced-idr":"1",
                 "x264-params":f"annexb=1:repeat-headers=1:bframes=0:scenecut=0:keyint={options.gop_frames}",
             }
             context.open()
@@ -202,13 +203,22 @@ class _PyAvEncoder:
         for packet in packets:
             yield _Packet(_codec_tick(packet,self.time_base),bytes(packet),bool(packet.is_keyframe))
 
+    def request_keyframe(self):
+        if self.context is None:
+            raise H264Error("encoder is closed")
+        self._force_keyframe=True
+
     def encode(self, frame, tick):
         rgb=np.frombuffer(frame.rgb,np.uint8).reshape(self.config.height,self.config.width,3)
         picture=self.av.VideoFrame.from_ndarray(rgb,format="rgb24")
         picture=picture.reformat(width=self.config.width,height=self.config.height,format="yuv420p")
         picture.pts=tick
         picture.time_base=self.time_base
-        return self._packets(self.context.encode(picture))
+        if self._force_keyframe:
+            picture.pict_type=self.av.video.frame.PictureType.I
+        packets=self.context.encode(picture)
+        self._force_keyframe=False
+        return self._packets(packets)
 
     def flush(self):
         return self._packets(self.context.encode(None))
@@ -386,6 +396,23 @@ class H264Encoder(_Codec):
     """Persistent RGB24 -> H.264 Annex B, fixed configured frame cadence."""
     def __init__(self,config=None,options=None,*,backend_factory=None):
         super().__init__(config,options,backend_factory,_PyAvEncoder)
+        self._force_requested=False
+        self._force_tick=None
+
+    def request_keyframe(self):
+        """Force the next submitted picture to be an IDR access unit."""
+        self._active()
+        if self._force_requested or self._force_tick is not None:
+            return False
+        request=getattr(self._backend,"request_keyframe",None)
+        if not callable(request):
+            raise H264Error("encoder backend cannot force an IDR keyframe")
+        try:
+            request()
+        except Exception as exc:
+            self._fail(exc)
+        self._force_requested=True
+        return True
 
     def _collect(self,packets):
         result=[]
@@ -395,6 +422,10 @@ class H264Encoder(_Codec):
             info=inspect_access_unit(packet.payload,max_bytes=self.options.max_access_unit_bytes)
             if packet.keyframe!=info.keyframe:
                 raise H264Error("native keyframe flag disagrees with IDR slices")
+            if packet.tick==self._force_tick:
+                if not info.keyframe:
+                    raise H264Error("forced keyframe request did not produce an IDR")
+                self._force_tick=None
             if self._output==0 and not info.keyframe:
                 raise H264Error("encoder did not start with an IDR access unit")
             stamp,_=self._match(packet.tick)
@@ -410,6 +441,9 @@ class H264Encoder(_Codec):
         if not isinstance(frame,RGB24Frame) or frame.config!=self.config:
             raise ValueError("expected a matching RGB24 video frame")
         tick=self._admit(frame.stamp)
+        if self._force_requested:
+            self._force_tick=tick
+            self._force_requested=False
         try:
             return self._collect(self._backend.encode(frame,tick))
         except Exception as exc:

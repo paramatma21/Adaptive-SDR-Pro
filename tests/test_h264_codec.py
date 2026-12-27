@@ -47,9 +47,14 @@ class FakeEncoder:
         self.pending=[]
         self.calls=0
         self.closed=False
+        self.force=False
+
+    def request_keyframe(self):
+        self.force=True
 
     def encode(self,frame,tick):
-        key=self.calls%self.options.gop_frames==0
+        key=self.force or self.calls%self.options.gop_frames==0
+        self.force=False
         self.calls+=1
         self.pending.append(_Packet(tick,KEY if key else DELTA,key))
         return (self.pending.pop(0),) if len(self.pending)>self.delay else ()
@@ -95,6 +100,18 @@ class TestH264Contracts(unittest.TestCase):
         dec=H264Decoder(CFG,options,backend_factory=lambda c,o:FakeDecoder(c,o,delay))
         self.addCleanup(dec.close)
         return dec
+
+    def test_encoder_request_forces_next_idr(self):
+        enc=self.encoder(H264Options(gop_frames=30))
+        first,=enc.encode(raw(0))
+        second,=enc.encode(raw(1))
+        self.assertTrue(first.keyframe)
+        self.assertFalse(second.keyframe)
+        self.assertTrue(enc.request_keyframe())
+        self.assertFalse(enc.request_keyframe())
+        forced,=enc.encode(raw(2))
+        self.assertTrue(forced.keyframe)
+        self.assertIsNone(enc._force_tick)
 
     def test_options_and_annex_b_framing(self):
         for args in (dict(preset="unknown"),dict(gop_frames=0),dict(threads=True),
@@ -278,6 +295,7 @@ class TestH264Contracts(unittest.TestCase):
                 self.array=array
                 self.height,self.width=array.shape[:2]
                 self.pts=self.time_base=None
+                self.pict_type=0
             def reformat(self,**kwargs):
                 self.requested_format=kwargs["format"]
                 return self
@@ -296,10 +314,11 @@ class TestH264Contracts(unittest.TestCase):
                 if picture is None:
                     return []
                 self.input=picture
-                packet=NativePacket(KEY if self.calls==0 else DELTA)
+                key=self.calls==0 or picture.pict_type==1
+                packet=NativePacket(KEY if key else DELTA)
                 packet.pts=picture.pts
                 packet.time_base=picture.time_base
-                packet.is_keyframe=self.calls==0
+                packet.is_keyframe=key
                 self.calls+=1
                 return [packet]
             def decode(self,packet):
@@ -316,7 +335,8 @@ class TestH264Contracts(unittest.TestCase):
             return contexts[name,mode]
         av=SimpleNamespace(CodecContext=SimpleNamespace(create=create),
                            Packet=NativePacket,
-                           VideoFrame=SimpleNamespace(from_ndarray=lambda array,format:NativePicture(array)))
+                           VideoFrame=SimpleNamespace(from_ndarray=lambda array,format:NativePicture(array)),
+                           video=SimpleNamespace(frame=SimpleNamespace(PictureType=SimpleNamespace(I=1))))
         with patch("adaptive_sdr.multimedia.h264_codec._load_av",return_value=av):
             with H264Encoder(CFG,H264Options(gop_frames=5)) as enc,H264Decoder(CFG) as dec:
                 encoder=contexts["libx264","w"]
@@ -324,6 +344,7 @@ class TestH264Contracts(unittest.TestCase):
                 self.assertEqual((encoder.width,encoder.height,encoder.pix_fmt),(32,24,"yuv420p"))
                 self.assertEqual((encoder.bit_rate,encoder.gop_size,encoder.max_b_frames),(200000,5,0))
                 self.assertEqual(encoder.options["tune"],"zerolatency")
+                self.assertEqual(encoder.options["forced-idr"],"1")
                 self.assertEqual(encoder.time_base,Fraction(1,15))
                 self.assertEqual(decoder.thread_type,"SLICE")
                 for seq in (11,14):
@@ -335,6 +356,10 @@ class TestH264Contracts(unittest.TestCase):
                     self.assertEqual(decoder.input.dts,seq-11)
                     self.assertEqual(decoder.input.time_base,Fraction(1,15))
                     self.assertEqual(out,frame)
+                self.assertTrue(enc.request_keyframe())
+                forced,=enc.encode(raw(15))
+                self.assertTrue(forced.keyframe)
+                self.assertEqual(encoder.input.pict_type,1)
                 self.assertEqual(enc.flush(),())
                 self.assertEqual(dec.flush(),())
         self.assertTrue(encoder.closed)
@@ -394,6 +419,21 @@ class TestNativeH264(unittest.TestCase):
         self.assertGreaterEqual(result["keyframes"],3)
         self.assertGreater(result["compression_ratio"],1)
         self.assertGreater(result["codec_roundtrip_fps"],0)
+
+    def test_native_pyav_forced_idr_after_feedback_request(self):
+        try:
+            import av  # noqa: F401
+        except ImportError:
+            self.skipTest("PyAV unavailable in this environment")
+        with H264Encoder(CFG,H264Options(gop_frames=30)) as enc:
+            first,=enc.encode(raw(0))
+            second,=enc.encode(raw(1))
+            self.assertTrue(first.keyframe)
+            self.assertFalse(second.keyframe)
+            self.assertTrue(enc.request_keyframe())
+            forced,=enc.encode(raw(2))
+            self.assertTrue(forced.keyframe)
+            self.assertTrue(inspect_access_unit(forced.payload).keyframe)
 
     def test_native_pyav_fractional_rate_and_skipped_source_slots(self):
         try:
