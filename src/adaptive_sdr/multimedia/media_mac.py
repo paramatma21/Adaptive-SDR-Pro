@@ -1,8 +1,9 @@
-"""Phase 10.22 — coordinated multimedia submission to the existing MAC.
+"""Phase 10.23 — unified multimedia MAC TX lease lifecycle.
 
 Audio remains behind VoiceTransmitter's PTT/deadline/lease tracking path.
-Video SDUs use FlowController admission and the shared MAC queue. This module
-does not lease or transmit PHY bursts; the existing MAC TX owner does that.
+Video SDUs use FlowController admission and the same shared MAC queue. This
+module coordinates queue preparation and lease completion without sending IQ
+or opening a physical radio.
 """
 from dataclasses import dataclass
 
@@ -45,11 +46,12 @@ class MediaMacSubmission:
 
 
 class MediaMacSubmissionCoordinator:
-    """Serialize one encoded batch into the established audio/video MAC paths.
+    """Coordinate audio/video admission and one shared MAC TX lease owner.
 
-    The caller owns serialization with all other MAC operations and remains
-    responsible for ARQ/credit maintenance and the timed PHY lease lifecycle.
-    Video chunks are admitted independently; results preserve partial outcomes.
+    All methods must be serialized with other MAC operations. Audio is always
+    submitted and authorized through VoiceTransmitter so PTT/deadline checks
+    cannot be bypassed. Video uses the same FlowController queue and therefore
+    shares its FIFO/QoS scheduler and one-at-a-time lease lifecycle.
     """
 
     def __init__(self, packetizer, flow, voice_transmitter):
@@ -115,8 +117,26 @@ class MediaMacSubmissionCoordinator:
         return MediaMacSubmission(packetized, tuple(results))
 
     def maintain(self, now_ns: int):
-        """Advance existing PTT and staged-flow maintenance; never transmits."""
+        """Advance PTT and staged-flow maintenance; never transmits."""
         self.voice_transmitter.maintain(now_ns)
         if self.voice_transmitter.snapshot().staged_packets:
             return False
         return self.flow.flush_staged(now_ns)
+
+    def prepare_next(self, phy_sequence: int, now_ns: int):
+        """Prepare the next shared-queue burst and return its existing TX lease.
+
+        The returned lease contains an encoded adaptive burst, not a hardware
+        transmission. The caller must perform eligible() immediately before
+        timed IQ submission and complete() with the actual local TX result.
+        """
+        self.maintain(now_ns)
+        return self.voice_transmitter.prepare_next(phy_sequence, now_ns)
+
+    def eligible(self, lease_id: int, actual_start_ns: int):
+        """Perform the mandatory final lease/PTT/deadline check."""
+        return self.voice_transmitter.eligible(lease_id, actual_start_ns)
+
+    def complete(self, lease_id: int, result):
+        """Release a completed local lease; this is not peer delivery/ACK."""
+        return self.voice_transmitter.complete(lease_id, result)
