@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from adaptive_sdr.mac.architecture import DeliveryPolicy, ServiceRequest
 from adaptive_sdr.mac.arq import (
-    ArqConfig, ArqOutcome, ArqSnapshot, SelectiveRepeatEndpoint, _Message, _Pending)
+    ArqConfig, ArqOutcome, ArqSnapshot, SelectiveRepeatEndpoint, _Message)
 from adaptive_sdr.mac.connection import ConnectionEndpoint
 from adaptive_sdr.mac.feedback import (
     FeedbackConfig, FeedbackDisposition, FeedbackEvent)
@@ -152,9 +152,8 @@ class SlidingWindowEndpoint(SelectiveRepeatEndpoint):
                 break
             if reliable:
                 self._feedback._register(sequence,packet,item.request_id,item.message_id)
-                self._pending[sequence] = _Pending(
-                    packet,item.message_id,item.request_id,1,now_ns,
-                    now_ns+self.config.retry_timeout_ns)
+                self._pending[sequence] = self._new_pending(
+                    packet,item.message_id,item.request_id,now_ns)
                 self._pending_bytes += packet.wire_size
             self._drop_queued(sequence)
             self._initial += 1

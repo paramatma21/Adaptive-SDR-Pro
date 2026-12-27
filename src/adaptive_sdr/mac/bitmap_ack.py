@@ -308,6 +308,10 @@ class BitmapAckEndpoint(SlidingWindowEndpoint):
         feedback,outcomes = self._advance(now_ns)
         return BitmapUpdate(outcomes=outcomes,feedback=self._flush() if feedback.active else ())
 
+    def _before_bitmap_ack(self,matched,now_ns):
+        """Optional timing observation hook, before pending state is removed."""
+        pass
+
     def on_feedback(self,packet: MacPacket,now_ns: int) -> BitmapFeedbackResult:
         if not isinstance(packet,MacPacket) or not packet.payload.startswith(_MAGIC):
             result = super().on_feedback(packet,now_ns)
@@ -348,6 +352,7 @@ class BitmapAckEndpoint(SlidingWindowEndpoint):
 
         # Validate the entire bitmap before changing any pending record.
         # Apply all logical ACKs first, then slide/release the next burst once.
+        self._before_bitmap_ack(matched,now_ns)
         for seq in matched:
             pending = self._feedback._acknowledge_registered(seq,entries[seq])
             logical = FeedbackEvent(FeedbackDisposition.ACKNOWLEDGED,pending=pending)

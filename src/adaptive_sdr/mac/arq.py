@@ -74,6 +74,8 @@ class ArqPacketStatus:
     last_generated_ns: int
     next_deadline_ns: int
     packet_id: int
+    rto_ns: int = 0
+    timeout_deadline_ns: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,8 @@ class _Pending:
     attempts: int
     last_generated_ns: int
     deadline_ns: int
+    rto_ns: int
+    timeout_deadline_ns: int
 
 
 @dataclass(slots=True)
@@ -221,15 +225,29 @@ class SelectiveRepeatEndpoint:
             outstanding = set(range(batch.first_sequence,batch.last_sequence+1))
             self._messages[batch.message_id] = _Message(batch.request_id,len(batch.packets),outstanding)
             for sequence,packet in enumerate(batch.packets,batch.first_sequence):
-                self._pending[sequence] = _Pending(packet,batch.message_id,batch.request_id,1,
-                                                  now_ns,now_ns+self.config.retry_timeout_ns)
+                self._pending[sequence] = self._new_pending(packet,batch.message_id,
+                                                            batch.request_id,now_ns)
                 self._pending_bytes += packet.wire_size
         return batch
 
+    def _initial_rto(self):
+        return self.config.retry_timeout_ns
+
+    def _retry_rto(self,pending,timeout_driven):
+        return self.config.retry_timeout_ns
+
+    def _new_pending(self,packet,message_id,request_id,now_ns):
+        rto = self._initial_rto()
+        return _Pending(packet,message_id,request_id,1,now_ns,now_ns+rto,rto,now_ns+rto)
+
     def _retry(self,pending,now_ns):
+        # Keep the natural timeout separate from a NACK-accelerated deadline.
+        # A paced gap repair before natural expiry is not a timeout sample.
+        rto = self._retry_rto(pending,now_ns >= pending.timeout_deadline_ns)
         pending.attempts += 1
         pending.last_generated_ns = now_ns
-        pending.deadline_ns = now_ns+self.config.retry_timeout_ns
+        pending.rto_ns = rto
+        pending.deadline_ns = pending.timeout_deadline_ns = now_ns+rto
         self._retransmissions += 1
         return pending.packet
 
@@ -303,7 +321,8 @@ class SelectiveRepeatEndpoint:
     def snapshot(self,now_ns: int) -> ArqSnapshot:
         feedback,_ = self._advance(now_ns)
         statuses = tuple(ArqPacketStatus(seq,p.message_id,p.request_id,p.attempts,
-                                         p.last_generated_ns,p.deadline_ns,p.packet.packet_id)
+                                         p.last_generated_ns,p.deadline_ns,p.packet.packet_id,
+                                         p.rto_ns,p.timeout_deadline_ns)
                          for seq,p in self._pending.items())
         return ArqSnapshot(feedback.active,self._pending_bytes,statuses,len(self._messages),
                            self._initial,self._retransmissions,self._acknowledged,
