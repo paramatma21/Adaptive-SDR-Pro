@@ -18,6 +18,7 @@ the existing application-to-MAC ServiceRequest contract.
 - H.264 access units use the existing VideoPacketizer AVVD chunk format.
 - Each bounded chunk becomes one VIDEO stream ServiceRequest.
 - The negotiated MediaMacBudget bounds every resulting SDU.
+- Video frames older than the default 250 ms admission age are rejected; future or batch-inconsistent capture timestamps are rejected.
 - Existing MAC fragmentation, sequencing, ARQ and delivery indications remain
   responsible for lower-layer transport and reassembly.
 
