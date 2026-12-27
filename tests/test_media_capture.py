@@ -109,7 +109,7 @@ def test_failed_second_source_start_rolls_back_first_source_and_closes_timeline(
     with pytest.raises(RuntimeError, match="video start failed"):
         session.start()
     assert audio.started and audio.closed
-    assert video.closed is False
+    assert video.closed
     assert session.snapshot().state is MediaCaptureSessionState.FAILED
     assert timeline.snapshot().state.value == "closed"
 
