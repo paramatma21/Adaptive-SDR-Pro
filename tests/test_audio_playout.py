@@ -72,6 +72,13 @@ class TestPlayout(unittest.TestCase):
         self.assertEqual(p.snapshot().queued_decoded,2)
         self.assertEqual(p.snapshot().playback.delivered_frames,2)
 
+    def test_deferred_audio_rejects_background_polling(self):
+        h, c, f, p = self.setup(start=False, defer_playback=True)
+        with self.assertRaisesRegex(AudioDeviceError, "manual mode"):
+            p.start(background=True)
+        self.assertEqual(p.snapshot().state, PlayoutState.NEW)
+        p.start(background=False)
+
     def test_deferred_audio_waits_for_shared_timeline_before_speaker_write(self):
         h, c, f, p = self.setup(defer_playback=True)
         self.inject(h, c, p, 0)
