@@ -1,4 +1,4 @@
-"""Audio, video, files, messaging and screen sharing.
+"""Real-time multimedia application contracts and later codec/source adapters.
 
-Reserved package; implementation pending.
+Importing this package does not open media devices or radio hardware.
 """
