@@ -28,6 +28,7 @@ class AdaptiveMediaRuntimeState(str, Enum):
 class AdaptiveMediaRuntimeSnapshot:
     state: AdaptiveMediaRuntimeState
     decision: MultimediaAdaptationDecision | None
+    pending_decision: MultimediaAdaptationDecision | None
     rebuilds: int
     error: str | None
 
@@ -56,6 +57,7 @@ class AdaptiveMediaTransmitRuntime:
         self._state = AdaptiveMediaRuntimeState.WAITING_FOR_FEEDBACK
         self._session = None
         self._decision = None
+        self._pending_decision = None
         self._rebuilds = 0
         self._error = None
 
@@ -75,6 +77,18 @@ class AdaptiveMediaTransmitRuntime:
             raise
         return session
 
+    def _replace_session(self, decision):
+        old, self._session = self._session, None
+        if old is not None:
+            old.close()
+        replacement = self._new_session(decision)
+        self._session = replacement
+        self._decision = decision
+        self._pending_decision = None
+        self._rebuilds += 1
+        self._state = AdaptiveMediaRuntimeState.RUNNING
+        self._error = None
+
     def update_feedback(self, plan, *, now_s, loss_rate=0.0,
                         queue_delay_ns=0, jitter_ns=0):
         if self._state in (AdaptiveMediaRuntimeState.FAILED,
@@ -88,16 +102,39 @@ class AdaptiveMediaTransmitRuntime:
             changed = (self._decision is None or
                        decision.audio != self._decision.audio or
                        decision.video != self._decision.video)
+            if changed and self._session is not None:
+                guard = getattr(self._session, "can_reconfigure", None)
+                now_ns = int(now_s * 1_000_000_000)
+                if callable(guard) and not guard(now_ns):
+                    self._pending_decision = decision
+                    self._state = AdaptiveMediaRuntimeState.RUNNING
+                    return self.snapshot()
             if changed:
-                old, self._session = self._session, None
-                if old is not None:
-                    old.close()
-                replacement = self._new_session(decision)
-                self._session = replacement
-                self._rebuilds += 1
-            self._decision = decision
-            self._state = AdaptiveMediaRuntimeState.RUNNING
-            self._error = None
+                self._replace_session(decision)
+            else:
+                self._pending_decision = None
+                self._state = AdaptiveMediaRuntimeState.RUNNING
+                self._error = None
+            return self.snapshot()
+        except Exception as exc:
+            self._state = AdaptiveMediaRuntimeState.FAILED
+            self._error = f"{type(exc).__name__}: {exc}"
+            raise
+
+    def apply_pending(self, now_ns):
+        """Apply a deferred operating point once the old MAC media queue drains."""
+        if self._state is not AdaptiveMediaRuntimeState.RUNNING:
+            raise RuntimeError("adaptive media runtime is not running")
+        if type(now_ns) is not int or now_ns < 0:
+            raise ValueError("invalid pending adaptation clock")
+        if self._pending_decision is None:
+            return self.snapshot()
+        guard = getattr(self._session, "can_reconfigure", None)
+        try:
+            if callable(guard) and not guard(now_ns):
+                return self.snapshot()
+            decision = self._pending_decision
+            self._replace_session(decision)
             return self.snapshot()
         except Exception as exc:
             self._state = AdaptiveMediaRuntimeState.FAILED
@@ -123,7 +160,8 @@ class AdaptiveMediaTransmitRuntime:
 
     def snapshot(self):
         return AdaptiveMediaRuntimeSnapshot(
-            self._state, self._decision, self._rebuilds, self._error,
+            self._state, self._decision, self._pending_decision,
+            self._rebuilds, self._error,
         )
 
     def close(self):
