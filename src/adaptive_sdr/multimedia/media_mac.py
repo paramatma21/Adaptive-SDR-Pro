@@ -1,4 +1,4 @@
-"""Phase 10.23 — unified multimedia MAC TX lease lifecycle.
+"""Unified multimedia MAC TX lease lifecycle.
 
 Audio remains behind VoiceTransmitter's PTT/deadline/lease tracking path.
 Video SDUs use FlowController admission and the same shared MAC queue. This
