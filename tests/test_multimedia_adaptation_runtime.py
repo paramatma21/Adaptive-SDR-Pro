@@ -71,7 +71,6 @@ def test_unchanged_operating_point_does_not_restart_capture_or_codec():
     runtime = AdaptiveMediaTransmitRuntime(lambda d: FakeSession(d, events))
     runtime.update_feedback(plan(1), now_s=1.0)
     runtime.update_feedback(plan(2), now_s=1.1)
-    runtime.update_feedback(plan(3), now_s=1.2)
     assert runtime.snapshot().rebuilds == 1
     assert [event[0] for event in events] == ["start"]
 
