@@ -430,6 +430,11 @@ class PttController:
         self._advance(now_ns)
         return self._tx if self._can_tx() else None
 
+    def transmit_deadline_ns(self, now_ns):
+        """Exclusive local end of the current transmit grant, if active."""
+        self._advance(now_ns)
+        return self._tx_until if self._can_tx() else None
+
     def _can_rx(self, token):
         return (not self._closed and token is not None and token == self._peer_token
                 and not self._can_tx() and not self._revoking
@@ -546,11 +551,23 @@ class PttVoiceCodec:
         return self.controller.admit(packet, now_ns)
 
     def decode(self, unit, now_ns):
-        if not isinstance(unit, PttAudioUnit) or unit.frame.config != self.controller.audio:
+        if not isinstance(unit, PttAudioUnit):
             raise ValueError("expected configured token-bound Opus frame")
-        if not self.controller.receive_allowed(unit.token, now_ns):
+        return self.decode_received(unit.token, unit.frame, now_ns)
+
+    def decode_received(self, token, frame, now_ns):
+        """Decode received audio after the transport's local receive-age check.
+
+        The sender deadline is not a receiver-clock deadline. The receiver
+        supplies the token and encoded frame without inventing one.
+        """
+        if (not isinstance(token, FloorToken) or not isinstance(frame, EncodedFrame)
+                or frame.kind != MediaKind.AUDIO or frame.codec != MediaCodec.OPUS
+                or frame.config != self.controller.audio):
+            raise ValueError("expected configured token-bound Opus frame")
+        if not self.controller.receive_allowed(token, now_ns):
             return ()
-        if unit.token != self._rx_token:
+        if token != self._rx_token:
             self.decoder.reset()
-            self._rx_token = unit.token
-        return self.decoder.decode(unit.frame)
+            self._rx_token = token
+        return self.decoder.decode(frame)
