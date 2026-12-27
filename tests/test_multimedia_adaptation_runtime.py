@@ -96,3 +96,63 @@ def test_rejected_feedback_does_not_replace_active_session():
     assert runtime.snapshot().state is AdaptiveMediaRuntimeState.FAILED
     assert [event[0] for event in events] == ["start"]
     runtime.close()
+
+
+def test_factory_builds_real_media_transmit_session_with_selected_configs():
+    from adaptive_sdr.multimedia.adaptation_runtime import (
+        make_media_transmit_session_factory,
+    )
+    from adaptive_sdr.multimedia.media_transmit import MediaTransmitSession
+    from test_media_mac import coordinator as build_coordinator
+
+    class Capture:
+        def __init__(self, audio_config, video_config):
+            self.audio = SimpleNamespace(config=audio_config)
+            self.video = SimpleNamespace(config=video_config)
+            self.closed = False
+
+        def start(self):
+            pass
+
+        def service(self):
+            return SimpleNamespace(audio=None, video=None, captured_at_ns=0)
+
+        def close(self):
+            self.closed = True
+
+    class Encoder:
+        def __init__(self, config):
+            self.config = config
+            self.closed = False
+
+        def encode(self, frame):
+            return ()
+
+        def flush(self):
+            return ()
+
+        def close(self):
+            self.closed = True
+
+    mac, _, _, _ = build_coordinator()
+    made = []
+
+    def capture_factory(audio_config, video_config):
+        capture = Capture(audio_config, video_config)
+        made.append(capture)
+        return capture
+
+    factory = make_media_transmit_session_factory(
+        capture_factory, mac,
+        opus_encoder_factory=Encoder,
+        h264_encoder_factory=Encoder,
+    )
+    decision = MultimediaAdaptationController().update(plan(1), now_s=1.0)
+    session = factory(decision)
+    assert isinstance(session, MediaTransmitSession)
+    assert session.encoding.audio_encoder.config == decision.audio
+    assert session.encoding.video_encoder.config == decision.video
+    assert made[0].audio.config == decision.audio
+    assert made[0].video.config == decision.video
+    session.close()
+    assert made[0].closed
