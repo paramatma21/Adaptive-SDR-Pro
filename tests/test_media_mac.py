@@ -71,8 +71,12 @@ def test_no_fresh_credit_is_reported_per_track_without_false_admission():
 
     assert result.rejected_count == len(result.requests)
     assert all(not item.accepted for item in result.requests)
-    assert all(item.disposition is FlowDisposition.NO_CREDIT
-               for item in result.requests)
+    audio = next(item for item in result.requests if item.route is MediaRoute.AUDIO)
+    video = [item for item in result.requests if item.route is MediaRoute.VIDEO]
+    assert audio.disposition is VoiceTxDisposition.FLOW_REJECTED
+    assert audio.flow_disposition is FlowDisposition.NO_CREDIT
+    assert all(item.disposition is FlowDisposition.NO_CREDIT for item in video)
+    assert all(item.flow_disposition is FlowDisposition.NO_CREDIT for item in result.requests)
     assert tx.snapshot().tracked_packets == 0
 
 
