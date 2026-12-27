@@ -14,8 +14,10 @@ H.264 resolution/frame-rate/bitrate profile. Downshifts are immediate and
 upshifts require consecutive eligible observations.
 
 `AdaptiveMediaTransmitRuntime` applies each decision through an injected
-session factory. The factory constructs a complete MediaTransmitSession with
-the selected audio/video configurations. If the selected operating point
+session factory. `make_media_transmit_session_factory()` is the concrete
+builder: it creates the configured capture session, native Opus encoder,
+native H.264 encoder, MediaEncodingSession and MediaTransmitSession using the
+selected audio/video configurations. If the selected operating point
 changes, the runtime checks that the prior multimedia MAC queue, staged flow
 and tracked voice packets have drained before closing the prior capture/codec
 session. If traffic remains, the decision is exposed as pending and
@@ -88,7 +90,9 @@ $phase10Tests = @(
     "tests/test_multimedia_adaptation_runtime.py",
     "tests/test_multimedia_qos.py",
     "tests/test_multimedia_simulation.py",
-    "tests/test_multimedia_qos.py"
+    "tests/test_multimedia_qos.py",
+    "tests/test_media_mac.py",
+    "tests/test_multimedia_simulation.py"
 )
 
 foreach ($name in @("asdr-sdr", "asdr-ai")) {
