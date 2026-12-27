@@ -317,8 +317,12 @@ class SequencedFragmentationEndpoint:
             return SequencedReceive(SequenceDisposition.CAPACITY_REJECTED,sequence,
                                     reassembly_rejected=True)
         self._window.observe(sequence,packet.packet_id)
+        # A new wire sequence that is suppressed by the fragment recent-ID
+        # cache (or by a same-offset duplicate) was not admitted as new data.
+        # Do not later treat it as an established positive acknowledgement.
         return SequencedReceive(disposition,sequence,message,
-                                after.rejected_packets > before.rejected_packets)
+                                after.rejected_packets > before.rejected_packets
+                                or after.duplicate_packets > before.duplicate_packets)
 
     def snapshot(self, now_ns: int) -> SequencingSnapshot:
         reassembly = self._fragments.snapshot(now_ns)
