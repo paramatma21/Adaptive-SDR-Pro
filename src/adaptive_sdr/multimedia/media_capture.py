@@ -86,28 +86,20 @@ class MediaCaptureSession:
         with self._lock:
             if self._state is not MediaCaptureSessionState.NEW:
                 raise RuntimeError("media capture session is single-use")
-            started_audio = started_video = False
             try:
                 now = self._now()
                 origin = max(0, now - self.origin_lead_ns)
                 self.timeline.start(origin)
                 self.audio.start()
-                started_audio = True
                 self.video.start(background=self.background_video)
-                started_video = True
                 self._state = MediaCaptureSessionState.RUNNING
                 return self.snapshot()
             except Exception as exc:
                 self._state = MediaCaptureSessionState.FAILED
                 self._error = f"{type(exc).__name__}: {exc}"
-                if started_video:
+                for source in (self.video, self.audio):
                     try:
-                        self.video.close()
-                    except Exception:
-                        pass
-                if started_audio:
-                    try:
-                        self.audio.close()
+                        source.close()
                     except Exception:
                         pass
                 self.timeline.close()
