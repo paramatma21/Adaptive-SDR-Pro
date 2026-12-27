@@ -11,7 +11,7 @@ from adaptive_sdr.multimedia.architecture import (
     EncodedFrame, MediaKind, MediaMacBudget, MediaRoute,
 )
 from adaptive_sdr.multimedia.media_encoding import EncodedMediaBatch
-from adaptive_sdr.multimedia.ptt import PttController
+from adaptive_sdr.multimedia.ptt import PttAudioUnit, PttController
 from adaptive_sdr.multimedia.voice_transport import VoicePacket
 from adaptive_sdr.multimedia.video_transport import (
     VideoPacketizer, VideoPacketizerConfig,
@@ -24,6 +24,7 @@ class MediaSduBatch:
     video: tuple[ServiceRequest, ...]
     audio_admitted: bool
     captured_at_ns: int | None
+    audio_unit: PttAudioUnit | None = None
 
     @property
     def request_count(self):
@@ -87,6 +88,7 @@ class MediaSduPacketizer:
 
         audio_request = None
         audio_admitted = False
+        audio_unit = None
         if batch.audio:
             if len(batch.audio) != 1:
                 raise ValueError("one audio capture batch may contain at most one Opus frame")
@@ -97,6 +99,7 @@ class MediaSduPacketizer:
                 raise ValueError("audio frame is newer than its capture batch")
             unit = self.controller.admit(frame, now_ns)
             audio_admitted = unit is not None
+            audio_unit = unit
             if unit is not None:
                 payload = VoicePacket(
                     self.controller.session_id, unit.token,
@@ -124,5 +127,5 @@ class MediaSduPacketizer:
 
         return MediaSduBatch(
             audio_request, tuple(video_requests), audio_admitted,
-            batch.captured_at_ns,
+            batch.captured_at_ns, audio_unit,
         )
