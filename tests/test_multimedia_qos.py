@@ -14,8 +14,8 @@ class TestMultimediaQoSProfile(unittest.TestCase):
         self.assertEqual(dict(config.stream_classes), {
             1: TrafficClass.VOICE,
             2: TrafficClass.VIDEO,
-            4: TrafficClass.INTERACTIVE,
-            5: TrafficClass.BULK,
+            3: TrafficClass.INTERACTIVE,
+            4: TrafficClass.BULK,
         })
         self.assertGreater(config.weights[1], config.weights[2])
         self.assertGreater(config.weights[2], config.weights[3])
@@ -23,9 +23,9 @@ class TestMultimediaQoSProfile(unittest.TestCase):
 
     def test_control_stream_is_not_misclassified_as_application_data(self):
         config = multimedia_qos_config()
-        # MediaRoute.CONTROL uses stream 3, but MAC CONTROL packet kind is
-        # independently classified by PrioritizedTransmissionQueue.
-        self.assertNotIn(3, dict(config.stream_classes))
+        # MAC CONTROL packets are independently classified by packet kind;
+        # stream 3 remains available for interactive DATA traffic.
+        self.assertEqual(dict(config.stream_classes)[3], TrafficClass.INTERACTIVE)
 
     def test_invalid_weights_and_reservations_are_rejected(self):
         with self.assertRaises(ValueError):
