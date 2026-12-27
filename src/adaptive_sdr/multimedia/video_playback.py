@@ -143,6 +143,8 @@ class VideoPlaybackWorker:
             with self._lock:
                 if self._state != VideoPlaybackState.NEW:
                     raise VideoPlaybackError("video playback worker cannot restart")
+                if self.defer_sink and background:
+                    raise VideoPlaybackError("deferred video worker must use manual mode")
                 self._state = VideoPlaybackState.RUNNING
             if background:
                 self._worker = threading.Thread(
