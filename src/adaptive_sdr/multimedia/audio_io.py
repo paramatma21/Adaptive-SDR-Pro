@@ -288,7 +288,42 @@ class AudioPlayback(_AudioIO):
         self._silence = bytes(self.config.pcm_bytes)
         self._last_stamp = None
 
+    def flush(self, *, reset_order=False):
+        """Discard queued PCM atomically; optionally start a new media timeline.
+
+        This cannot retract a buffer already handed to PortAudio. The caller
+        must serialize new writes with any talk-spurt change.
+        """
+        with self._lock:
+            count = len(self._queue)
+            self._queue.clear()
+            if reset_order:
+                self._last_stamp = None
+            return count
+
+    def _clear_expired_locked(self, now):
+        # Explicit playout deadlines can differ from enqueue age. A later
+        # entry may expire first, so inspect the whole bounded queue.
+        for entry in tuple(self._queue):
+            observed, _, valid_until = entry
+            if now - observed > self.max_age_ns or (valid_until is not None and now >= valid_until):
+                self._queue.remove(entry)
+                self._expired += 1
+
     def write(self, frame):
+        """Preserve the existing FrameSink contract for untimed PCM."""
+        self._write(frame, None)
+
+    def write_timed(self, frame, *, valid_until_ns):
+        """Queue PCM with an exclusive deadline in the local clock domain.
+
+        Return False if the deadline has already passed, otherwise True.
+        """
+        if type(valid_until_ns) is not int or not 0 <= valid_until_ns <= UINT64_MAX:
+            raise ValueError("invalid playback deadline")
+        return self._write(frame, valid_until_ns)
+
+    def _write(self, frame, valid_until_ns):
         if not isinstance(frame, PCM16Frame) or frame.config != self.config:
             raise ValueError("playback frame does not match the configured PCM format")
         with self._lock:
@@ -301,9 +336,17 @@ class AudioPlayback(_AudioIO):
                 self._rejected_order += 1
                 raise ValueError("duplicate or out-of-order playback frame")
             now = self._now()
-            self._last_stamp = stamp
             self._clear_expired_locked(now)
-            self._enqueue_locked(now, frame)
+            if valid_until_ns is not None and now >= valid_until_ns:
+                self._expired += 1
+                return False
+            self._last_stamp = stamp
+            if len(self._queue) == self.capacity_frames:
+                self._queue.popleft()
+                self._full += 1
+            self._queue.append((now, frame, valid_until_ns))
+            self._accepted += 1
+            return True
 
     def _zero(self, view):
         for start in range(0, len(view), len(self._silence)):
@@ -337,7 +380,7 @@ class AudioPlayback(_AudioIO):
             if self._running():
                 self._clear_expired_locked(self._now())
                 if self._queue:
-                    _, frame = self._queue.popleft()
+                    _, frame, _ = self._queue.popleft()
                     view[:] = frame.pcm
                     self._delivered += 1
                     return

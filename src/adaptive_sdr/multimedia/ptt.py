@@ -444,6 +444,10 @@ class PttController:
         self._advance(now_ns)
         return isinstance(token, FloorToken) and self._can_rx(token)
 
+    def receive_deadline_ns(self, token, now_ns):
+        """Exclusive local end of this active receive grant, if permitted."""
+        return self._remote_until if self.receive_allowed(token, now_ns) else None
+
     def _stamp_allowed(self, stamp):
         if not self._can_tx() or not self._tx_start <= stamp.captured_ns <= self._now:
             return False
