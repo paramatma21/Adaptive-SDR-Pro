@@ -58,7 +58,7 @@ class MediaMacReceiveCoordinator:
 
     def __init__(self, audio_playout, video_receiver, ptt_controller):
         for value, names, label in (
-            (audio_playout, ("receive", "controller"), "audio playout receiver"),
+            (audio_playout, ("receive", "controller", "serialized"), "audio playout receiver"),
             (video_receiver, ("receive", "notify_loss", "poll", "close", "session_id"),
              "video receive pipeline"),
             (ptt_controller, ("on_indication", "session_id"), "PTT controller"),
@@ -105,7 +105,12 @@ class MediaMacReceiveCoordinator:
             output = self.video_receiver.receive(indication, now_ns)
         elif indication.stream_id == MediaRoute.CONTROL.stream_id:
             disposition = MediaMacReceiveDisposition.CONTROL
-            output = self.ptt_controller.on_indication(indication, now_ns)
+            # AudioPlayoutScheduler owns the shared PTT lock and clock.
+            with self.audio_playout.serialized() as audio_now:
+                if indication.received_ns > audio_now:
+                    self._counts[MediaMacReceiveDisposition.INVALID] += 1
+                    return MediaMacReceiveResult(MediaMacReceiveDisposition.INVALID, None)
+                output = self.ptt_controller.on_indication(indication, audio_now)
         else:
             disposition = MediaMacReceiveDisposition.UNKNOWN_STREAM
             output = None
