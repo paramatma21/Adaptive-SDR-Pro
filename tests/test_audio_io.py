@@ -135,6 +135,21 @@ class TestAudioIO(unittest.TestCase):
         self.assertIsNone(c.read())
         c.close()
 
+    def test_capture_uses_shared_media_session_timeline(self):
+        from adaptive_sdr.multimedia.media_timeline import MediaSessionTimeline
+
+        timeline = MediaSessionTimeline()
+        timeline.start(self.clock.ns - self.config.duration_ns)
+        capture = self.capture(timeline=timeline)
+        capture.start()
+        self.factory.stream.input(bytes(self.config.pcm_bytes))
+        frame = capture.read()
+        self.assertEqual(frame.stamp.pts_ns, 0)
+        self.assertEqual(frame.stamp.captured_ns, self.clock.ns - self.config.duration_ns)
+        self.assertEqual(timeline.snapshot().audio_frames, 1)
+        capture.close()
+        timeline.close()
+
     def test_capture_bounds_and_drop_oldest(self):
         c = self.capture(capacity_frames=2, max_age_ns=300_000_000)
         c.start()
