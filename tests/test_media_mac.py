@@ -160,3 +160,11 @@ def test_unified_lease_lifecycle_keeps_voice_ptt_gate():
     )
     assert tx.snapshot().transmitted_packets == 1
     assert tx.snapshot().tracked_packets == 0
+
+
+def test_adaptation_boundary_reports_nonempty_then_drained_mac_queue():
+    owner, tx, flows, now = coordinator()
+    assert owner.is_idle(now)
+    result = owner.submit(encoded_batch(now, audio=False), now)
+    assert result.accepted_count > 0
+    assert not owner.is_idle(now)
