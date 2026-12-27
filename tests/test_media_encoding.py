@@ -102,6 +102,7 @@ def test_video_encoder_can_buffer_until_flush_without_fabricating_output():
     assert result.audio and result.video == ()
     tail = session.flush()
     assert tail.audio == () and len(tail.video) == 1
+    assert tail.captured_at_ns is None
     assert video.flush_calls == 1
     assert session.snapshot().state is MediaEncodingSessionState.DRAINED
     session.close()
