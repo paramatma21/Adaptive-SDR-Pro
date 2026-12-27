@@ -13,6 +13,8 @@ from adaptive_sdr.multimedia.adaptation import (
     MultimediaAdaptationController,
     MultimediaAdaptationDecision,
 )
+from adaptive_sdr.multimedia.media_encoding import MediaEncodingSession
+from adaptive_sdr.multimedia.media_transmit import MediaTransmitSession
 
 
 class AdaptiveMediaRuntimeState(str, Enum):
@@ -144,3 +146,49 @@ class AdaptiveMediaTransmitRuntime:
 
     def __exit__(self, exc_type, exc, tb):
         self.close()
+
+
+
+def make_media_transmit_session_factory(capture_factory, mac_coordinator, *,
+                                        opus_encoder_factory=None,
+                                        h264_encoder_factory=None):
+    """Build real MediaTransmitSession instances for each AI decision.
+
+    capture_factory(audio_config, video_config) must construct the paired
+    capture sources and shared timeline for those exact configurations.
+    Native Opus/H.264 encoder constructors are used by default; factories can
+    be injected for deterministic tests. The shared MAC coordinator retains
+    its negotiated session, QoS queue and PTT state across codec replacements.
+    """
+    if not callable(capture_factory):
+        raise ValueError("capture_factory must be callable")
+    if opus_encoder_factory is None:
+        from adaptive_sdr.multimedia.opus_codec import OpusEncoder
+        opus_encoder_factory = OpusEncoder
+    if h264_encoder_factory is None:
+        from adaptive_sdr.multimedia.h264_codec import H264Encoder
+        h264_encoder_factory = H264Encoder
+    if not callable(opus_encoder_factory) or not callable(h264_encoder_factory):
+        raise ValueError("codec factories must be callable")
+
+    def build(decision):
+        if not isinstance(decision, MultimediaAdaptationDecision):
+            raise ValueError("expected multimedia adaptation decision")
+        capture = capture_factory(decision.audio, decision.video)
+        opus = h264 = None
+        try:
+            opus = opus_encoder_factory(decision.audio)
+            h264 = h264_encoder_factory(decision.video)
+            encoding = MediaEncodingSession(capture, opus, h264)
+            return MediaTransmitSession(encoding, mac_coordinator)
+        except Exception:
+            for resource in (capture, h264, opus):
+                close = getattr(resource, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception:
+                        pass
+            raise
+
+    return build
