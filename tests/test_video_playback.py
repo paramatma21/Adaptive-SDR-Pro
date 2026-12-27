@@ -88,6 +88,20 @@ class TestVideoPlaybackWorker(unittest.TestCase):
         self.assertEqual(worker.snapshot().delivered_frames, 1)
         worker.close()
 
+    def test_deferred_video_rejects_background_polling(self):
+        clock = Clock()
+        pipeline = VideoReceivePipeline(
+            SESSION, CFG, decoder_factory=FakeDecoder, request_interval_ns=0,
+        )
+        worker = VideoPlaybackWorker(
+            pipeline, LatestFrameVideoSink(), clock=clock, defer_sink=True,
+        )
+        with self.assertRaisesRegex(VideoPlaybackError, "manual mode"):
+            worker.start()
+        self.assertEqual(worker.snapshot().state, VideoPlaybackState.NEW)
+        worker.start(background=False)
+        worker.close()
+
     def test_deferred_video_waits_for_shared_timeline_before_sink_write(self):
         clock = Clock()
         pipeline = VideoReceivePipeline(
