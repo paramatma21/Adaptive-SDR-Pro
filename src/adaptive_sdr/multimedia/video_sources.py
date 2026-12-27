@@ -180,9 +180,6 @@ class ScheduledVideoSource:
                 seq = max(self._next,latest)
                 self._skipped += seq-self._next
                 self._next = seq+1
-                stamp = (self.timeline.stamp_video(seq, now, self.config)
-                         if self.timeline is not None else
-                         self.config.stamp(seq,now,pts_offset_ns=self.pts_offset_ns))
                 relative = self.config.pts_ns(seq)
             rgb = self._acquire(seq,relative)
             with self._lock:
@@ -196,6 +193,9 @@ class ScheduledVideoSource:
                 if rgb is None:
                     self._unavailable += 1
                     return
+                stamp = (self.timeline.stamp_video(seq, now, self.config)
+                         if self.timeline is not None else
+                         self.config.stamp(seq,now,pts_offset_ns=self.pts_offset_ns))
                 frame = RGB24Frame(self.config,stamp,rgb)
                 if after-now > self.max_age_ns:
                     self._expired += 1
