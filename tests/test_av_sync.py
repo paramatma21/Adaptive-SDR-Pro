@@ -48,9 +48,9 @@ def test_pts_offsets_apply_explicit_audio_video_alignment():
 
 def test_out_of_order_and_duplicate_pts_are_rejected_per_track():
     sync = AVSyncScheduler(AVSyncConfig(startup_delay_ns=0))
-    assert sync.push_audio(audio_frame(0, 0), 10)
-    assert not sync.push_audio(audio_frame(1, 0), 11)
-    assert not sync.push_audio(audio_frame(1, 1), 12)
+    assert sync.push_audio(audio_frame(0, 10), 10)
+    assert not sync.push_audio(audio_frame(1, 10), 11)
+    assert not sync.push_audio(audio_frame(2, 9), 12)
     assert sync.push_video(video_frame(0, 0), 12)
     snap = sync.snapshot()
     assert snap.late_audio == 2
