@@ -93,7 +93,9 @@ def test_multimedia_benchmark_reports_latency_throughput_jitter_and_video_integr
     assert result["status"] == "PASS"
     assert result["aggregate_goodput_bps"] > 0
     assert result["audio"]["delivery_ratio"] == 1.0
+    assert result["audio"]["continuity"] == "continuous"
     assert result["video"]["delivery_ratio"] == 1.0
+    assert result["video"]["missing_units"] == 0
     assert result["video_quality"]["psnr_db"] is None
 
 
