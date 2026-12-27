@@ -16,11 +16,12 @@ from test_opus_codec import pcm
 
 
 class TestPlayout(unittest.TestCase):
-    def setup(self, *, background=False, h=None, start=True, config=None):
+    def setup(self, *, background=False, h=None, start=True, config=None, defer_playback=False):
         h = h or Harness(FIXED)
         clock = Clock(BASE)
         factory = Factory()
-        p = AudioPlayoutScheduler(h.jitter, config, clock=clock, stream_factory=factory)
+        p = AudioPlayoutScheduler(h.jitter, config, clock=clock, stream_factory=factory,
+                                  defer_playback=defer_playback)
         self.addCleanup(p.close)
         if start:
             p.start(background=background)
@@ -70,6 +71,18 @@ class TestPlayout(unittest.TestCase):
         self.assertEqual(f.stream.output(h.audio.pcm_bytes), second.frame.pcm)
         self.assertEqual(p.snapshot().queued_decoded,2)
         self.assertEqual(p.snapshot().playback.delivered_frames,2)
+
+    def test_deferred_audio_waits_for_shared_timeline_before_speaker_write(self):
+        h, c, f, p = self.setup(defer_playback=True)
+        self.inject(h, c, p, 0)
+        c.step(D)
+        output = p.service()
+        self.assertIsNotNone(output)
+        self.assertEqual(f.stream.output(h.audio.pcm_bytes), bytes(h.audio.pcm_bytes))
+        self.assertEqual(p.snapshot().queued_decoded, 0)
+        self.assertTrue(p.present(output, c.ns))
+        self.assertEqual(p.snapshot().queued_decoded, 1)
+        self.assertEqual(f.stream.output(h.audio.pcm_bytes), output.frame.pcm)
 
     def test_missing_frame_and_corrupt_frame_reach_device(self):
         h,c,f,p=self.setup()
