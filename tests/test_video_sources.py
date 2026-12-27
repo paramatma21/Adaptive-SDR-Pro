@@ -101,6 +101,22 @@ class TestVideoSources(unittest.TestCase):
         with self.assertRaises(VideoSourceError):
             s.start()
 
+    def test_video_source_uses_shared_media_session_timeline(self):
+        from adaptive_sdr.multimedia.media_timeline import MediaSessionTimeline
+
+        timeline = MediaSessionTimeline()
+        timeline.start(BASE)
+        c = Clock(BASE)
+        source = SyntheticVideoSource(CFG, clock=c, timeline=timeline)
+        self.addCleanup(source.close)
+        source.start(background=False)
+        source.service()
+        frame = source.read()
+        self.assertEqual(frame.stamp.pts_ns, 0)
+        self.assertEqual(frame.stamp.captured_ns, BASE)
+        self.assertEqual(timeline.snapshot().video_frames, 1)
+        timeline.close()
+
     def test_deterministic_pattern(self):
         c,a=self.synthetic()
         d,b=self.synthetic()
