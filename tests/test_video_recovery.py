@@ -11,11 +11,11 @@ from adaptive_sdr.multimedia.video_recovery import (
 )
 
 CFG = VideoConfig(width=32, height=24, fps_num=15, bitrate_bps=200000)
-START = b"\\x00\\x00\\x00\\x01"
-SPS = START+b"\\x67\\x42\\x11"
-PPS = b"\\x00\\x00\\x01\\x68\\xCE\\x12"
-IDR = START+b"\\x65\\x88\\x12"
-DELTA = START+b"\\x41\\x9A\\x20"
+START = bytes.fromhex("00000001")
+SPS = START + bytes.fromhex("674211")
+PPS = bytes.fromhex("00000168ce12")
+IDR = START + bytes.fromhex("658812")
+DELTA = START + bytes.fromhex("419a20")
 KEY = SPS+PPS+IDR
 
 
