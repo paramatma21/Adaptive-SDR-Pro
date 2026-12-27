@@ -153,6 +153,8 @@ class AudioPlayoutScheduler:
         with self._lifecycle, self._condition:
             if self._state != PlayoutState.NEW:
                 raise AudioDeviceError("scheduler cannot restart")
+            if self.defer_playback and background:
+                raise AudioDeviceError("deferred audio playout must use manual mode")
             try:
                 self._sync(self._now())
                 self.playback.start()
