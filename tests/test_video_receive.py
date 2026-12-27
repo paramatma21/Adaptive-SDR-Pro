@@ -112,6 +112,26 @@ class TestVideoReceivePipeline(unittest.TestCase):
         self.assertEqual(pipeline.snapshot(2_000_000_000).recovery.decoded_frames, 0)
         pipeline.close(2_000_000_001)
 
+    def test_corrupt_access_unit_clears_queued_frames(self):
+        pipeline = self.make_pipeline()
+        first = pipeline.receive(
+            self.indications(encoded(0))[0], 2_000_000_000
+        )
+        self.assertEqual(first.queued_frames, 1)
+
+        corrupt_frame = EncodedFrame(
+            MediaKind.VIDEO, MediaCodec.H264, CFG,
+            CFG.stamp(1, 1_010_000_000), b"broken", False,
+        )
+        corrupt = pipeline.receive(
+            self.indications(corrupt_frame, 2_000_000_010)[0],
+            2_000_000_010,
+        )
+        self.assertEqual(corrupt.recovery.reason, RecoveryReason.CORRUPT_ACCESS_UNIT)
+        self.assertEqual(pipeline.snapshot(2_000_000_010).playout.queued_frames, 0)
+        self.assertIsNone(pipeline.poll(2_000_000_110))
+        pipeline.close(2_000_000_111)
+
     def test_wrong_stream_is_not_decoded(self):
         pipeline = self.make_pipeline()
         result = pipeline.receive(ServiceIndication(1, b"not-video", 10), 10)
