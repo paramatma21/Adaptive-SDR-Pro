@@ -207,12 +207,23 @@ class FeedbackEndpoint:
             count = (len(request.payload)+cap-1)//cap
             if count > self.config.max_pending_packets-len(self._pending):
                 raise BufferError("pending feedback capacity exceeded")
-        batch = self._data.fragment(request,now_ns)
+        batch = self._prepare(request,now_ns)
         if request.policy == DeliveryPolicy.RELIABLE:
             for i,packet in enumerate(batch.packets,batch.first_sequence):
-                self._pending[i] = PendingFeedback(i,packet.packet_id,batch.request_id,
-                                                   batch.message_id)
+                self._register(i,packet,batch.request_id,batch.message_id)
         return batch
+
+    def _prepare(self,request: ServiceRequest,now_ns: int) -> SequencedSdu:
+        """Internal generation only; sliding-window releases register later."""
+        return self._data.fragment(request,now_ns)
+
+    def _register(self,sequence,packet,request_id,message_id):
+        """Register one newly released reliable packet (serialized caller)."""
+        if packet.policy != DeliveryPolicy.RELIABLE or sequence in self._pending:
+            raise ValueError("invalid or duplicate pending registration")
+        if len(self._pending) >= self.config.max_pending_packets:
+            raise BufferError("pending feedback capacity exceeded")
+        self._pending[sequence] = PendingFeedback(sequence,packet.packet_id,request_id,message_id)
 
     def _emit(self,reason,sequence,pid):
         kind = FeedbackKind.ACK if reason == FeedbackReason.NONE else FeedbackKind.NACK
