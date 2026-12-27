@@ -72,8 +72,8 @@ class MediaSessionTimeline:
             pts_ns = captured_ns - self._origin_ns
             previous = self._last[track]
             if previous is not None:
-                previous_sequence, previous_pts, previous_end = previous
-                if sequence <= previous_sequence or pts_ns < previous_end:
+                previous_sequence, previous_pts, _previous_end = previous
+                if sequence <= previous_sequence or pts_ns <= previous_pts:
                     raise ValueError(f"{track} frame sequence or PTS is not increasing")
             stamp = FrameStamp(sequence, pts_ns, duration_ns, captured_ns)
             self._last[track] = (sequence, pts_ns, stamp.end_pts_ns)
