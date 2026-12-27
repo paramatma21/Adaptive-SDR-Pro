@@ -41,7 +41,7 @@ class MediaMacSubmission:
 
     @property
     def all_accepted(self):
-        return bool(self.requests) and self.rejected_count == 0
+        return self.rejected_count == 0
 
 
 class MediaMacSubmissionCoordinator:
