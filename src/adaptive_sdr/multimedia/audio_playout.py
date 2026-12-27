@@ -12,7 +12,7 @@ import time
 
 from adaptive_sdr.mac.architecture import UINT64_MAX, _uint
 from adaptive_sdr.multimedia.audio_io import AudioPlayback, AudioIOState, AudioDeviceError, AudioIOSnapshot
-from adaptive_sdr.multimedia.audio_jitter import AudioJitterBuffer, JitterState, PlayoutKind, JitterSnapshot
+from adaptive_sdr.multimedia.audio_jitter import AudioJitterBuffer, JitterState, PlayoutFrame, PlayoutKind, JitterSnapshot
 from adaptive_sdr.multimedia.ptt import FloorToken
 
 
@@ -61,17 +61,19 @@ class AudioPlayoutScheduler:
     controller or decoder. Do not call jitter/receiver methods concurrently.
     """
     def __init__(self, jitter, config=None, *, device=None, latency="low",
-                 stream_factory=None, clock=time.monotonic_ns):
+                 stream_factory=None, clock=time.monotonic_ns, defer_playback=False):
         if not isinstance(jitter, AudioJitterBuffer):
             raise ValueError("expected an AudioJitterBuffer")
         self.config = PlayoutConfig() if config is None else config
-        if not isinstance(self.config, PlayoutConfig) or not callable(clock):
-            raise ValueError("invalid playout configuration or clock")
+        if (not isinstance(self.config, PlayoutConfig) or not callable(clock)
+                or type(defer_playback) is not bool):
+            raise ValueError("invalid playout configuration, clock, or deferred mode")
         self.jitter = jitter
         self.receiver = jitter.receiver
         self.controller = jitter.controller
         self.period = jitter.period
         self._clock = clock
+        self.defer_playback = defer_playback
         self._poll_ns = min(self.period, self.config.max_poll_ns)
         self.playback = AudioPlayback(jitter.audio, device=device, latency=latency,
                                       capacity_frames=self.config.queue_frames,
@@ -219,11 +221,43 @@ class AudioPlayoutScheduler:
             self._rejected += 1
             return None
         expires = min(deadline, UINT64_MAX, output.due_ns+self.period)
+        if self.defer_playback:
+            return output
         if not self.playback.write_timed(output.frame, valid_until_ns=expires):
             self._rejected += 1
             return None
         self._queued[output.kind] += 1
         return output
+
+    def present(self, output, now_ns=None):
+        """Present one deferred frame after shared A/V scheduling.
+
+        The shared scheduler owns staleness/lateness decisions. This final
+        gate rechecks the active receive token and grant before speaker queueing.
+        """
+        if not self.defer_playback:
+            raise AudioDeviceError("deferred playback mode is not enabled")
+        if not isinstance(output, PlayoutFrame):
+            raise ValueError("expected a deferred PlayoutFrame")
+        with self._condition:
+            self._check_running()
+            now = self._now() if now_ns is None else now_ns
+            self._sync(now)
+            if (output.session_id != self.controller.session_id
+                    or output.token != self._token
+                    or not self.controller.receive_allowed(output.token, now)):
+                self._rejected += 1
+                return False
+            deadline = self.controller.receive_deadline_ns(output.token, now)
+            if deadline is None:
+                self._rejected += 1
+                return False
+            expires = min(deadline, UINT64_MAX, now + self.period)
+            if not self.playback.write_timed(output.frame, valid_until_ns=expires):
+                self._rejected += 1
+                return False
+            self._queued[output.kind] += 1
+            return True
 
     def service(self):
         """Manual deterministic mode: service one slot, never wait or catch up."""
