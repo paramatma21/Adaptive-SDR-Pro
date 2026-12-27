@@ -172,7 +172,7 @@ class VideoPlaybackWorker:
             result = self.pipeline.poll(self._clock())
             if result is None or result.frame is None:
                 self._empty += 1
-                return True
+                return None if self.defer_sink else True
             frame = result.frame
         if self.defer_sink:
             return frame
