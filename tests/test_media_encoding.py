@@ -146,7 +146,7 @@ def test_startup_failure_closes_codecs():
     session = MediaEncodingSession(capture, audio, video)
     with pytest.raises(RuntimeError, match="capture failed"):
         session.start()
-    assert audio.closed and video.closed
+    assert capture.closed and audio.closed and video.closed
     assert session.snapshot().state is MediaEncodingSessionState.FAILED
 
 
