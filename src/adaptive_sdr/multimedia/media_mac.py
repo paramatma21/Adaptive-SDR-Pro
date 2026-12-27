@@ -152,6 +152,7 @@ class MediaMacSubmissionCoordinator:
         return (
             queue.occupied_packets == 0
             and flow.staged_packets == 0
+            and flow.ledger_messages == 0
             and voice.tracked_packets == 0
             and voice.staged_packets == 0
         )
