@@ -253,6 +253,10 @@ class SelectiveRepeatEndpoint:
     def on_feedback(self,packet: MacPacket,now_ns: int) -> ArqFeedbackResult:
         _,outcomes = self._advance(now_ns)
         event = self._feedback.on_feedback(packet,now_ns)
+        return self._apply_feedback_event(event,now_ns,outcomes)
+
+    def _apply_feedback_event(self,event,now_ns,outcomes=()):
+        """Process a validated logical per-packet event (including bitmap ACKs)."""
         retransmissions = ()
         if event.disposition == FeedbackDisposition.ACKNOWLEDGED:
             seq = event.pending.sequence

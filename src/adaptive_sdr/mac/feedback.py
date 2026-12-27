@@ -284,11 +284,19 @@ class FeedbackEndpoint:
             self._invalid += 1
             return FeedbackEvent(FeedbackDisposition.INVALID,msg)
         if msg.kind == FeedbackKind.ACK:
-            self._received_acks += 1
-            del self._pending[msg.sequence]
+            pending = self._acknowledge_registered(msg.sequence,pending.packet_id)
             return FeedbackEvent(FeedbackDisposition.ACKNOWLEDGED,msg,pending)
         self._received_nacks += 1
         return FeedbackEvent(FeedbackDisposition.NEGATIVE,msg,pending)
+
+    def _acknowledge_registered(self,sequence,packet_id):
+        """Resolve an already validated acknowledgement, single or bitmap."""
+        pending = self._pending.get(sequence)
+        if pending is None or pending.packet_id != packet_id:
+            raise ValueError("ACK does not match a pending packet")
+        self._received_acks += 1
+        del self._pending[sequence]
+        return pending
 
     def abandon(self,sequence: int,now_ns: int) -> PendingFeedback | None:
         """Explicitly release a pending entry without claiming delivery."""
