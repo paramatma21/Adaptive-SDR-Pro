@@ -6,7 +6,7 @@ does not lease or transmit PHY bursts; the existing MAC TX owner does that.
 """
 from dataclasses import dataclass
 
-from adaptive_sdr.mac.flow_control import FlowController
+from adaptive_sdr.mac.flow_control import FlowController, FlowDisposition
 from adaptive_sdr.multimedia.architecture import MediaRoute
 from adaptive_sdr.multimedia.media_encoding import EncodedMediaBatch
 from adaptive_sdr.multimedia.media_packetization import MediaSduBatch, MediaSduPacketizer
@@ -23,6 +23,7 @@ class MediaMacRequestResult:
     accepted: bool
     disposition: object
     packet_ids: tuple[int, ...] = ()
+    flow_disposition: FlowDisposition | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +78,7 @@ class MediaMacSubmissionCoordinator:
             raise RuntimeError("voice transmitter returned an invalid result")
         return MediaMacRequestResult(
             request.request_id, MediaRoute.AUDIO, result.accepted,
-            result.disposition, result.packet_ids,
+            result.disposition, result.packet_ids, result.flow_disposition,
         )
 
     def submit(self, encoded_batch: EncodedMediaBatch, now_ns: int):
@@ -108,6 +109,7 @@ class MediaMacSubmissionCoordinator:
             results.append(MediaMacRequestResult(
                 request.request_id, MediaRoute.VIDEO,
                 submission.accepted, submission.disposition, packet_ids,
+                submission.disposition,
             ))
 
         return MediaMacSubmission(packetized, tuple(results))
