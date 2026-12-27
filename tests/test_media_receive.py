@@ -1,4 +1,5 @@
 import unittest
+from contextlib import contextmanager
 
 from adaptive_sdr.mac.architecture import ServiceIndication
 from adaptive_sdr.multimedia.architecture import MediaRoute
@@ -14,9 +15,15 @@ class FakeAudioPlayout:
         self.controller = controller
         self.receiver = receiver
         self.items = []
+        self.clock = controller._now
+
+    @contextmanager
+    def serialized(self):
+        yield self.clock
 
     def receive(self, indication):
         self.items.append(indication)
+        self.clock = max(self.clock, indication.received_ns)
         return self.receiver.receive(indication, indication.received_ns), None
 
 
@@ -71,6 +78,7 @@ class TestMediaMacReceiveCoordinator(unittest.TestCase):
         controls = tx.controller.release(now + 1)
         self.assertTrue(controls)
         control = controls[0]
+        audio.clock = now + 1
         control_indication = ServiceIndication(
             MediaRoute.CONTROL.stream_id, control.encode(), now + 1,
         )
