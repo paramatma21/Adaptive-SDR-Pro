@@ -59,3 +59,39 @@ def test_outage():
 def test_invalid():
     with pytest.raises(ValueError): fragment(b"x",0)
     with pytest.raises(ValueError): simulate_transfer(b"x",controller(),max_attempts=0)
+
+
+# Phase 10.18–10.19: bidirectional multimedia access-unit transport and metrics.
+from pathlib import Path
+from adaptive_sdr.intelligence.compact_acm import CompactModel
+from adaptive_sdr.multimedia.benchmark import benchmark_multimedia_report
+from adaptive_sdr.multimedia.integrated_simulation import (
+    multimedia_messages,
+    run_multimedia_simulation,
+)
+
+_PHASE10_MODEL = CompactModel.load(
+    Path(__file__).resolve().parents[1] / "configs" / "phase9_compact_acm_model.json"
+)
+
+
+def test_bidirectional_multimedia_voice_video_and_data_delivery():
+    report = run_multimedia_simulation(_PHASE10_MODEL)
+    assert report["passed"]
+    assert len(multimedia_messages()) == 20
+    assert report["multimedia"]["audio_units_exact"] == 8
+    assert report["multimedia"]["video_frames_exact"] == 8
+    assert report["multimedia"]["directions"] == [11, 22]
+    assert report["multimedia"]["all_payload_sha256_exact"]
+    assert not report["multimedia"]["native_codecs_used"]
+    assert not report["multimedia"]["usrp_hardware_used"]
+
+
+def test_multimedia_benchmark_reports_latency_throughput_jitter_and_video_integrity():
+    report = run_multimedia_simulation(_PHASE10_MODEL)
+    result = benchmark_multimedia_report(report)
+    assert result["status"] == "PASS"
+    assert result["aggregate_goodput_bps"] > 0
+    assert result["audio"]["delivery_ratio"] == 1.0
+    assert result["video"]["delivery_ratio"] == 1.0
+    assert result["video_quality"]["psnr_db"] is None
