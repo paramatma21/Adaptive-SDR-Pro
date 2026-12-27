@@ -18,15 +18,18 @@ def test_audio_and_video_use_one_session_monotonic_origin():
     assert snap.last_audio_pts_ns == snap.last_video_pts_ns == 20_000_000
 
 
-def test_track_sequences_and_nonoverlapping_pts_are_enforced_independently():
+def test_track_sequences_and_strictly_increasing_pts_are_enforced_independently():
     timeline = MediaSessionTimeline()
     timeline.start(100)
     cfg = AudioConfig()
     timeline.stamp_audio(0, 100, cfg)
+    # A small capture-time jitter may make frame intervals overlap, but PTS
+    # must still increase and duplicate/backward PTS must be rejected.
+    assert timeline.stamp_audio(1, 110, cfg).pts_ns == 10
     with pytest.raises(ValueError, match="not increasing"):
-        timeline.stamp_audio(1, 100 + cfg.duration_ns - 1, cfg)
+        timeline.stamp_audio(2, 110, cfg)
     with pytest.raises(ValueError, match="not increasing"):
-        timeline.stamp_audio(0, 100 + cfg.duration_ns, cfg)
+        timeline.stamp_audio(1, 120, cfg)
     video = timeline.stamp_video(0, 100 + 50_000_000, VideoConfig(16, 16))
     assert video.pts_ns == 50_000_000
 
