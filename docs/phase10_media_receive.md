@@ -27,7 +27,9 @@ entry point that routes those indications to the existing receive pipelines.
 - The video receive pipeline and PTT controller must use the same 16-byte
   established MAC session ID.
 - Calls are serialized by the application MAC owner and use one receiver-local
-  monotonic clock.
+  monotonic clock. PTT control handling enters the audio playout scheduler's
+  `serialized()` guard so the shared PTT controller is never advanced outside
+  its owning lock/clock.
 - Known full-frame video loss is forwarded through \`notify_video_loss()\`;
   sequence gaps alone are not treated as confirmed loss.
 - \`poll_video()\` exposes the existing pipeline's due frame. Display sinks,
