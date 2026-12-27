@@ -88,6 +88,28 @@ class TestVideoPlaybackWorker(unittest.TestCase):
         self.assertEqual(worker.snapshot().delivered_frames, 1)
         worker.close()
 
+    def test_deferred_video_waits_for_shared_timeline_before_sink_write(self):
+        clock = Clock()
+        pipeline = VideoReceivePipeline(
+            SESSION, CFG, decoder_factory=FakeDecoder, request_interval_ns=0,
+            playout_config=VideoPlayoutConfig(target_delay_ns=0),
+        )
+        sink = LatestFrameVideoSink()
+        worker = VideoPlaybackWorker(
+            pipeline, sink, poll_interval_ns=1_000_000,
+            clock=clock, defer_sink=True,
+        )
+        worker.start(background=False)
+        for item in indication(make_frame(0), clock()):
+            worker.receive(item)
+        frame = worker.service()
+        self.assertIsInstance(frame, RGB24Frame)
+        self.assertIsNone(sink.read())
+        self.assertTrue(worker.present(frame))
+        self.assertEqual(sink.read(), frame)
+        self.assertEqual(worker.snapshot().delivered_frames, 1)
+        worker.close()
+
     def test_sink_keeps_only_newest_frame_and_counts_overwrite(self):
         sink = LatestFrameVideoSink()
         first = RGB24Frame(CFG, CFG.stamp(0, 1), bytes([1]) * CFG.rgb_bytes)
