@@ -12,7 +12,7 @@ from adaptive_sdr.multimedia.media_encoding import EncodedMediaBatch
 from adaptive_sdr.multimedia.media_packetization import MediaSduBatch, MediaSduPacketizer
 from adaptive_sdr.multimedia.ptt import PttAudioUnit
 from adaptive_sdr.multimedia.voice_transport import (
-    VoiceTransmitter, VoiceTxResult,
+    VoiceTransmitter, VoiceTxDisposition, VoiceTxResult,
 )
 
 
@@ -21,7 +21,7 @@ class MediaMacRequestResult:
     request_id: int
     route: MediaRoute
     accepted: bool
-    disposition: object
+    disposition: VoiceTxDisposition | FlowDisposition
     packet_ids: tuple[int, ...] = ()
     flow_disposition: FlowDisposition | None = None
 
@@ -117,4 +117,6 @@ class MediaMacSubmissionCoordinator:
     def maintain(self, now_ns: int):
         """Advance existing PTT and staged-flow maintenance; never transmits."""
         self.voice_transmitter.maintain(now_ns)
+        if self.voice_transmitter.snapshot().staged_packets:
+            return False
         return self.flow.flush_staged(now_ns)
