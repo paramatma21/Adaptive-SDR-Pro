@@ -218,6 +218,14 @@ class TransmissionQueue:
             expiry=min(expiry,UINT64_MAX)
         return TxItem(p,expiry)
 
+    def _admission_allowed(self,staged):
+        """Optional policy check of the complete staged queue (default FIFO)."""
+        return True
+
+    def _select_next(self):
+        """Policy hook; default remains strict FIFO."""
+        return next(iter(self._fifo.items()))
+
     def enqueue(self,items,now_ns):
         """Atomic FIFO admission; exact duplicates use no additional capacity.
 
@@ -267,6 +275,9 @@ class TransmissionQueue:
             if n>self.config.max_packets or b>self.config.max_bytes:
                 self._blocked+=1; self._blocked_items+=len(items)
                 return AdmissionResult(QueueAdmission.BACKPRESSURE,rejected=len(items))
+        if not self._admission_allowed(staged):
+            self._blocked+=1; self._blocked_items+=len(items)
+            return AdmissionResult(QueueAdmission.BACKPRESSURE,rejected=len(items))
         self._fifo=staged
         self._bytes=sum(r.packet.wire_size for r in staged.values())
         self._admitted+=added; self._coalesced+=coalesced; self._suppressed+=suppressed
@@ -293,7 +304,7 @@ class TransmissionQueue:
         if not self._advance(now_ns) or self._active is not None:
             return None
         while self._fifo:
-            pid,record=next(iter(self._fifo.items()))
+            pid,record=self._select_next()
             p=record.packet
             seq=None
             if self._reliable(p):
