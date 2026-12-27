@@ -1,6 +1,7 @@
 import unittest
 
 from adaptive_sdr.mac.qos import TrafficClass
+from test_mac_qos import pair, packet_for
 from adaptive_sdr.multimedia.qos import (
     MEDIA_STREAM_CLASSES,
     multimedia_qos_config,
@@ -21,11 +22,17 @@ class TestMultimediaQoSProfile(unittest.TestCase):
         self.assertGreater(config.weights[2], config.weights[3])
         self.assertGreater(config.weights[3], config.weights[4])
 
-    def test_control_stream_is_not_misclassified_as_application_data(self):
+    def test_profile_is_applied_by_the_real_prioritized_mac_queue(self):
         config = multimedia_qos_config()
-        # MAC CONTROL packets are independently classified by packet kind;
-        # stream 3 remains available for interactive DATA traffic.
-        self.assertEqual(dict(config.stream_classes)[3], TrafficClass.INTERACTIVE)
+        _, _, _, _, _, _, _, _, queue, _ = pair(qos=config)
+        for traffic_class in (
+            TrafficClass.VOICE, TrafficClass.VIDEO,
+            TrafficClass.INTERACTIVE, TrafficClass.BULK,
+            TrafficClass.CONTROL,
+        ):
+            self.assertEqual(
+                queue.classify(packet_for(traffic_class, 1)), traffic_class
+            )
 
     def test_invalid_weights_and_reservations_are_rejected(self):
         with self.assertRaises(ValueError):
