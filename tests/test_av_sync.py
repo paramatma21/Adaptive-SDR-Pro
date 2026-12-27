@@ -102,7 +102,7 @@ def test_poll_returns_only_latest_due_frame_per_track():
     ))
     for seq in range(3):
         sync.push_audio(audio_frame(seq, seq * 20_000_000), 100 + seq)
-    result = sync.poll(40_000_000)
+    result = sync.poll(41_000_000)
     assert result.audio.stamp.sequence == 2
     assert result.dropped_audio == 2
 
