@@ -32,8 +32,9 @@ class MediaSessionTimeline:
     """Map both capture tracks into one session-relative PTS domain.
 
     captured_ns must come from the same sender-local monotonic clock for
-    both sources. Track sequence numbers remain source-owned. Each track's
-    PTS must not overlap its previous frame. Sender time is never compared
+    both sources. Track sequence numbers remain source-owned. PTS must increase
+    strictly within each track; capture jitter may produce overlapping frame
+    intervals. Sender time is never compared
     with a receiver clock; clock-rate drift is not estimated here.
     """
 
