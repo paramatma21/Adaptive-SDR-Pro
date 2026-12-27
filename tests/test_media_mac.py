@@ -1,3 +1,4 @@
+from adaptive_sdr.mac.architecture import PhyTxResult
 from adaptive_sdr.mac.flow_control import FlowDisposition
 from adaptive_sdr.multimedia.architecture import (
     AudioConfig, EncodedFrame, MediaCodec, MediaKind, MediaRoute, VideoConfig,
@@ -111,3 +112,51 @@ def test_coordinator_rejects_mismatched_flow_or_ptt_ownership():
         assert "same flow controller" in str(exc)
     else:
         raise AssertionError("mismatched flow controller was accepted")
+
+
+def test_unified_lease_lifecycle_prepares_and_completes_video_packets():
+    owner, tx, flows, now = coordinator()
+    result = owner.submit(encoded_batch(now, audio=False), now)
+    video_ids = {
+        packet_id
+        for item in result.requests
+        for packet_id in item.packet_ids
+    }
+    assert video_ids
+
+    lease = owner.prepare_next(1, now)
+    assert lease is not None
+    assert lease.record.packet.stream_id == MediaRoute.VIDEO.stream_id
+    assert lease.record.packet.packet_id in video_ids
+
+    burst = lease.adaptive.burst
+    reservation = burst.reservation
+    assert owner.eligible(lease.lease_id, reservation.start_ns)
+    owner.complete(
+        lease.lease_id,
+        PhyTxResult(burst.phy_sequence, True, reservation.end_ns),
+    )
+    snapshot = tx.queue.snapshot(reservation.end_ns)
+    assert snapshot.active is None
+    assert snapshot.transport_successes == 1
+
+
+def test_unified_lease_lifecycle_keeps_voice_ptt_gate():
+    owner, tx, flows, now = coordinator()
+    result = owner.submit(encoded_batch(now, video=False), now)
+    audio = next(item for item in result.requests if item.route is MediaRoute.AUDIO)
+    assert audio.accepted
+
+    lease = owner.prepare_next(1, now)
+    assert lease is not None
+    assert lease.record.packet.stream_id == MediaRoute.AUDIO.stream_id
+
+    burst = lease.adaptive.burst
+    reservation = burst.reservation
+    assert owner.eligible(lease.lease_id, reservation.start_ns)
+    owner.complete(
+        lease.lease_id,
+        PhyTxResult(burst.phy_sequence, True, reservation.end_ns),
+    )
+    assert tx.snapshot().transmitted_packets == 1
+    assert tx.snapshot().tracked_packets == 0
