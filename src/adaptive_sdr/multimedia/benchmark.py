@@ -26,6 +26,8 @@ def _track_metrics(rows):
         "requested_units": len(rows),
         "delivered_exact_units": len(exact),
         "delivery_ratio": len(exact) / len(rows) if rows else 1.0,
+        "missing_units": len(rows) - len(exact),
+        "continuity": "continuous" if len(exact) == len(rows) else "gaps",
         "mean_latency_ns": sum(latencies) / len(latencies) if latencies else 0.0,
         "p50_latency_ns": _percentile(latencies, 0.50),
         "p95_latency_ns": _percentile(latencies, 0.95),
