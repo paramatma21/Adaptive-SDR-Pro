@@ -1,4 +1,4 @@
-"""Phase 10.20 — coordinated audio/video capture-to-codec session.
+"""Coordinated audio/video capture-to-codec session.
 
 The session consumes MediaCaptureBatch objects and encodes each available
 track with its persistent Opus/H.264 encoder. It does not packetize, submit
