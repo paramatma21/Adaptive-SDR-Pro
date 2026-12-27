@@ -54,10 +54,14 @@ simulation, not a native-codec or live-radio demonstration.
 `adaptive_sdr.multimedia.benchmark.benchmark_multimedia_report()` combines
 aggregate delivered goodput, per-track mean/p50/p95/max latency, mean
 absolute delay variation, audio delivery continuity, and video frame
-delivery/integrity ratios. PSNR and SSIM are explicitly reported as null:
-this transport fixture does not decode image pixels, so it cannot honestly
-claim objective visual-quality scores. Those require a pixel-level reference
-and decoded output from the H.264 path.
+delivery/integrity ratios. The transport-only report leaves PSNR/SSIM null because its synthetic
+access-unit payloads do not contain decoded reference pixels.
+`benchmark_multimedia_stack()` additionally runs the native Opus self-test
+and native H.264 RGB24 encode/decode benchmark. That codec leg reports aligned
+audio-signal correlation, encode/decode timing, and H.264 PSNR against its
+synthetic RGB reference. Codec-roundtrip quality is reported separately from
+the simulated PHY transport metrics; it is not presented as a measured
+end-to-end RF video quality score.
 
 ## 10.20: final cumulative software validation
 
@@ -80,7 +84,8 @@ $phase10Tests = @(
     "tests/test_multimedia_adaptation.py",
     "tests/test_multimedia_adaptation_runtime.py",
     "tests/test_multimedia_qos.py",
-    "tests/test_multimedia_simulation.py"
+    "tests/test_multimedia_simulation.py",
+    "tests/test_multimedia_qos.py"
 )
 
 foreach ($name in @("asdr-sdr", "asdr-ai")) {
