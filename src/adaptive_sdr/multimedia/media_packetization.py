@@ -40,7 +40,7 @@ class MediaSduPacketizer:
     """
 
     def __init__(self, controller, budget, *, first_request_id=1,
-                 max_video_chunks=4096):
+                 max_video_chunks=4096, max_video_age_ns=250_000_000):
         if not isinstance(controller, PttController):
             raise ValueError("expected PTT controller")
         if not isinstance(budget, MediaMacBudget):
@@ -49,11 +49,14 @@ class MediaSduPacketizer:
             raise ValueError("invalid first request ID")
         if type(max_video_chunks) is not int or not 1 <= max_video_chunks <= 4096:
             raise ValueError("invalid video chunk limit")
+        if type(max_video_age_ns) is not int or not 1 <= max_video_age_ns <= 10_000_000_000:
+            raise ValueError("invalid maximum video age")
         if budget.max_payload_bytes <= 1:
             raise ValueError("negotiated MAC budget cannot carry media")
         self.controller = controller
         self.budget = budget
         self._next_request_id = first_request_id
+        self.max_video_age_ns = max_video_age_ns
         self.video_packetizer = VideoPacketizer(
             controller.session_id,
             VideoPacketizerConfig(
@@ -74,6 +77,9 @@ class MediaSduPacketizer:
             raise ValueError("expected encoded multimedia batch")
         if type(now_ns) is not int or now_ns < 0:
             raise ValueError("invalid packetization clock")
+        if batch.captured_at_ns is not None and (
+                type(batch.captured_at_ns) is not int or batch.captured_at_ns < 0):
+            raise ValueError("invalid capture batch timestamp")
         if batch.captured_at_ns is None and (batch.audio or batch.video):
             raise ValueError("codec-drain output has no live capture timestamp")
         if batch.captured_at_ns is not None and batch.captured_at_ns > now_ns:
@@ -87,6 +93,8 @@ class MediaSduPacketizer:
             frame = batch.audio[0]
             if not isinstance(frame, EncodedFrame) or frame.kind is not MediaKind.AUDIO:
                 raise ValueError("invalid Opus audio access unit")
+            if frame.stamp.captured_ns > batch.captured_at_ns:
+                raise ValueError("audio frame is newer than its capture batch")
             unit = self.controller.admit(frame, now_ns)
             audio_admitted = unit is not None
             if unit is not None:
@@ -100,8 +108,10 @@ class MediaSduPacketizer:
         for frame in batch.video:
             if not isinstance(frame, EncodedFrame) or frame.kind is not MediaKind.VIDEO:
                 raise ValueError("invalid H.264 video access unit")
-            if frame.stamp.captured_ns > now_ns:
-                raise ValueError("video capture timestamp is in the future")
+            if frame.stamp.captured_ns > batch.captured_at_ns:
+                raise ValueError("video frame is newer than its capture batch")
+            if now_ns - frame.stamp.captured_ns > self.max_video_age_ns:
+                raise ValueError("video frame exceeded its MAC admission age")
             payloads = self.video_packetizer.packetize(frame)
             # Preflight request-ID exhaustion before allocating any part of
             # this frame's chunk batch.
