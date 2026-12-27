@@ -1,4 +1,4 @@
-"""Phase 10.21 — packetize encoded media into bounded MAC application SDUs.
+"""Packetize encoded media into bounded MAC application SDUs.
 
 This layer preserves the existing PTT voice wire contract and video chunk
 format. It creates ServiceRequest objects only; FlowController/MAC admission,
