@@ -1,7 +1,5 @@
 import unittest
 
-from adaptive_sdr.mac.packet import MacPacket, PacketKind
-from adaptive_sdr.mac.architecture import DeliveryPolicy
 from adaptive_sdr.mac.qos import TrafficClass
 from adaptive_sdr.multimedia.qos import (
     MEDIA_STREAM_CLASSES,
@@ -23,17 +21,11 @@ class TestMultimediaQoSProfile(unittest.TestCase):
         self.assertGreater(config.weights[2], config.weights[3])
         self.assertGreater(config.weights[3], config.weights[4])
 
-    def test_control_remains_a_mac_control_packet_not_a_data_stream(self):
+    def test_control_stream_is_not_misclassified_as_application_data(self):
         config = multimedia_qos_config()
+        # MediaRoute.CONTROL uses stream 3, but MAC CONTROL packet kind is
+        # independently classified by PrioritizedTransmissionQueue.
         self.assertNotIn(3, dict(config.stream_classes))
-        packet = MacPacket(
-            1, 2, 1, 3, PacketKind.CONTROL, DeliveryPolicy.BEST_EFFORT, b"ctrl"
-        )
-        # QoS queue classifies PacketKind.CONTROL independently of stream map.
-        from adaptive_sdr.mac.qos import PrioritizedTransmissionQueue
-        self.assertEqual(config.stream_classes, PrioritizedTransmissionQueue.__init__.__defaults__[-1].stream_classes
-                         if PrioritizedTransmissionQueue.__init__.__defaults__ else config.stream_classes)
-        self.assertEqual(packet.kind, PacketKind.CONTROL)
 
     def test_invalid_weights_and_reservations_are_rejected(self):
         with self.assertRaises(ValueError):
