@@ -165,3 +165,8 @@ class MediaTransmitSession:
 
     def __exit__(self, exc_type, exc, tb):
         self.close()
+
+
+    def can_reconfigure(self, now_ns):
+        """Return true only after locally queued and tracked media has drained."""
+        return self.mac.is_idle(now_ns)
