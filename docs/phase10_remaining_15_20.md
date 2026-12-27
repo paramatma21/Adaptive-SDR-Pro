@@ -94,3 +94,50 @@ foreach ($name in @("asdr-sdr", "asdr-ai")) {
     if ($LASTEXITCODE -ne 0) { throw "Phase 10 focused tests failed in $name" }
 }
 ```
+
+
+## Full Phase 0–10 cumulative validation command
+
+Run this complete command in PowerShell on Laptop 1 from the local repository
+checkout. It pulls the current develop branch and runs the entire test suite
+in both supported environments. It performs no RF or USRP operation.
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    cd "$env:USERPROFILE\OneDrive\Desktop\Adaptive-SDR-Pro"
+
+    $conda = "$env:USERPROFILE\radioconda\Scripts\conda.exe"
+    $env:PYTHONPATH = "$PWD\src"
+
+    if ((git branch --show-current).Trim() -ne "develop") {
+        throw "Not on develop branch"
+    }
+
+    git pull --ff-only origin develop
+    if ($LASTEXITCODE -ne 0) {
+        throw "GitHub update failed"
+    }
+
+    foreach ($name in @("asdr-sdr", "asdr-ai")) {
+        Write-Host "`n=== PHASE 0–10 FULL TEST SUITE: $name ===" -ForegroundColor Cyan
+
+        & $conda run --no-capture-output -n $name python -c "import pytest, numpy; print('pytest and NumPy imports: PASS')"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Required test dependencies failed in $name"
+        }
+
+        & $conda run --no-capture-output -n $name python -m pytest -q -rs
+        if ($LASTEXITCODE -ne 0) {
+            throw "Full test suite failed in $name"
+        }
+    }
+
+    git status --short
+    git log -1 --oneline
+
+    Write-Host "`nPHASE 0–10 CUMULATIVE SOFTWARE VALIDATION: PASS" -ForegroundColor Green
+}
+```
+
+The PASS line is printed only after both environments finish successfully.
