@@ -17,7 +17,7 @@ class FakeAudioPlayout:
 
     def receive(self, indication):
         self.items.append(indication)
-        return self.receiver.receive(indication, indication.received_ns)
+        return self.receiver.receive(indication, indication.received_ns), None
 
 
 class FakeVideoReceiver:
