@@ -121,6 +121,24 @@ def test_future_capture_timestamp_is_rejected():
         )
 
 
+def test_stale_video_frame_is_rejected_before_packetization():
+    packetizer, _ = build()
+    stale = video_frame()
+    with pytest.raises(ValueError, match="admission age"):
+        packetizer.packetize(
+            EncodedMediaBatch((), (stale,), 12), 250_000_013,
+        )
+
+
+def test_frame_capture_must_not_be_newer_than_batch_timestamp():
+    packetizer, _ = build()
+    frame = video_frame()
+    with pytest.raises(ValueError, match="newer than its capture batch"):
+        packetizer.packetize(
+            EncodedMediaBatch((), (frame,), 11), 13,
+        )
+
+
 def test_request_id_exhaustion_is_detected_before_video_chunk_batch():
     packetizer, _ = build(first_request_id=(2**64 - 1))
     with pytest.raises(OverflowError, match="request ID exhausted"):
