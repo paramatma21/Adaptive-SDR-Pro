@@ -24,47 +24,68 @@ continuing with obsolete settings. The runtime delegates capture/encoding,
 MAC preparation and lease checks/completion to the configured transmit
 session; physical IQ submission and peer delivery remain outside this layer.
 
-## 10.17: voice/video/data prioritization
+## 10.17: simultaneous voice, video and data prioritization
 
-The existing MAC QoS queue supports explicit stream-to-class mappings,
-weighted service, reserved control/realtime capacity, queue-age expiry and
-per-class metrics. The integrated MAC simulation maps stream 1 to voice,
-stream 2 to video, stream 3 to interactive/control-adjacent traffic, and
-stream 4 to bulk data. This is MAC-level scheduling; it is not a claim of
-end-to-end QoS guarantees over a physical radio.
+`adaptive_sdr.multimedia.qos.multimedia_qos_config()` provides the
+application stream map used by the existing prioritized MAC queue:
+stream 1 voice, stream 2 video, stream 3 interactive data, and stream 4
+bulk/file data. MAC CONTROL packets are independently assigned to the CONTROL
+class. The profile assigns weighted service in that order and reserves
+capacity for control and real-time traffic. Pass this returned QoSConfig when
+constructing PrioritizedTransmissionQueue; it does not alter the MAC wire
+format or guarantee end-to-end latency over RF.
 
-## 10.18: bidirectional multimedia simulation
+## 10.18: bidirectional multimedia transport simulation
 
-The repository has a two-node, bidirectional integrated MAC/PHY simulation
-and a separate multimedia file-transfer simulation. The integrated simulation
-exercises stream classes and two-way delivery over simulated OFDM. It currently
-uses deterministic synthetic application payloads rather than opening real
-capture devices or native Opus/H.264 pipelines. Do not describe it as a
-hardware or live-media demonstration.
+`adaptive_sdr.multimedia.integrated_simulation.run_multimedia_simulation()`
+runs two nodes through the existing connection, flow-control, QoS, ARQ,
+adaptive-profile and simulated OFDM/TDD path. Each direction carries voice
+units, video-frame units, interactive data and bulk data. The report checks
+exact application payload SHA-256 delivery in both directions and exposes
+per-message latency and PHY/MAC traces.
 
-## 10.19–10.20: benchmarking and cumulative validation
+The current scenario uses deterministic synthetic media-unit bytes. It does
+not open microphones, speakers, screen capture, native Opus/H.264 codecs, or
+USRP hardware. Therefore it is a bidirectional multimedia transport
+simulation, not a native-codec or live-radio demonstration.
 
-The PHY benchmark reports packet error rate, goodput, offered rate, processing
-time, PAPR and receiver/backend details. It is not yet a complete multimedia
-benchmark: end-to-end media latency, jitter distributions, audio continuity,
-video frame loss/recovery and objective video quality need to be reported
-together. Final cumulative validation must include both supported Conda
-environments and the Phase 0–10 software test suite; it must not be reported
-as passed until the user's actual Windows test output confirms it.
+## 10.19: multimedia latency, throughput, jitter and video integrity
 
-## Validation
+`adaptive_sdr.multimedia.benchmark.benchmark_multimedia_report()` combines
+aggregate delivered goodput, per-track mean/p50/p95/max latency, mean
+absolute delay variation, audio delivery continuity, and video frame
+delivery/integrity ratios. PSNR and SSIM are explicitly reported as null:
+this transport fixture does not decode image pixels, so it cannot honestly
+claim objective visual-quality scores. Those require a pixel-level reference
+and decoded output from the H.264 path.
 
-Run the focused adaptation tests and then the complete suite in both
-environments from the repository root:
+## 10.20: final cumulative software validation
+
+The final check must run the complete pytest suite in both supported Conda
+environments from the repository root. It includes all prior phases and the
+Phase 10 focused tests. No hardware is opened by this software validation.
+Do not report final PASS until the user's actual Windows output confirms both
+environments completed successfully.
+
+## Focused Phase 10 validation
+
+Run from the repository root:
 
 ```powershell
 $ErrorActionPreference = "Stop"
 $env:PYTHONPATH = "$PWD\src"
 $conda = "$env:USERPROFILE\radioconda\Scripts\conda.exe"
 
-& $conda run --no-capture-output -n asdr-sdr python -m pytest -q tests/test_multimedia_adaptation.py tests/test_multimedia_adaptation_runtime.py
-if ($LASTEXITCODE -ne 0) { throw "asdr-sdr adaptation tests failed" }
+$phase10Tests = @(
+    "tests/test_multimedia_adaptation.py",
+    "tests/test_multimedia_adaptation_runtime.py",
+    "tests/test_multimedia_qos.py",
+    "tests/test_multimedia_simulation.py"
+)
 
-& $conda run --no-capture-output -n asdr-ai python -m pytest -q tests/test_multimedia_adaptation.py tests/test_multimedia_adaptation_runtime.py
-if ($LASTEXITCODE -ne 0) { throw "asdr-ai adaptation tests failed" }
+foreach ($name in @("asdr-sdr", "asdr-ai")) {
+    Write-Host "`n=== PHASE 10 FOCUSED TESTS: $name ===" -ForegroundColor Cyan
+    & $conda run --no-capture-output -n $name python -m pytest -q -rs $phase10Tests
+    if ($LASTEXITCODE -ne 0) { throw "Phase 10 focused tests failed in $name" }
+}
 ```
