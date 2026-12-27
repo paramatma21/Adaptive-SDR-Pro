@@ -89,9 +89,9 @@ class MediaEncodingSession:
         except Exception as exc:
             self._state = MediaEncodingSessionState.FAILED
             self._error = f"{type(exc).__name__}: {exc}"
-            for encoder in (self.video_encoder, self.audio_encoder):
+            for resource in (self.capture, self.video_encoder, self.audio_encoder):
                 try:
-                    encoder.close()
+                    resource.close()
                 except Exception:
                     pass
             raise RuntimeError(self._error) from exc
