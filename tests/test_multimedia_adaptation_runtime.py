@@ -22,6 +22,10 @@ class FakeSession:
         self.events = events
         self.started = False
         self.closed = False
+        self.reconfigurable = True
+
+    def can_reconfigure(self, now_ns):
+        return self.reconfigurable
 
     def start(self):
         assert not self.started
@@ -156,3 +160,36 @@ def test_factory_builds_real_media_transmit_session_with_selected_configs():
     assert made[0].video.config == decision.video
     session.close()
     assert made[0].closed
+
+
+
+def test_operating_point_change_waits_for_old_mac_queue_to_drain():
+    events = []
+    sessions = []
+
+    def factory(decision):
+        session = FakeSession(decision, events)
+        if not sessions:
+            session.reconfigurable = False
+        sessions.append(session)
+        return session
+
+    runtime = AdaptiveMediaTransmitRuntime(factory)
+    runtime.update_feedback(plan(1), now_s=1.0)
+    pending = runtime.update_feedback(
+        plan(2, goodput=150_000), now_s=1.1,
+        loss_rate=0.25, queue_delay_ns=200_000_000,
+        jitter_ns=60_000_000,
+    )
+    assert pending.state is AdaptiveMediaRuntimeState.RUNNING
+    assert pending.rebuilds == 1
+    assert pending.pending_decision is not None
+    assert not sessions[0].closed
+    assert [event[0] for event in events] == ["start"]
+
+    sessions[0].reconfigurable = True
+    applied = runtime.apply_pending(2_000_000_000)
+    assert applied.pending_decision is None
+    assert applied.rebuilds == 2
+    assert [event[0] for event in events] == ["start", "close", "start"]
+    runtime.close()
