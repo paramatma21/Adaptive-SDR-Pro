@@ -200,6 +200,18 @@ class VideoFrameScheduler:
             self._catchup, self._last_sequence, next_due,
         )
 
+    def reset(self, now_ns):
+        """Discard queued frames and restart PTS anchoring after a decoder reset."""
+        self._advance(now_ns)
+        if self._state == VideoPlayoutState.CLOSED:
+            return
+        self._queue.clear()
+        self._anchor_pts = None
+        self._anchor_arrival = None
+        self._started = False
+        self._last_sequence = None
+        self._last_end_pts = None
+
     def close(self, now_ns):
         self._advance(now_ns)
         self._queue.clear()
