@@ -10,8 +10,8 @@ from adaptive_sdr.mac.qos import QoSConfig, TrafficClass
 MEDIA_STREAM_CLASSES = (
     (1, TrafficClass.VOICE),
     (2, TrafficClass.VIDEO),
-    (4, TrafficClass.INTERACTIVE),
-    (5, TrafficClass.BULK),
+    (3, TrafficClass.INTERACTIVE),
+    (4, TrafficClass.BULK),
 )
 
 
@@ -25,8 +25,8 @@ def multimedia_qos_config(*, weights=(12, 10, 8, 4, 1, 1),
                           interactive_age_ns=500_000_000):
     """Return the recommended MAC QoS profile for the multimedia streams.
 
-    Stream 1 is voice, stream 2 is video, stream 4 is interactive application
-    data, and stream 5 is bulk/file data. MAC CONTROL frames remain in the
+    Stream 1 is voice, stream 2 is video, stream 3 is interactive application
+    data, and stream 4 is bulk/file data. MAC CONTROL frames remain in the
     independent control class regardless of stream ID.
     """
     return QoSConfig(
