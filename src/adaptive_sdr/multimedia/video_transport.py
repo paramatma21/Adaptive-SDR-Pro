@@ -21,7 +21,7 @@ _VERSION = 1
 # magic, version, flags, session, seq, pts, duration, captured,
 # width, height, fps_num, fps_den, bitrate, total, index, count, chunk_len,
 # frame digest, chunk CRC32
-_HEADER = struct.Struct("!4sBB16sQQQQHHIIIIIHHI32sI")
+_HEADER = struct.Struct("!4sBB16sQQQQHHIIIIHHI32sI")
 VIDEO_HEADER_BYTES = _HEADER.size
 MAX_VIDEO_CHUNKS = 4096
 
