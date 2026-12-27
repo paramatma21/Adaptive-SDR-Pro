@@ -1,4 +1,4 @@
-""""Phase 10.11 keyframe recovery, loss feedback and IDR response tests."""
+"""Phase 10.11 keyframe recovery, loss feedback and IDR response tests."""
 import unittest
 
 from adaptive_sdr.multimedia.architecture import (
