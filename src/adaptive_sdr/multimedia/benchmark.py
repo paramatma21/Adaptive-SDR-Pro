@@ -84,3 +84,50 @@ def benchmark_multimedia_report(report):
 def benchmark_multimedia_simulation(model, config=None):
     from adaptive_sdr.multimedia.integrated_simulation import run_multimedia_simulation
     return benchmark_multimedia_report(run_multimedia_simulation(model, config))
+
+
+def benchmark_multimedia_stack(model, *, transport_config=None, audio_frames=100,
+                               video_frames=60, video_config=None, h264_options=None):
+    """Run transport, native Opus and native H.264 checks in one report.
+
+    The transport leg is a bidirectional simulated OFDM/TDD run. Opus and
+    H.264 legs are independent in-memory codec round trips over deterministic
+    synthetic media. They are combined for a software benchmark report, not
+    represented as one codec stream physically traversing the simulated PHY.
+    """
+    from adaptive_sdr.multimedia.integrated_simulation import run_multimedia_simulation
+    from adaptive_sdr.multimedia.opus_codec import self_test as benchmark_opus
+    from adaptive_sdr.multimedia.h264_codec import (
+        H264Options, benchmark as benchmark_h264,
+    )
+    from adaptive_sdr.multimedia.architecture import VideoConfig
+
+    transport = benchmark_multimedia_report(
+        run_multimedia_simulation(model, transport_config)
+    )
+    audio = benchmark_opus(frames=audio_frames)
+    video = benchmark_h264(
+        VideoConfig() if video_config is None else video_config,
+        H264Options() if h264_options is None else h264_options,
+        frames=video_frames,
+    )
+    passed = (transport["status"] == "PASS"
+              and audio.get("frames") == audio_frames
+              and audio.get("aligned_signal_correlation", 0.0) > 0.8
+              and video.get("status") == "PASS"
+              and video.get("frames") == video_frames
+              and video.get("decoded_frames", video_frames) == video_frames)
+    return {
+        "status": "PASS" if passed else "INCOMPLETE",
+        "scope": "software-only combined transport and native codec benchmark",
+        "transport": transport,
+        "audio_codec": audio,
+        "video_codec": video,
+        "video_quality": {
+            "psnr_db": video.get("psnr_db"),
+            "frames": video.get("frames"),
+            "exact_decoded_frames": video.get("decoded_frames", video.get("frames")),
+            "note": "PSNR is measured by the native H.264 RGB24 encode/decode round trip; it is not a PHY-delivered visual-quality measurement.",
+        },
+        "hardware_used": False,
+    }
