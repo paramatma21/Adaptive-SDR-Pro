@@ -140,3 +140,18 @@ class MediaMacSubmissionCoordinator:
     def complete(self, lease_id: int, result):
         """Release a completed local lease; this is not peer delivery/ACK."""
         return self.voice_transmitter.complete(lease_id, result)
+
+
+    def is_idle(self, now_ns: int):
+        """Whether local multimedia traffic has drained before codec replacement."""
+        if type(now_ns) is not int or now_ns < 0:
+            raise ValueError("invalid MAC idle-check clock")
+        queue = self.flow.queue.snapshot(now_ns)
+        flow = self.flow.snapshot(now_ns)
+        voice = self.voice_transmitter.snapshot()
+        return (
+            queue.occupied_packets == 0
+            and flow.staged_packets == 0
+            and voice.tracked_packets == 0
+            and voice.staged_packets == 0
+        )
