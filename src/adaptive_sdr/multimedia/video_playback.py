@@ -108,6 +108,7 @@ class VideoPlaybackWorker:
         *,
         poll_interval_ns=5_000_000,
         clock=time.monotonic_ns,
+        defer_sink=False,
     ):
         if not isinstance(pipeline, VideoReceivePipeline):
             raise ValueError("expected VideoReceivePipeline")
@@ -115,10 +116,11 @@ class VideoPlaybackWorker:
             raise ValueError("video sink must provide write() and close()")
         if type(poll_interval_ns) is not int or not 1_000_000 <= poll_interval_ns <= 1_000_000_000:
             raise ValueError("video playback poll interval must be 1 ms..1 s")
-        if not callable(clock):
-            raise ValueError("invalid video playback clock")
+        if not callable(clock) or type(defer_sink) is not bool:
+            raise ValueError("invalid video playback clock or deferred mode")
         self.pipeline, self.sink = pipeline, sink
         self.poll_interval_ns, self._clock = poll_interval_ns, clock
+        self.defer_sink = defer_sink
         self._lock = threading.RLock()
         self._lifecycle = threading.Lock()
         self._stop = threading.Event()
@@ -172,11 +174,33 @@ class VideoPlaybackWorker:
                 self._empty += 1
                 return True
             frame = result.frame
+        if self.defer_sink:
+            return frame
         try:
             self.sink.write(frame)
         except Exception as exc:
             with self._lock:
                 self._sink_errors += 1
+            raise VideoPlaybackError(f"video sink write failed: {exc}") from exc
+        with self._lock:
+            self._delivered += 1
+        return True
+
+    def present(self, frame):
+        """Write a frame released by the shared A/V presentation scheduler."""
+        if not self.defer_sink:
+            raise VideoPlaybackError("deferred sink mode is not enabled")
+        if not isinstance(frame, RGB24Frame):
+            raise ValueError("expected RGB24Frame")
+        with self._lock:
+            if self._state != VideoPlaybackState.RUNNING:
+                raise VideoPlaybackError("video playback worker is not running")
+        try:
+            self.sink.write(frame)
+        except Exception as exc:
+            with self._lock:
+                self._sink_errors += 1
+            self._fail(exc)
             raise VideoPlaybackError(f"video sink write failed: {exc}") from exc
         with self._lock:
             self._delivered += 1
@@ -190,7 +214,7 @@ class VideoPlaybackWorker:
             if self._state != VideoPlaybackState.RUNNING:
                 raise VideoPlaybackError("video playback worker is not running")
         try:
-            self._tick()
+            return self._tick()
         except Exception as exc:
             self._fail(exc)
             raise VideoPlaybackError(self._error) from exc
