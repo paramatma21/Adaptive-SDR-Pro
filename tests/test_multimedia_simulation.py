@@ -95,3 +95,27 @@ def test_multimedia_benchmark_reports_latency_throughput_jitter_and_video_integr
     assert result["audio"]["delivery_ratio"] == 1.0
     assert result["video"]["delivery_ratio"] == 1.0
     assert result["video_quality"]["psnr_db"] is None
+
+
+def test_combined_multimedia_benchmark_reports_native_codec_quality(monkeypatch):
+    from adaptive_sdr.multimedia import benchmark as benchmark_module
+
+    monkeypatch.setattr(
+        "adaptive_sdr.multimedia.opus_codec.self_test",
+        lambda frames: {"frames": frames, "aligned_signal_correlation": 0.95},
+    )
+    monkeypatch.setattr(
+        "adaptive_sdr.multimedia.h264_codec.benchmark",
+        lambda config, options, frames: {
+            "status": "PASS", "frames": frames, "decoded_frames": frames,
+            "psnr_db": 38.5,
+        },
+    )
+    result = benchmark_module.benchmark_multimedia_stack(
+        _PHASE10_MODEL, audio_frames=20, video_frames=12
+    )
+    assert result["status"] == "PASS"
+    assert result["audio_codec"]["aligned_signal_correlation"] == 0.95
+    assert result["video_quality"]["psnr_db"] == 38.5
+    assert result["video_quality"]["exact_decoded_frames"] == 12
+    assert not result["hardware_used"]
