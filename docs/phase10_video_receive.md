@@ -23,7 +23,9 @@ The MAC/transport owner must call `notify_loss(first_missing_sequence,
 last_missing_sequence, now_ns)` when it knows one or more complete video
 frames were lost. The pipeline clears queued pre-loss display frames, resets
 the scheduler's PTS anchor, and returns a `KeyframeRequest` when request
-throttling permits.
+throttling permits. Corrupt access units and decoder failures also move the
+recovery receiver back to WAITING_FOR_IDR; the pipeline clears queued decoded
+frames in that state so pre-error pictures are not displayed afterward.
 
 A sequence gap by itself is not classified as packet loss. Reassembly expiry
 does not identify a missing complete-frame range to this pipeline; the
