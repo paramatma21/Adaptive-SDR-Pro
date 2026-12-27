@@ -1,4 +1,4 @@
-"""Phase 10.25 — coordinated multimedia transmit session.
+"""Coordinated multimedia transmit session.
 
 This application-side owner connects capture/encoding to the existing
 packetization, MAC admission, and TX lease lifecycle. It stops at the
