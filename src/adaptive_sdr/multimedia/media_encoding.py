@@ -24,7 +24,7 @@ class MediaEncodingSessionState(str, Enum):
 class EncodedMediaBatch:
     audio: tuple[EncodedFrame, ...]
     video: tuple[EncodedFrame, ...]
-    captured_at_ns: int
+    captured_at_ns: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +144,7 @@ class MediaEncodingSession:
             self._encoded_audio += len(audio_tail)
             self._encoded_video += len(video_tail)
             self._state = MediaEncodingSessionState.DRAINED
-            return EncodedMediaBatch(audio_tail, video_tail, 0)
+            return EncodedMediaBatch(audio_tail, video_tail, None)
         except Exception as exc:
             self._state = MediaEncodingSessionState.FAILED
             self._error = f"{type(exc).__name__}: {exc}"
