@@ -16,10 +16,13 @@ upshifts require consecutive eligible observations.
 `AdaptiveMediaTransmitRuntime` applies each decision through an injected
 session factory. The factory constructs a complete MediaTransmitSession with
 the selected audio/video configurations. If the selected operating point
-changes, the runtime closes the prior capture/codec session before starting
-the replacement, so device ownership never overlaps. This is a clean
-session-boundary reconfiguration, not seamless mutation of a running native
-codec. A replacement failure is surfaced as FAILED rather than silently
+changes, the runtime checks that the prior multimedia MAC queue, staged flow
+and tracked voice packets have drained before closing the prior capture/codec
+session. If traffic remains, the decision is exposed as pending and
+`apply_pending(now_ns)` can be called after the queue drains. This avoids
+overlapping device ownership and prevents already-queued media from being
+silently carried across a codec boundary. It is a clean session-boundary
+reconfiguration, not seamless mutation of a running native codec. A replacement failure is surfaced as FAILED rather than silently
 continuing with obsolete settings. The runtime delegates capture/encoding,
 MAC preparation and lease checks/completion to the configured transmit
 session; physical IQ submission and peer delivery remain outside this layer.
