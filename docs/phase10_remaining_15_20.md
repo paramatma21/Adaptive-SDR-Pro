@@ -89,8 +89,6 @@ $phase10Tests = @(
     "tests/test_multimedia_adaptation.py",
     "tests/test_multimedia_adaptation_runtime.py",
     "tests/test_multimedia_qos.py",
-    "tests/test_multimedia_simulation.py",
-    "tests/test_multimedia_qos.py",
     "tests/test_media_mac.py",
     "tests/test_multimedia_simulation.py"
 )
