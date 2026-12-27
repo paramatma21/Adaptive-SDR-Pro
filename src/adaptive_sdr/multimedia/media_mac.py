@@ -60,7 +60,7 @@ class MediaMacSubmissionCoordinator:
         if not isinstance(voice_transmitter, VoiceTransmitter):
             raise ValueError("expected PTT voice transmitter")
         if voice_transmitter.flow is not flow:
-            raise ValueError("voice transmitter and coordinator must share one flow controller")
+            raise ValueError("voice transmitter and coordinator must use the same flow controller")
         if voice_transmitter.controller is not packetizer.controller:
             raise ValueError("packetizer and voice transmitter must use the same PTT controller")
         if voice_transmitter.budget != packetizer.budget:
