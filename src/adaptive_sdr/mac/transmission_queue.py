@@ -5,7 +5,7 @@ completion are not peer acknowledgments. The existing ARQ engine retains
 ownership of retries, timers, message outcomes and sequence numbers.
 """
 from collections import OrderedDict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from adaptive_sdr.intelligence.compact_acm import ROBUST, profile_samples
@@ -69,6 +69,9 @@ class QueuedPacket:
     item: TxItem
     admitted_ns: int
     attempt: int | None
+    # Internal memo of the canonical sequence validated at admission.
+    # Excluded from value comparison/repr for compatibility.
+    _sequence: int | None = field(default=None, compare=False, repr=False)
 
     @property
     def packet(self):
@@ -183,6 +186,17 @@ class TransmissionQueue:
             raise ValueError('reliable DATA does not match registered ARQ packet')
         return sequence.sequence,record
 
+    def _live_queued(self,item):
+        # Each queued/leased record was fully validated at admission. Its
+        # packet is immutable, but the live pending record may have changed.
+        seq=item._sequence
+        if seq is None:
+            return self._live(item.packet)
+        record=self.arq._pending.get(seq)
+        if record is not None and record.packet!=item.packet:
+            raise ValueError('reliable DATA does not match registered ARQ packet')
+        return seq,record
+
     def _advance(self,now_ns):
         _uint(now_ns,UINT64_MAX,'TX queue clock')
         if self._last_time is not None and now_ns<self._last_time:
@@ -197,7 +211,7 @@ class TransmissionQueue:
             if not active or p is None or p.packet.packet_id!=pid:
                 del self._issued[seq]
         for pid,item in tuple(self._fifo.items()):
-            if not active or (self._reliable(item.packet) and self._live(item.packet)[1] is None):
+            if not active or (self._reliable(item.packet) and self._live_queued(item)[1] is None):
                 self._remove(pid); self._pruned+=1
             elif item.item.expires_ns is not None and now_ns>item.item.expires_ns:
                 self._remove(pid); self._expired+=1
@@ -263,14 +277,14 @@ class TransmissionQueue:
                 # Do not extend the lifetime of a duplicate best-effort item.
                 old_exp,new_exp=old.item.expires_ns,item.expires_ns
                 expiry=min(v for v in (old_exp,new_exp) if v is not None) if old_exp is not None or new_exp is not None else None
-                staged[pid]=QueuedPacket(TxItem(p,expiry),old.admitted_ns,attempt)
+                staged[pid]=QueuedPacket(TxItem(p,expiry),old.admitted_ns,attempt,sequence)
                 coalesced+=1; continue
             if self._active is not None and self._active.record.packet.packet_id==pid:
                 if self._active.record.packet!=p:
                     raise ValueError('conflicting active MAC packet ID')
                 if attempt is None or attempt<=self._active.record.attempt:
                     coalesced+=1; continue
-            staged[pid]=QueuedPacket(item,now_ns,attempt)
+            staged[pid]=QueuedPacket(item,now_ns,attempt,sequence)
             n+=1; b+=p.wire_size; added+=1
             if n>self.config.max_packets or b>self.config.max_bytes:
                 self._blocked+=1; self._blocked_items+=len(items)
@@ -279,7 +293,8 @@ class TransmissionQueue:
             self._blocked+=1; self._blocked_items+=len(items)
             return AdmissionResult(QueueAdmission.BACKPRESSURE,rejected=len(items))
         self._fifo=staged
-        self._bytes=sum(r.packet.wire_size for r in staged.values())
+        # b includes an active lease, whereas _bytes tracks queued bytes only.
+        self._bytes=b-(self._active.record.packet.wire_size if self._active else 0)
         self._admitted+=added; self._coalesced+=coalesced; self._suppressed+=suppressed
         self._high_water()
         return AdmissionResult(QueueAdmission.ACCEPTED,added,coalesced,suppressed)
@@ -308,7 +323,7 @@ class TransmissionQueue:
             p=record.packet
             seq=None
             if self._reliable(p):
-                seq,pending=self._live(p)
+                seq,pending=self._live_queued(record)
                 if pending is None:
                     self._remove(pid); self._pruned+=1; continue
                 record=replace(record,attempt=pending.attempts)
@@ -343,7 +358,7 @@ class TransmissionQueue:
         active=self._advance(actual_start_ns)
         if not active or actual_start_ns!=item.start_ns:
             return False
-        if self._reliable(item.record.packet) and self._live(item.record.packet)[1] is None:
+        if self._reliable(item.record.packet) and self._live_queued(item.record)[1] is None:
             return False
         expiry=item.record.item.expires_ns
         return expiry is None or item.end_ns<=expiry

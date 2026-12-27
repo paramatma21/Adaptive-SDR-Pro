@@ -230,7 +230,12 @@ class FragmentationEndpoint:
     def _count(self, total):
         return (total + self.fragment_payload_bytes - 1) // self.fragment_payload_bytes
 
-    def fragment(self, request: ServiceRequest, now_ns: int) -> FragmentedSdu:
+    def _prepare_fragments(self, request: ServiceRequest, now_ns: int):
+        """Validate and split once; caller commits the ID after packaging.
+
+        Private shared TX path for standalone and sequenced fragmentation.
+        Only the outer envelope needed by the caller is constructed.
+        """
         if not self._advance(now_ns):
             raise ValueError("fragmentation session closed")
         self._endpoint.limits.check_request(request)
@@ -244,12 +249,18 @@ class FragmentationEndpoint:
         mid = self._message_id + 1
         checksum = zlib.crc32(request.payload) & UINT32_MAX
         cap = self.fragment_payload_bytes
-        packets = tuple(
+        fragments = (
             DataFragment(self._session_bytes, mid, total, offset, checksum,
-                         request.payload[offset:offset+cap]).to_packet(
-                self._endpoint.local_address, self._endpoint.peer_address,
-                request.stream_id, request.policy)
+                         request.payload[offset:offset+cap])
             for offset in range(0, total, cap))
+        return mid, fragments
+
+    def fragment(self, request: ServiceRequest, now_ns: int) -> FragmentedSdu:
+        mid, fragments = self._prepare_fragments(request, now_ns)
+        packets = tuple(f.to_packet(self._endpoint.local_address,
+                                   self._endpoint.peer_address,
+                                   request.stream_id, request.policy)
+                        for f in fragments)
         self._message_id = mid
         return FragmentedSdu(request.request_id, mid, packets)
 
@@ -267,11 +278,16 @@ class FragmentationEndpoint:
 
     def _validate_packet(self, packet: MacPacket) -> DataFragment:
         """Validate stateless admission, shared with the sequencing layer."""
-        if (not isinstance(packet, MacPacket) or packet.source != self._endpoint.peer_address
-                or packet.destination != self._endpoint.local_address
-                or packet.wire_size + self.reserved_overhead_bytes > self._session.agreed_pdu_bytes):
-            raise ValueError("invalid fragment packet addresses or size")
         fragment = DataFragment.from_packet(packet)
+        self._validate_fragment(packet, fragment, packet.wire_size+self.reserved_overhead_bytes)
+        return fragment
+
+    def _validate_fragment(self, packet: MacPacket, fragment: DataFragment, wire_size: int):
+        """Shared stateless geometry check after outer identity validation."""
+        if (packet.source != self._endpoint.peer_address
+                or packet.destination != self._endpoint.local_address
+                or wire_size > self._session.agreed_pdu_bytes):
+            raise ValueError("invalid fragment packet addresses or size")
         cap = self.fragment_payload_bytes
         if (fragment.session_id != self._session_bytes
                 or fragment.total_bytes > self._endpoint.limits.max_sdu_bytes
@@ -279,7 +295,6 @@ class FragmentationEndpoint:
                 or len(fragment.payload) != min(cap, fragment.total_bytes - fragment.offset)
                 or self._count(fragment.total_bytes) > self.config.max_fragments_per_message):
             raise ValueError("invalid fragment session, geometry or admission limit")
-        return fragment
 
     def on_packet(self, packet: MacPacket, now_ns: int) -> ReassembledSdu | None:
         if not self._advance(now_ns):
@@ -288,6 +303,10 @@ class FragmentationEndpoint:
             fragment = self._validate_packet(packet)
         except ValueError:
             return self._reject()
+        return self._accept_fragment(packet, fragment, now_ns)
+
+    def _accept_fragment(self, packet: MacPacket, fragment: DataFragment, now_ns: int):
+        """Internal reassembly only, after advance and outer/geometry checks."""
         cap = self.fragment_payload_bytes
         mid = fragment.message_id
         if mid in self._recent:

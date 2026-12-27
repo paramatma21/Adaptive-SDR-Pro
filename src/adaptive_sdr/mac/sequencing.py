@@ -284,14 +284,16 @@ class SequencedFragmentationEndpoint:
             n = self._fragments._count(len(request.payload))
             if n > UINT64_MAX-self._last_tx_sequence:
                 raise OverflowError("packet sequence space exhausted; establish a new session")
-        batch = self._fragments.fragment(request, now_ns)
+        mid, fragments = self._fragments._prepare_fragments(request, now_ns)
         first = self._last_tx_sequence+1
+        endpoint = self._fragments._endpoint
         packets = tuple(
-            SequencedFragment(first+i, DataFragment.from_packet(packet)).to_packet(
-                packet.source,packet.destination,packet.stream_id,packet.policy)
-            for i,packet in enumerate(batch.packets))
+            SequencedFragment(first+i, fragment).to_packet(
+                endpoint.local_address,endpoint.peer_address,request.stream_id,request.policy)
+            for i,fragment in enumerate(fragments))
+        self._fragments._message_id = mid
         self._last_tx_sequence += len(packets)
-        return SequencedSdu(batch.request_id,batch.message_id,first,self._last_tx_sequence,packets)
+        return SequencedSdu(request.request_id,mid,first,self._last_tx_sequence,packets)
 
     def on_packet(self, packet: MacPacket, now_ns: int) -> SequencedReceive:
         before = self._fragments.snapshot(now_ns)
@@ -299,8 +301,7 @@ class SequencedFragmentationEndpoint:
             return SequencedReceive(SequenceDisposition.CLOSED)
         try:
             envelope = SequencedFragment.from_packet(packet)
-            inner = envelope.inner_packet(packet)
-            self._fragments._validate_packet(inner)
+            self._fragments._validate_fragment(packet,envelope.fragment,packet.wire_size)
         except ValueError:
             self._invalid += 1
             return SequencedReceive(SequenceDisposition.INVALID)
@@ -309,7 +310,10 @@ class SequencedFragmentationEndpoint:
         if not disposition.is_new:
             self._window.observe(sequence,packet.packet_id)
             return SequencedReceive(disposition,sequence)
-        message = self._fragments.on_packet(inner,now_ns)
+        # The outer sequenced identity covers the complete fragment body and
+        # addresses. Reconstructing a synthetic inner PDU would only validate
+        # a hash we just generated; reuse the already validated fragment.
+        message = self._fragments._accept_fragment(packet,envelope.fragment,now_ns)
         after = self._fragments.snapshot(now_ns)
         if after.capacity_rejections > before.capacity_rejections:
             # Allow the same sequence to be retried when capacity is freed.
