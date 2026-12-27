@@ -1,7 +1,7 @@
 # Phase 10 remaining implementation notes
 
-The official Phase 10 roadmap ends at 10.20. The files below are implementation
-components for those milestones, not additional milestones.
+The official Phase 10 roadmap ends at 10.20. Supporting files and classes are
+implementation components for those milestones, not additional milestones.
 
 ## 10.15–10.16: adaptive multimedia operating point
 
@@ -13,11 +13,16 @@ for packet loss, queue delay, and jitter, then selects Opus bitrate and an
 H.264 resolution/frame-rate/bitrate profile. Downshifts are immediate and
 upshifts require consecutive eligible observations.
 
-The returned immutable `MultimediaAdaptationDecision` is applied when
-constructing or replacing a media capture/codec session. The current
-`MediaEncodingSession` validates exact source/encoder configuration equality
-and does not yet reconfigure an already-running native codec. This controller
-therefore does not claim seamless in-session codec reconfiguration.
+`AdaptiveMediaTransmitRuntime` applies each decision through an injected
+session factory. The factory constructs a complete MediaTransmitSession with
+the selected audio/video configurations. If the selected operating point
+changes, the runtime closes the prior capture/codec session before starting
+the replacement, so device ownership never overlaps. This is a clean
+session-boundary reconfiguration, not seamless mutation of a running native
+codec. A replacement failure is surfaced as FAILED rather than silently
+continuing with obsolete settings. The runtime delegates capture/encoding,
+MAC preparation and lease checks/completion to the configured transmit
+session; physical IQ submission and peer delivery remain outside this layer.
 
 ## 10.17: voice/video/data prioritization
 
@@ -57,9 +62,9 @@ $ErrorActionPreference = "Stop"
 $env:PYTHONPATH = "$PWD\src"
 $conda = "$env:USERPROFILE\radioconda\Scripts\conda.exe"
 
-& $conda run --no-capture-output -n asdr-sdr python -m pytest -q tests/test_multimedia_adaptation.py
+& $conda run --no-capture-output -n asdr-sdr python -m pytest -q tests/test_multimedia_adaptation.py tests/test_multimedia_adaptation_runtime.py
 if ($LASTEXITCODE -ne 0) { throw "asdr-sdr adaptation tests failed" }
 
-& $conda run --no-capture-output -n asdr-ai python -m pytest -q tests/test_multimedia_adaptation.py
+& $conda run --no-capture-output -n asdr-ai python -m pytest -q tests/test_multimedia_adaptation.py tests/test_multimedia_adaptation_runtime.py
 if ($LASTEXITCODE -ne 0) { throw "asdr-ai adaptation tests failed" }
 ```
