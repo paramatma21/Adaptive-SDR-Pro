@@ -138,6 +138,13 @@ in both supported environments. It performs no RF or USRP operation.
         }
     }
 
+    Write-Host "`n=== NATIVE MULTIMEDIA BENCHMARK: asdr-sdr ===" -ForegroundColor Cyan
+    $benchmarkCode = 'import json; from pathlib import Path; from adaptive_sdr.intelligence.compact_acm import CompactModel; from adaptive_sdr.multimedia.benchmark import benchmark_multimedia_stack; model=CompactModel.load(Path.cwd() / "configs" / "phase9_compact_acm_model.json"); report=benchmark_multimedia_stack(model); print(json.dumps(report, indent=2, allow_nan=False)); raise SystemExit(0 if report["status"] == "PASS" else 1)'
+    & $conda run --no-capture-output -n asdr-sdr python -c $benchmarkCode
+    if ($LASTEXITCODE -ne 0) {
+        throw "Native multimedia benchmark failed in asdr-sdr"
+    }
+
     git status --short
     git log -1 --oneline
 
