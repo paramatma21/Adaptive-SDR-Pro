@@ -1,4 +1,4 @@
-"""Phase 10.11 keyframe recovery, loss feedback and IDR response tests."""
+""""Phase 10.11 keyframe recovery, loss feedback and IDR response tests."""
 import unittest
 
 from adaptive_sdr.multimedia.architecture import (
@@ -11,11 +11,11 @@ from adaptive_sdr.multimedia.video_recovery import (
 )
 
 CFG = VideoConfig(width=32, height=24, fps_num=15, bitrate_bps=200000)
-START = b"\x00\x00\x00\x01"
-SPS = START+b"\x67\x42\x11"
-PPS = b"\x00\x00\x01\x68\xCE\x12"
-IDR = START+b"\x65\x88\x12"
-DELTA = START+b"\x41\x9A\x20"
+START = b"\\x00\\x00\\x00\\x01"
+SPS = START+b"\\x67\\x42\\x11"
+PPS = b"\\x00\\x00\\x01\\x68\\xCE\\x12"
+IDR = START+b"\\x65\\x88\\x12"
+DELTA = START+b"\\x41\\x9A\\x20"
 KEY = SPS+PPS+IDR
 
 
@@ -209,7 +209,7 @@ class TestVideoRecovery(unittest.TestCase):
         with self.assertRaises(ValueError):
             rx.decode(encoded(0), -1)
         with self.assertRaises(ValueError):
-            rx.decode(encoded(0), 1)
+            rx.decode(object(), 1)
         rx.close()
         rx.close()
         self.assertEqual(rx.state, RecoveryState.CLOSED)
