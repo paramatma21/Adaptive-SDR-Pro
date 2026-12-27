@@ -100,6 +100,11 @@ class VideoReceivePipeline:
         self._clock = None
         self._closed = False
 
+    @property
+    def session_id(self):
+        """Established MAC session identifier bound to video reassembly."""
+        return self._reassembler.session_id
+
     def _advance(self, now_ns):
         if type(now_ns) is not int or now_ns < 0:
             raise ValueError("invalid video receive clock")
