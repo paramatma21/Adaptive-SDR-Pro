@@ -17,7 +17,7 @@ def audio_frame(sequence, pts_ns):
 
 
 def video_frame(sequence, pts_ns):
-    config = VideoConfig(width=2, height=2, fps_num=25, fps_den=1)
+    config = VideoConfig(width=16, height=16, fps_num=25, fps_den=1)
     stamp = FrameStamp(sequence, pts_ns, 40_000_000, 1)
     return RGB24Frame(config, stamp, bytes(config.rgb_bytes))
 
