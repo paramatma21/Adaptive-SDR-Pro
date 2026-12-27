@@ -23,6 +23,7 @@ from adaptive_sdr.multimedia.video_recovery import (
     VideoRecoveryReceiver,
     RecoveryResult,
     RecoverySnapshot,
+    RecoveryState,
 )
 from adaptive_sdr.multimedia.video_transport import (
     VideoReassembler,
@@ -119,6 +120,8 @@ class VideoReceivePipeline:
             return VideoReceiveResult(assembled)
 
         recovered = self._recovery.decode(assembled.frame, now_ns)
+        if recovered.state == RecoveryState.WAITING_FOR_IDR:
+            self._scheduler.reset(now_ns)
         statuses = tuple(
             self._scheduler.push(frame, now_ns).status
             for frame in recovered.frames
