@@ -140,12 +140,14 @@ class AVPlaybackCoordinator:
         self._check_running()
         try:
             audio_output = self.audio.service()
-            video_frame = self.video.service()
-            now = self._clock() if now_ns is None else now_ns
+            audio_now = self._clock() if now_ns is None else now_ns
             if audio_output is not None:
                 if not isinstance(audio_output, PlayoutFrame):
                     raise ValueError("audio worker returned an invalid playout frame")
-                self._remember_audio(audio_output, now)
+                self._remember_audio(audio_output, audio_now)
+
+            video_frame = self.video.service()
+            now = self._clock() if now_ns is None else now_ns
             if video_frame is not None:
                 if not isinstance(video_frame, RGB24Frame):
                     raise ValueError("video worker returned an invalid RGB24 frame")
