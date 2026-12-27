@@ -13,6 +13,7 @@ import threading
 import time
 
 from adaptive_sdr.multimedia.architecture import AudioConfig, PCM16Frame, UINT64_MAX
+from adaptive_sdr.multimedia.media_timeline import MediaSessionTimeline
 
 
 class AudioIOState(str, Enum):
@@ -209,11 +210,16 @@ class AudioCapture(_AudioIO):
     """RawInputStream -> exact PCM16Frame; read() never waits for a frame."""
     _direction = "input"
 
-    def __init__(self, config=None, *, pts_offset_ns=0, **kwargs):
+    def __init__(self, config=None, *, pts_offset_ns=0, timeline=None, **kwargs):
         super().__init__(config, **kwargs)
+        if timeline is not None and not isinstance(timeline, MediaSessionTimeline):
+            raise ValueError("timeline must be a MediaSessionTimeline")
+        if timeline is not None and pts_offset_ns != 0:
+            raise ValueError("pts_offset_ns cannot be combined with a shared timeline")
         if type(pts_offset_ns) is not int or not 0 <= pts_offset_ns <= UINT64_MAX:
             raise ValueError("invalid PTS offset")
         self.pts_offset_ns = pts_offset_ns
+        self.timeline = timeline
         self._sequence = 0
         self._last_capture_ns = None
 
@@ -259,8 +265,10 @@ class AudioCapture(_AudioIO):
             if now - captured > self.max_age_ns:
                 self._expired += 1
                 return
-            frame = PCM16Frame(self.config, self.config.stamp(sequence, captured, pts_offset_ns=self.pts_offset_ns),
-                               bytes(indata))
+            stamp = (self.timeline.stamp_audio(sequence, captured, self.config)
+                     if self.timeline is not None else
+                     self.config.stamp(sequence, captured, pts_offset_ns=self.pts_offset_ns))
+            frame = PCM16Frame(self.config, stamp, bytes(indata))
             self._enqueue_locked(captured, frame)
         except Exception:
             self._invalid += 1
