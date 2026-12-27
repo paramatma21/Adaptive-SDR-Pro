@@ -15,6 +15,7 @@ import numpy as np
 
 from adaptive_sdr.mac.architecture import UINT64_MAX, _uint
 from adaptive_sdr.multimedia.architecture import NS_PER_SECOND, RGB24Frame, VideoConfig
+from adaptive_sdr.multimedia.media_timeline import MediaSessionTimeline
 
 
 class VideoSourceError(RuntimeError):
@@ -78,15 +79,20 @@ class ScheduledVideoSource:
     for acquisition. Exactly one latest-frame slot is maintained. The
     source is single-use. No backend resource is opened in __init__.
     """
-    def __init__(self, config=None, *, pts_offset_ns=0, max_age_ns=250_000_000,
-                 clock=time.monotonic_ns):
+    def __init__(self, config=None, *, pts_offset_ns=0, timeline=None,
+                 max_age_ns=250_000_000, clock=time.monotonic_ns):
         self.config = VideoConfig() if config is None else config
         if not isinstance(self.config, VideoConfig) or not callable(clock):
             raise ValueError("invalid video configuration or clock")
+        if timeline is not None and not isinstance(timeline, MediaSessionTimeline):
+            raise ValueError("timeline must be a MediaSessionTimeline")
+        if timeline is not None and pts_offset_ns != 0:
+            raise ValueError("pts_offset_ns cannot be combined with a shared timeline")
         _uint(pts_offset_ns,UINT64_MAX,"video presentation offset")
         if type(max_age_ns) is not int or not 1 <= max_age_ns <= 10*NS_PER_SECOND:
             raise ValueError("invalid local frame age limit")
         self.pts_offset_ns, self.max_age_ns = pts_offset_ns, max_age_ns
+        self.timeline = timeline
         self._clock = clock
         self._lock = threading.Lock()
         self._lifecycle = threading.Lock()
@@ -174,7 +180,9 @@ class ScheduledVideoSource:
                 seq = max(self._next,latest)
                 self._skipped += seq-self._next
                 self._next = seq+1
-                stamp = self.config.stamp(seq,now,pts_offset_ns=self.pts_offset_ns)
+                stamp = (self.timeline.stamp_video(seq, now, self.config)
+                         if self.timeline is not None else
+                         self.config.stamp(seq,now,pts_offset_ns=self.pts_offset_ns))
                 relative = self.config.pts_ns(seq)
             rgb = self._acquire(seq,relative)
             with self._lock:
