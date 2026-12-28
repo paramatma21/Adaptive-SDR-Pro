@@ -39,7 +39,10 @@ decision. No simulated observation is presented as real receiver feedback.
 
 ## Interpretation and limitations
 
-The first release is an interpretable adaptive statistical controller, not a
+The controller includes an adapter for the existing Phase 9
+\`ChannelQualityReport\`; BER and packet-loss counters remain explicit inputs
+because that wire report carries SINR/EVM/CFO rather than BER/loss. The first
+release is an interpretable adaptive statistical controller, not a
 pretrained deep-learning model. Predicted BER is an engineering baseline and
 must not be treated as calibrated RF probability. Power is a recommendation,
 not a hardware command. Actual retransmission, RF gain changes and live channel
