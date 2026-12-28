@@ -289,12 +289,12 @@ class FlowController:
             # A newly observed receiver-capacity rejection is a congestion
             # signal and multiplicatively reduces the sender admission budget.
             self._window.observe(0,True)
-        else:
+        elif r.free_messages > 0 and r.free_bytes > 0:
             # Best-effort media has no per-packet ACK stream. A fresh receiver
-            # report with unchanged rejection count is therefore the positive
-            # capacity signal that lets its admission window recover. Feed one
-            # additive credit per report (not one per packet) to keep growth
-            # conservative and bounded by the configured maximum.
+            # report with unchanged rejection count and available capacity is
+            # therefore the positive signal that lets its admission window
+            # recover. Feed one additive credit per report (not one per packet)
+            # to keep growth conservative and bounded by the configured maximum.
             self._window.observe(1,False)
         self._latest=r; self._accepted+=1
         self._advance(now_ns)
