@@ -75,3 +75,23 @@ def test_integrated_validation_passes():
     report = AdvancedAIController().validate()
     assert report["passed"]
     assert all(report["checks"].values())
+
+def test_phase9_quality_report_adapter_requires_real_receiver_counters():
+    from types import SimpleNamespace
+
+    controller = AdvancedAIController()
+    report = SimpleNamespace(
+        sequence=7, measured_ns=2_000_000_000,
+        quality=SimpleNamespace(sinr_db=22.5),
+    )
+    snapshot = controller.update_mac_quality_report(
+        report, ber=0.001, packet_loss=0.01,
+        rtt_ms=12.0, jitter_ms=2.0, queue_depth=3,
+        throughput_bps=800_000.0,
+    )
+    assert snapshot["last_sequence"] == 7
+    decision = controller.decide(2.1)
+    assert decision.feedback_sequence == 7
+    assert decision.predicted_snr_db > 0
+    with pytest.raises(ValueError, match="receiver BER"):
+        controller.update_mac_quality_report(report, ber=float("nan"), packet_loss=0.0)
