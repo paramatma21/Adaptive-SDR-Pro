@@ -47,6 +47,17 @@ class TestFlowControl(unittest.TestCase):
             w.observe(ack,loss); self.assertEqual(w.value,value)
         self.assertEqual((w.increases,w.decreases,w.congestion_events),(2,2,3))
 
+    def test_clean_capacity_reports_recover_best_effort_admission_window(self):
+        _,_,_,_,x,_,_,_=setup()
+        self.assertEqual(x.on_credit(report(x,1,4,rejects=1),4),CD.ACCEPTED)
+        self.assertEqual(x.snapshot(4).congestion_window,2)
+        for sequence in range(2,10):
+            now=4+sequence*10
+            self.assertEqual(
+                x.on_credit(report(x,sequence,now,rejects=1),now),CD.ACCEPTED
+            )
+        self.assertGreater(x.snapshot(now).congestion_window,2)
+
     def test_no_credit_bootstrap_and_report_expiry(self):
         aa,bb,qa,qb,x,y,_,_=setup()
         self.assertEqual(x.submit(req(1,4),4).disposition,FD.NO_CREDIT)
