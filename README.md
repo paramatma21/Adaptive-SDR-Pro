@@ -4,26 +4,32 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 
 ## Project status
 
-**Current roadmap: 18 phases (Phase 0–17).**
+**Current roadmap: 18 phases (Phase 0–17).** Software development is completed first; two-USRP B210 hardware validation is scheduled after the software phases.
 
-| Phase | Description | Status |
+| Phase | Description | Software status |
 | --- | --- | --- |
 | 0–8 | Software foundation, SDR, PHY, OFDM and AI | ✅ Completed |
-| 9 | Bidirectional MAC and communication protocols | 70% |
-| 10 | Live video communication | Pending |
+| 9 | Bidirectional MAC and communication protocols | ✅ Completed |
+| 10 | Live video communication | ✅ Completed |
 | 11 | Advanced AI controller | Pending |
-| 12 | Higher-order modulation RF validation | Pending |
+| 12 | Higher-order modulation implementation and RF validation | Software pending; RF validation deferred |
 | 13 | MIMO implementation | Pending |
 | 14 | Cognitive radio | Pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
-| 17 | Performance optimization, hardware and research validation | Pending |
+| 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
-See [ROADMAP.md](ROADMAP.md) for the current phase descriptions and validation boundaries.
+See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
-## Important validation distinction
+## Phase 9 and 10 software evidence
 
-Previous cumulative software tests and multimedia codec/transport benchmarks passed for their documented software scope. Those results do not establish successful over-the-air communication, live video between the two USRP B210 devices, higher-order modulation RF qualification, or MIMO operation. Phase 9 remains at 70%, and Phase 10 live video communication is pending in the current 18-phase roadmap.
+Phase 9 bidirectional MAC and communication-protocol software, including its cumulative software validation, is complete. See [Phase 9 final validation](docs/phase9_final_validation.md).
+
+The approved Phase 10 software roadmap (10.1–10.20) and cumulative software validation are complete. Multimedia simulation and native Opus/H.264 codec benchmarks are software evidence; they do not prove live multimedia transmission between the two USRP B210 devices.
+
+## Hardware validation boundary
+
+Software PASS does not establish successful over-the-air communication, measured RF performance, higher-order modulation RF qualification, or MIMO operation. Hardware-dependent requirements will be validated with the two USRP B210 devices after the software phases are complete.
 
 ## Development environment
 
@@ -41,7 +47,7 @@ Previous cumulative software tests and multimedia codec/transport benchmarks pas
 From the repository root, with the project source on `PYTHONPATH`, run:
 
 ```powershell
-$env:PYTHONPATH = "$PWD\src"
+$env:PYTHONPATH = "$PWD\\src"
 python -m pytest -q -rs
 ```
 
