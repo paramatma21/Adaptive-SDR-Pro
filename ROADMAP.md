@@ -29,6 +29,22 @@ The approved Phase 10 software roadmap (10.1–10.20) is complete, including mul
 
 The multimedia simulation and native codec benchmarks are software tests. They do not prove live multimedia transmission between the two USRP B210 devices.
 
+## Phase 11 — Advanced AI Controller (in progress)
+
+The initial software controller is committed in
+`src/adaptive_sdr/intelligence/advanced_controller.py`, with focused tests in
+`tests/test_advanced_controller.py` and milestone documentation in
+`docs/phase11_advanced_ai_controller.md`. It accepts sequenced receiver
+measurements, rejects stale/replayed feedback, predicts channel trends, and
+produces conservative modulation/coding/rate, bounded transmit-power
+recommendations, multimedia budgets and confidence diagnostics. Online
+statistics consume explicit delivery outcomes only.
+
+This is an initial implementation, not Phase 11 completion evidence. Integration
+with the existing MAC quality-report and multimedia runtime paths, benchmark
+execution, and the complete cumulative Phase 11 test run remain outstanding.
+No USRP or RF hardware was used.
+
 ## Remaining software work
 
 - Phase 11: advanced AI controller.
