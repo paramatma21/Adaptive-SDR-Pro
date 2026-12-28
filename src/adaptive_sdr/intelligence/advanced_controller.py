@@ -131,12 +131,16 @@ class AdvancedAIController:
         sequence = getattr(report, "sequence", None)
         measured_ns = getattr(report, "measured_ns", None)
         sinr_db = getattr(quality, "sinr_db", None)
+        reported_snr_db = getattr(quality, "snr_db", None)
         if (type(sequence) is not int or type(measured_ns) is not int
                 or sinr_db is None):
             raise ValueError("expected a validated MAC channel quality report")
+        # Prefer calibrated SNR when the wire report carries it. Otherwise
+        # use measured effective SINR as the conservative link-quality input.
+        link_snr_db = sinr_db if reported_snr_db is None else reported_snr_db
         state = ChannelState(
             sequence=sequence, measured_at_s=measured_ns / 1_000_000_000,
-            snr_db=_finite(sinr_db, "report SINR"),
+            snr_db=_finite(link_snr_db, "report SNR/SINR"),
             ber=_finite(ber, "receiver BER"),
             packet_loss=_finite(packet_loss, "receiver packet loss"),
             rtt_ms=rtt_ms, jitter_ms=jitter_ms, queue_depth=queue_depth,
