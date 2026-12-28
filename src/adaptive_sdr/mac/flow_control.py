@@ -285,7 +285,17 @@ class FlowController:
             self._invalid+=1; return CreditDisposition.INVALID
         if now_ns-r.measured_ns>self.config.max_report_age_ns:
             self._stale+=1; return CreditDisposition.STALE
-        if r.capacity_rejections>(previous.capacity_rejections if previous is not None else 0): self._window.observe(0,True)
+        if r.capacity_rejections>(previous.capacity_rejections if previous is not None else 0):
+            # A newly observed receiver-capacity rejection is a congestion
+            # signal and multiplicatively reduces the sender admission budget.
+            self._window.observe(0,True)
+        else:
+            # Best-effort media has no per-packet ACK stream. A fresh receiver
+            # report with unchanged rejection count is therefore the positive
+            # capacity signal that lets its admission window recover. Feed one
+            # additive credit per report (not one per packet) to keep growth
+            # conservative and bounded by the configured maximum.
+            self._window.observe(1,False)
         self._latest=r; self._accepted+=1
         self._advance(now_ns)
         return CreditDisposition.ACCEPTED
