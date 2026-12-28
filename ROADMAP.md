@@ -2,29 +2,46 @@
 
 ## Current roadmap: 18 phases (Phase 0–17)
 
-| Phase | Description | Status |
+Software development is completed phase-by-phase first. Two-USRP B210 hardware and over-the-air validation will be performed after the software work across the roadmap is complete.
+
+| Phase | Description | Software status |
 | --- | --- | --- |
 | 0–8 | Software foundation, SDR, PHY, OFDM and AI | ✅ Completed |
-| 9 | Bidirectional MAC and communication protocols | 70% |
-| 10 | Live video communication | Pending |
+| 9 | Bidirectional MAC and communication protocols | ✅ Completed |
+| 10 | Live video communication | ✅ Completed |
 | 11 | Advanced AI controller | Pending |
-| 12 | Higher-order modulation RF validation | Pending |
+| 12 | Higher-order modulation implementation and RF validation | Software pending; RF validation deferred |
 | 13 | MIMO implementation | Pending |
 | 14 | Cognitive radio | Pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
-| 17 | Performance optimization, hardware and research validation | Pending |
+| 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
-## Current status notes
+## Phase 9 — software completion evidence
 
-- Phases 0–8 are marked complete.
-- Phase 9 is recorded as 70% complete. The remaining work is to be closed against the bidirectional MAC and communication-protocol requirements, including the outstanding integration and hardware evidence.
-- Phase 10 is pending as a distinct live video communication phase. Existing multimedia software components and software-only simulations are available, but they do not by themselves prove live video communication over the two USRP B210 devices.
-- Phases 11–17 are planned and have not yet been marked complete.
+Phase 9 software implementation and its cumulative software validation are complete. The repository includes the bidirectional MAC, reliability and retransmission mechanisms, sequencing, feedback, flow control, QoS, integrated link simulation, and the Phase 9.20 cumulative validation audit.
 
-## Validation boundary
+See [Phase 9 final validation](docs/phase9_final_validation.md). The final audit is software evidence; it does not certify independent hardware clocks, RF performance, or over-the-air operation.
 
-Earlier software validation and multimedia codec/transport benchmarks are software evidence only. They do not establish successful over-the-air communication, measured RF performance, higher-order modulation RF qualification, MIMO operation, or live multimedia between the two USRP B210 devices. Hardware-dependent claims must be marked complete only after the corresponding hardware tests have passed.
+## Phase 10 — software completion evidence
+
+The approved Phase 10 software roadmap (10.1–10.20) is complete, including multimedia architecture, audio/video processing, adaptation, prioritization, bidirectional simulation, benchmarking, and cumulative software validation.
+
+The multimedia simulation and native codec benchmarks are software tests. They do not prove live multimedia transmission between the two USRP B210 devices.
+
+## Remaining software work
+
+- Phase 11: advanced AI controller.
+- Phase 12: higher-order modulation software implementation and preparation for later RF qualification.
+- Phase 13: MIMO software implementation.
+- Phase 14: cognitive-radio software.
+- Phase 15: security and networking software.
+- Phase 16: unified desktop application.
+- Phase 17: software performance optimization and research validation.
+
+## Hardware validation boundary
+
+Do not mark RF or hardware-dependent requirements complete based only on software simulation. After the software phases are complete, validate the relevant functions with the two USRP B210 devices, including live bidirectional communication, higher-order modulation RF performance, MIMO, cognitive-radio operation where applicable, and full-system performance.
 
 ## Development workflow
 
