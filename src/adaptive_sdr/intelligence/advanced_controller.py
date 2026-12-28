@@ -119,6 +119,31 @@ class AdvancedAIController:
             self._history = self._history[-self.history_size:]
         return self.snapshot()
 
+    def update_mac_quality_report(self, report, *, ber, packet_loss,
+                                  rtt_ms=0.0, jitter_ms=0.0,
+                                  queue_depth=0, throughput_bps=0.0):
+        """Adapt directly from a validated Phase 9 ChannelQualityReport.
+
+        BER and packet-loss values must come from receiver/MAC counters; the
+        compact quality report itself carries SINR/EVM/CFO, not those counters.
+        """
+        quality = getattr(report, "quality", None)
+        sequence = getattr(report, "sequence", None)
+        measured_ns = getattr(report, "measured_ns", None)
+        sinr_db = getattr(quality, "sinr_db", None)
+        if (type(sequence) is not int or type(measured_ns) is not int
+                or sinr_db is None):
+            raise ValueError("expected a validated MAC channel quality report")
+        state = ChannelState(
+            sequence=sequence, measured_at_s=measured_ns / 1_000_000_000,
+            snr_db=_finite(sinr_db, "report SINR"),
+            ber=_finite(ber, "receiver BER"),
+            packet_loss=_finite(packet_loss, "receiver packet loss"),
+            rtt_ms=rtt_ms, jitter_ms=jitter_ms, queue_depth=queue_depth,
+            throughput_bps=throughput_bps, receiver_valid=True,
+        )
+        return self.update_feedback(state)
+
     def record_delivery(self, *, modulation, delivered, bit_errors=None, bits=None):
         """Update outcome statistics from an actual receiver delivery report."""
         if modulation not in MODULATIONS or type(delivered) is not bool:
