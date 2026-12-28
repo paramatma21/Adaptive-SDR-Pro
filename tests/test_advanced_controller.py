@@ -95,3 +95,14 @@ def test_phase9_quality_report_adapter_requires_real_receiver_counters():
     assert decision.predicted_snr_db > 0
     with pytest.raises(ValueError, match="receiver BER"):
         controller.update_mac_quality_report(report, ber=float("nan"), packet_loss=0.0)
+
+def test_controller_benchmark_reports_latency_and_throughput():
+    controller = AdvancedAIController()
+    report = controller.benchmark(
+        [state(1, 1.0, 18.0), state(2, 2.0, 20.0)],
+        repetitions=3,
+    )
+    assert report["samples"] == 6
+    assert report["median_ms"] >= 0
+    assert report["p95_ms"] >= report["median_ms"]
+    assert report["decisions_per_second"] > 0
