@@ -83,8 +83,6 @@ def test_two_channel_alamouti_round_trip():
     symbols = np.array([1+1j, -1+1j, -1-1j, 1-1j])
     h = np.array([[1+0.2j, 0.1-0.1j], [-0.2+0.1j, 0.8-0.2j]])
     phy = make_phy()
-    encoded = np.column_stack((symbols[0::2], -np.conj(symbols[1::2]),
-                               symbols[1::2], np.conj(symbols[0::2])))
     encoded = np.array([[symbols[0], -np.conj(symbols[1]), symbols[2], -np.conj(symbols[3])],
                         [symbols[1], np.conj(symbols[0]), symbols[3], np.conj(symbols[2])]])
     np.testing.assert_allclose(phy.decode_diversity(h @ encoded, h), symbols, atol=1e-6)
