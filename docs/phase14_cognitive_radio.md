@@ -92,10 +92,10 @@ Run the full software suite with:
 
     python -m pytest -q -ra -W error
 
-The 33 existing Phase 14 core tests passed on 2026-12-31 before the GUI
-integration was added. The GUI integration tests must also be executed before
-reporting the expanded Phase 14 test set as PASS. Deterministic IQ tests are
-not a substitute for two-device RF validation.
+The expanded Phase 14 focused test set, including the GUI tests, passed
+**38 tests** on 2026-12-31. The complete repository software suite later
+passed **2,140 tests and 237 subtests**, with no skips or failures.
+Deterministic IQ tests are not a substitute for two-device RF validation.
 
 ## Hardware validation checklist (14.13)
 
