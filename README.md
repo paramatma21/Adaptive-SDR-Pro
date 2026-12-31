@@ -16,7 +16,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
-| 16 | Unified desktop application | 🟡 Milestones 16.1–16.4 implemented and validated (16 focused tests passed); 16.5 TX/RX service integration implemented, tests awaiting execution; 16.6–16.16 pending |
+| 16 | Unified desktop application | 🟡 Milestones 16.1–16.7 implemented; 16.1–16.5 have 25 focused tests passed and 16.6–16.7 have 12 focused tests passed; 16.8–16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
@@ -34,7 +34,7 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 
 ## Phase 16 — Unified Desktop Application
 
-**Status: milestones 16.1–16.3 implemented; 16.1–16.2 focused tests passed (6); 16.3 focused tests authored but not yet executed; milestones 16.4–16.16 pending.**
+**Status: milestones 16.1–16.7 implemented; 16.1–16.5 focused tests passed (25), and 16.6–16.7 focused tests passed (12); milestones 16.8–16.16 pending.**
 
 1. Unified desktop application architecture.
 2. Application interface design.
@@ -55,7 +55,7 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 
 Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
 
-Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. Milestone 16.3 adds asynchronous UHD device discovery. Milestone 16.5 adds explicit TX/RX IQ stream operations to the radio service; TX is opt-in and streams are never started implicitly. Its focused test suite passed **9 tests in 2.05s**. Milestone 16.6 adds a backend modulation configuration service with manual and feedback-adaptive modes; AI modulation changes require accepted receiver feedback. See [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md). See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md), [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md), and [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md).
+Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. Milestone 16.3 adds asynchronous UHD device discovery. Milestone 16.5 adds explicit TX/RX IQ stream operations to the radio service; TX is opt-in and streams are never started implicitly. Its focused test suite passed **9 tests in 2.05s**. Milestone 16.6 adds a backend modulation configuration service with manual and feedback-adaptive modes; AI modulation changes require accepted receiver feedback. Milestone 16.7 adds an adapter for the existing feedback-gated AI MAC runtime. The developer reported **12 tests passed in 2.06s** across 16.6–16.7. See [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md) and [Phase 16.7 AI controller integration](docs/phase16_milestone16_7_ai_controller.md). See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md), [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md), and [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md).
 
 ## Phase 15 — Security and Networking
 
