@@ -58,7 +58,10 @@ def detect_interference(
     peak_ratio_db = float(10.0 * np.log10(max(float(psd[peak_bin]) / floor, np.finfo(float).tiny)))
     positive = psd[psd > 0]
     flatness = float(np.exp(np.mean(np.log(positive))) / np.mean(psd)) if positive.size else 0.0
-    narrowband = peak_ratio_db >= peak_margin
+    # A single high FFT bin is expected in finite noise-only windows. Require
+    # both peak prominence and low spectral flatness to classify a narrowband
+    # interferer, avoiding false positives from the maximum noise bin.
+    narrowband = peak_ratio_db >= peak_margin and flatness <= 0.2
 
     if narrowband:
         kind = "narrowband"
