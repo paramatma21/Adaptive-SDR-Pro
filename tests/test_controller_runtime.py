@@ -98,3 +98,22 @@ def test_stale_accepted_report_is_rejected_at_runtime_boundary():
             now_ns=1_000_000_020,
             ber=0.001, packet_loss=0.01,
         )
+
+def test_runtime_can_read_latest_from_bound_feedback_endpoint():
+    port = FakePort()
+    sample = received(1, 1_000_000_000)
+
+    class FeedbackEndpoint:
+        def _check_port(self, candidate):
+            assert candidate is port
+
+        def latest(self, now_ns):
+            return sample if now_ns >= sample.report.measured_ns else None
+
+    runtime = AdvancedAIMacRuntime(
+        port, feedback_endpoint=FeedbackEndpoint(),
+    )
+    snapshot = runtime.update_latest_feedback(
+        now_ns=1_010_000_000, ber=0.001, packet_loss=0.01,
+    )
+    assert snapshot["last_sequence"] == 1
