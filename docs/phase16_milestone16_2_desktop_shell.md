@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implemented in software:** the single-window Tkinter application shell, navigation, page layout, and honest subsystem-status placeholders are implemented. This milestone does not claim that the device, radio, multimedia, AI, or telemetry services are integrated.
+**Implemented in software:** the single-window Tkinter application shell, navigation, page layout, and honest subsystem-status placeholders are implemented. This milestone does not claim that the radio, multimedia, AI, or telemetry services are integrated.
 
 ## Interface structure
 
@@ -41,4 +41,4 @@ python apps/unified_desktop.py
 
 ## Validation
 
-The focused test module is `tests/test_desktop_shell.py`. Tests are authored but must be executed in the project's Python 3.12 environment before recording a test PASS. No test result is claimed by this document.
+The focused test module is `tests/test_desktop_shell.py`. Executed on the developer's Windows Python 3.12 `asdr-sdr` environment on 2026-12-31: the Phase 16.1 architecture and 16.2 shell test modules passed together (**6 passed, 0 failed**).
