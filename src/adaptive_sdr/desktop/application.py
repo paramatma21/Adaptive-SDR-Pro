@@ -228,8 +228,9 @@ class UnifiedDesktopApplication:
         """Run potentially blocking UHD discovery away from the UI thread."""
         if self._device_thread is not None and self._device_thread.is_alive():
             return
+        self._device_status_text = "Searching for UHD devices…"
         if hasattr(self, "device_status"):
-            self._device_status_text = "Searching for UHD devices…"\n            self.device_status.set(self._device_status_text)
+            self.device_status.set(self._device_status_text)
         self._device_thread = threading.Thread(
             target=self._discover_devices_worker,
             daemon=True,
@@ -254,19 +255,23 @@ class UnifiedDesktopApplication:
         except queue.Empty:
             pass
         else:
-            if hasattr(self, "device_status"):
-                if success:
-                    devices = payload
-                    if devices:
-                        lines = [device.display_name for device in devices]
-                        self.device_status.set(
-                            f"Detected {len(devices)} UHD device(s):\\n" + "\\n".join(lines)
-                            + "\\nDiscovery only — no device has been opened."
-                        )
-                    else:
-                        self._device_status_text = "No UHD devices detected. Check USB, UHD driver, and power."\n                        self.device_status.set(self._device_status_text)
+            if success:
+                devices = payload
+                if devices:
+                    lines = [device.display_name for device in devices]
+                    self._device_status_text = (
+                        f"Detected {len(devices)} UHD device(s):\n"
+                        + "\n".join(lines)
+                        + "\nDiscovery only — no device has been opened."
+                    )
                 else:
-                    self._device_status_text = f"Device discovery failed: {payload}"\n                    self.device_status.set(self._device_status_text)
+                    self._device_status_text = (
+                        "No UHD devices detected. Check USB, UHD driver, and power."
+                    )
+            else:
+                self._device_status_text = f"Device discovery failed: {payload}"
+            if hasattr(self, "device_status"):
+                self.device_status.set(self._device_status_text)
         if self.root.winfo_exists():
             self.root.after(100, self._poll_device_updates)
 
