@@ -27,7 +27,7 @@ claim that a live RF environment has been sensed.
 | 14.2 | Spectrum sensing implementation | Initial IQ energy-sensing primitive implemented |
 | 14.3 | Energy detection | Initial noise-reference energy detector implemented |
 | 14.4 | Spectrum occupancy monitoring | Per-channel occupancy result implemented; continuous monitoring pending |
-| 14.5 | Interference detection | Pending |
+| 14.5 | Interference detection | Implemented — broadband energy-rise and narrowband spectral-peak indicators; RF validation pending |
 | 14.6 | Available-channel identification | Pending |
 | 14.7 | Dynamic frequency selection | Pending |
 | 14.8 | Spectrum allocation | Pending |
@@ -48,11 +48,11 @@ claim that a live RF environment has been sensed.
   characterization, continuous scanning, and RF validation are not yet
   implemented.
 
-## Validation
+## Milestone 14.5 — interference detection\n\n- `src/adaptive_sdr/spectrum/interference.py` implements a Hann-windowed spectral-peak detector and a broadband power-rise detector.\n- Results include detection type, measured power, broadband threshold, peak FFT bin, peak-to-median PSD ratio, and spectral flatness.\n- The detector does not identify signal ownership or distinguish a licensed primary user from other emitters. Noise-reference calibration, sample-rate-aware frequency reporting, continuous monitoring, and RF characterization remain future work.\n\n## Validation
 
 Run the focused software tests from the repository root:
 
-    python -m pytest -q tests/test_spectrum_sensing.py
+    python -m pytest -q tests/test_spectrum_sensing.py tests/test_spectrum_interference.py
 
 Do not report the tests as passed until they have been run in the project
 environment. Deterministic IQ tests are not a substitute for primary-user
