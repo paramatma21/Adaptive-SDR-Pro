@@ -1,4 +1,5 @@
 """Desktop application service adapters."""
+from .ai import AIControllerService
 from .modulation import (
     ModulationConfig,
     ModulationConfigService,
@@ -7,6 +8,7 @@ from .modulation import (
 from .radio import RadioConnectionService, RadioConnectionSnapshot
 
 __all__ = [
+    "AIControllerService",
     "ModulationConfig",
     "ModulationConfigService",
     "RadioConnectionService",
