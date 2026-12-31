@@ -89,3 +89,12 @@ def test_delivery_learning_requires_receiver_outcome():
     runtime = AdvancedAIMacRuntime(FakePort())
     runtime.record_delivery(modulation="QPSK", delivered=True, bit_errors=0, bits=1000)
     assert runtime.snapshot()["controller"]["delivery_outcomes"] == 1
+
+def test_stale_accepted_report_is_rejected_at_runtime_boundary():
+    runtime = AdvancedAIMacRuntime(FakePort(), max_feedback_age_ns=10)
+    with pytest.raises(ValueError, match="stale"):
+        runtime.update_receiver_feedback(
+            received(1, 1_000_000_000),
+            now_ns=1_000_000_020,
+            ber=0.001, packet_loss=0.01,
+        )
