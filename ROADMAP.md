@@ -40,11 +40,13 @@ produces conservative modulation/coding/rate, bounded transmit-power
 recommendations, multimedia budgets and confidence diagnostics. Online
 statistics consume explicit delivery outcomes only.
 
-The focused Phase 11 controller test suite has been run by the developer and
-reported PASS. The Phase 9 MAC quality-report adapter is implemented;
-end-to-end integration with the multimedia transmit runtime, benchmark
-execution, and complete cumulative Phase 11 validation remain outstanding.
-No USRP or RF hardware was used.
+The focused initial Phase 11 controller test suite was run by the developer
+and reported PASS. The Phase 9 MAC quality-report adapter, MAC/TDD DATA
+profile runtime, and adapter to the Phase 10 adaptive multimedia transmit
+runtime are now committed. New runtime integration tests and the reproducible
+controller benchmark are committed but still require execution in the
+developer's project environment. Complete cumulative Phase 11 validation
+remains outstanding. No USRP or RF hardware was used.
 
 ## Remaining software work
 
