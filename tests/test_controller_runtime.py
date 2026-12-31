@@ -1,0 +1,90 @@
+from types import SimpleNamespace
+
+import pytest
+
+from adaptive_sdr.intelligence.advanced_controller import AdvancedAIController
+from adaptive_sdr.intelligence.controller_runtime import AdvancedAIMacRuntime
+from adaptive_sdr.mac.channel_feedback import (
+    ChannelQualityReport, QualityMeasurement, ReceivedQuality,
+)
+from adaptive_sdr.mac.packet import DeliveryPolicy, MacPacket, PacketKind
+from adaptive_sdr.mac.connection import CONTROL_STREAM
+
+
+class FakePort:
+    def __init__(self):
+        self.calls = []
+
+    def prepare(self, packet, phy_sequence, modulation, coding, now_ns):
+        result = SimpleNamespace(
+            packet=packet, sequence=phy_sequence, modulation=modulation,
+            coding=coding, now_ns=now_ns,
+        )
+        self.calls.append(result)
+        return result
+
+
+def received(sequence, measured_ns, snr_db=28.0):
+    report = ChannelQualityReport(
+        b"0123456789abcdef", sequence, measured_ns, 9, 1,
+        QualityMeasurement(round(snr_db * 100), -200, 0, round(snr_db * 100)),
+    )
+    return ReceivedQuality(report, measured_ns)
+
+
+def packet(kind=PacketKind.DATA):
+    return MacPacket(11, 22, 123, CONTROL_STREAM if kind is PacketKind.CONTROL else 1,
+                     kind, DeliveryPolicy.BEST_EFFORT, b"payload")
+
+
+def test_accepted_receiver_feedback_drives_prepared_data_profile():
+    port = FakePort()
+    runtime = AdvancedAIMacRuntime(port)
+    for seq, t in enumerate((1, 2, 3, 4, 5), 1):
+        runtime.update_receiver_feedback(
+            received(seq, t * 1_000_000_000),
+            now_ns=t * 1_000_000_000,
+            ber=0.0001, packet_loss=0.001, throughput_bps=2_000_000,
+        )
+    result = runtime.prepare(packet(), 8, 5_100_000_000)
+    assert result.reason == "ai_receiver_feedback"
+    assert result.modulation in ("QPSK", "16QAM")
+    assert port.calls[-1].modulation == result.modulation
+
+
+def test_control_and_retry_always_use_robust_profile():
+    port = FakePort()
+    runtime = AdvancedAIMacRuntime(port)
+    runtime.update_receiver_feedback(
+        received(1, 1_000_000_000), now_ns=1_000_000_000,
+        ber=0.0001, packet_loss=0.001,
+    )
+    control = runtime.prepare(packet(PacketKind.CONTROL), 2, 1_100_000_000)
+    retry = runtime.prepare(packet(), 3, 1_200_000_000, retry=True)
+    assert (control.modulation, control.coding) == ("BPSK", "repetition")
+    assert (retry.modulation, retry.coding) == ("BPSK", "repetition")
+
+
+def test_missing_or_stale_feedback_uses_robust_profile():
+    runtime = AdvancedAIMacRuntime(FakePort())
+    result = runtime.prepare(packet(), 1, 5_000_000_000)
+    assert result.reason == "stale_or_low_confidence_fallback"
+    assert result.modulation == "BPSK"
+
+
+def test_duplicate_feedback_is_rejected():
+    runtime = AdvancedAIMacRuntime(FakePort())
+    sample = received(1, 1_000_000_000)
+    runtime.update_receiver_feedback(
+        sample, now_ns=1_000_000_000, ber=0.001, packet_loss=0.01,
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        runtime.update_receiver_feedback(
+            sample, now_ns=1_100_000_000, ber=0.001, packet_loss=0.01,
+        )
+
+
+def test_delivery_learning_requires_receiver_outcome():
+    runtime = AdvancedAIMacRuntime(FakePort())
+    runtime.record_delivery(modulation="QPSK", delivered=True, bit_errors=0, bits=1000)
+    assert runtime.snapshot()["controller"]["delivery_outcomes"] == 1
