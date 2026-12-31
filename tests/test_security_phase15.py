@@ -1,4 +1,6 @@
-from dataclasses import replace\n\nimport pytest
+from dataclasses import replace
+
+import pytest
 
 from adaptive_sdr.mac.architecture import DeliveryPolicy
 from adaptive_sdr.mac.packet import MacPacket, PacketKind
