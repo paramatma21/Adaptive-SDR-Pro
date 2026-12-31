@@ -9,7 +9,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 0–8 | Software foundation, SDR, PHY, OFDM and AI | ✅ Completed |
 | 9 | Bidirectional MAC and communication protocols | ✅ Completed |
 | 10 | Live video communication | ✅ Completed |
-| 11 | Advanced AI controller | In progress — controller, MAC/TDD DATA-profile integration and adaptive multimedia-runtime adapter committed; measured benchmark and cumulative validation pending |
+| 11 | Advanced AI controller | ✅ Software completed — controller/MAC/TDD/media integration; 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | Software pending; RF validation deferred |
 | 13 | MIMO implementation | Pending |
 | 14 | Cognitive radio | Pending |
@@ -29,28 +29,23 @@ The approved Phase 10 software roadmap (10.1–10.20) is complete, including mul
 
 The multimedia simulation and native codec benchmarks are software tests. They do not prove live multimedia transmission between the two USRP B210 devices.
 
-## Phase 11 — Advanced AI Controller (in progress)
+## Phase 11 — Advanced AI Controller (software completed)
 
-The initial software controller is committed in
-`src/adaptive_sdr/intelligence/advanced_controller.py`, with focused tests in
-`tests/test_advanced_controller.py` and milestone documentation in
-`docs/phase11_advanced_ai_controller.md`. It accepts sequenced receiver
-measurements, rejects stale/replayed feedback, predicts channel trends, and
-produces conservative modulation/coding/rate, bounded transmit-power
-recommendations, multimedia budgets and confidence diagnostics. Online
-statistics consume explicit delivery outcomes only.
+The Phase 11 software controller, MAC/TDD DATA-profile runtime, and
+Phase 10 adaptive multimedia-runtime adapter are committed. The developer
+ran the Phase 11 compile and integration validation successfully:
+**82 passed, 5 subtests passed** in 51.91 seconds. The reproducible software
+benchmark completed **16,000 fresh-feedback decisions**, with median latency
+0.023399945 ms, p95 latency 0.049300027 ms, and 35,024.91 decisions/second.
 
-The focused initial Phase 11 controller test suite was run by the developer
-and reported PASS. The Phase 9 MAC quality-report adapter, MAC/TDD DATA
-profile runtime, and adapter to the Phase 10 adaptive multimedia transmit
-runtime are now committed. New runtime integration tests and the reproducible
-controller benchmark are committed but still require execution in the
-developer's project environment. Complete cumulative Phase 11 validation
-remains outstanding. No USRP or RF hardware was used.
-
+All 14 Phase 11 software milestones are implemented and the integrated
+software validation is PASS. Transmit-power recommendations remain advisory;
+the BER predictor has not been calibrated against RF measurements. No USRP
+or over-the-air hardware validation was performed; that remains deferred
+until the software roadmap is complete. See
+[Phase 11 validation](docs/phase11_advanced_ai_controller.md).
 ## Remaining software work
 
-- Phase 11: advanced AI controller.
 - Phase 12: higher-order modulation software implementation and preparation for later RF qualification.
 - Phase 13: MIMO software implementation.
 - Phase 14: cognitive-radio software.
