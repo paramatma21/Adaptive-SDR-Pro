@@ -7,7 +7,7 @@ from adaptive_sdr.hardware.session import RadioSession
 from adaptive_sdr.hardware.simulated import SimulatedBackend
 
 
-@pytest.mark.parametrize("modulation", ["16QAM", "32QAM", "128QAM", "256QAM"])
+@pytest.mark.parametrize("modulation", ["16QAM", "32QAM", "128QAM", "256QAM", "512QAM", "1024QAM"])
 def test_higher_order_frame_radio_session_roundtrip(modulation):
     backend = SimulatedBackend(capacity=16)
     session = RadioSession(
@@ -30,7 +30,7 @@ def test_higher_order_frame_radio_session_roundtrip(modulation):
         assert tx.padded_sample_count % 256 == 0
         assert 0 < tx.peak_scale <= 1
 
-        frames = phy.receive(tx.padded_sample_count, noise_variance=0.001)
+        frames = phy.receive(tx.sample_count, noise_variance=0.001)
         assert len(frames) == 1
         assert frames[0].header.modulation == modulation
         assert frames[0].header.sequence == 23
