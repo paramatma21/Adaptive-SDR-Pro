@@ -1,4 +1,4 @@
-import pytest
+from dataclasses import replace\n\nimport pytest
 
 from adaptive_sdr.mac.architecture import DeliveryPolicy
 from adaptive_sdr.mac.packet import MacPacket, PacketKind
@@ -110,3 +110,13 @@ def test_mac_payload_secure_wrapper_preserves_packet_metadata():
     protected = handler.protect(packet, a)
     assert protected.payload != packet.payload
     assert handler.unprotect(protected, b) == packet
+
+
+def test_secure_mac_packet_authenticates_header_identity():
+    _, _, a, b = paired_channels()
+    packet = MacPacket(11, 22, 100, 4, PacketKind.DATA, DeliveryPolicy.RELIABLE, b"media")
+    handler = SecurePacketHandler()
+    protected = handler.protect(packet, a)
+    altered = replace(protected, packet_id=101)
+    with pytest.raises(ValueError, match="authentication"):
+        handler.unprotect(altered, b)
