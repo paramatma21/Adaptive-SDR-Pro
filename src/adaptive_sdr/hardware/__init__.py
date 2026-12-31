@@ -1,4 +1,12 @@
-"""Persistent UHD sessions, IQ streaming and calibration.
+"""Persistent radio sessions and explicit higher-order PHY integration."""
 
-Reserved package; implementation pending.
-"""
+from .config import RadioConfig
+from .session import RadioSession
+from .phy_session import HigherOrderRadioPHY, RadioPHYTransmission
+
+__all__ = [
+    "RadioConfig",
+    "RadioSession",
+    "HigherOrderRadioPHY",
+    "RadioPHYTransmission",
+]
