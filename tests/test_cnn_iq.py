@@ -89,6 +89,7 @@ class TestPortableCNN(unittest.TestCase):
         self.assertEqual(metrics["accepted"],1)
         self.assertEqual(metrics["accuracy"],1.)
         self.assertEqual(metrics["end_to_end_correct"],.5)
+        self.assertIsNone(metrics["balanced_accuracy"])
         self.assertIsNone(decisions[1]["predicted"])
 
     def test_both_simulation_domains(self):
