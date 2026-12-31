@@ -62,7 +62,7 @@ until the software roadmap is complete. See
 
 - Phase 12: higher-order modulation software implementation and software validation are complete; real B210 RF qualification remains pending.
 - Phase 13: 2x2 MIMO baseband primitives and a two-channel RadioSession PHY bridge are implemented and included in the passing cumulative software suite. Cross-device synchronization, RF calibration, complete OFDM/MAC multimedia integration, and B210 over-the-air validation remain pending.
-- Phase 14: cognitive-radio architecture, energy sensing/occupancy, and initial broadband/narrowband interference detection implemented; channel selection, policy engine, dashboard, and hardware validation remain pending.
+- Phase 14: cognitive-radio architecture, energy sensing/occupancy, broadband/narrowband interference indicators, and available-channel candidate filtering/ranking implemented; dynamic selection, policy engine, dashboard, and hardware validation remain pending.
 - Phase 15: security and networking software.
 - Phase 16: unified desktop application.
 - Phase 17: software performance optimization and research validation.
