@@ -16,7 +16,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
-| 16 | Unified desktop application | 🟡 Milestone 16.1 architecture specified; 16.2–16.16 pending |
+| 16 | Unified desktop application | 🟡 Milestones 16.1–16.2 implemented; 16.2 focused tests authored, execution pending; 16.3–16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
@@ -34,7 +34,7 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 
 ## Phase 16 — Unified Desktop Application
 
-**Status: 16.1 architecture specification completed; implementation milestones 16.2–16.16 pending.**
+**Status: milestones 16.1–16.2 implemented; 16.2 focused tests authored but not yet executed; milestones 16.3–16.16 pending.**
 
 1. Unified desktop application architecture.
 2. Application interface design.
@@ -54,6 +54,8 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 16. Complete integrated application validation.
 
 Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
+
+Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md).
 
 ## Phase 15 — Security and Networking
 
