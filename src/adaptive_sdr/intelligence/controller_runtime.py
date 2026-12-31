@@ -6,6 +6,7 @@ It never sends IQ, changes radio gain, or treats local TX completion as peer
 delivery; delivery learning requires an explicit receiver outcome.
 """
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from adaptive_sdr.intelligence.advanced_controller import (
     AIDecision, AdvancedAIController,
@@ -137,3 +138,62 @@ class AdvancedAIMacRuntime:
             "prepared_retries": self._prepared_retry,
             "controller": self.controller.snapshot(),
         }
+
+
+class AdvancedControllerMediaRuntime:
+    """Apply the unified controller's media budget to the Phase 10 media runtime.
+
+    This adapter translates a fresh AIDecision into the existing
+    MultimediaAdaptationController input contract. The media runtime retains
+    ownership of clean-boundary codec/capture replacement and MAC queue drain.
+    """
+
+    def __init__(self, media_runtime):
+        if (not callable(getattr(media_runtime, "update_feedback", None))
+                or not hasattr(media_runtime, "controller")
+                or not hasattr(media_runtime.controller, "config")):
+            raise ValueError("expected AdaptiveMediaTransmitRuntime")
+        self.media_runtime = media_runtime
+        self._last_sequence = -1
+
+    def apply(self, decision, *, now_s, queue_delay_ns=0, jitter_ns=0):
+        """Apply current AI resource allocation; return None when unsafe."""
+        if not isinstance(decision, AIDecision):
+            raise ValueError("expected AIDecision")
+        if (not decision.reliable or decision.feedback_sequence is None
+                or decision.feedback_sequence <= self._last_sequence):
+            return None
+        if isinstance(now_s, bool) or not isinstance(now_s, (int, float)) or now_s < 0:
+            raise ValueError("invalid media adaptation time")
+        for value in (queue_delay_ns, jitter_ns):
+            if type(value) is not int or value < 0:
+                raise ValueError("invalid queue delay or jitter")
+
+        config = self.media_runtime.controller.config
+        loss = decision.predicted_packet_loss
+        media_budget = sum(decision.multimedia_bps.values())
+        q = 1.0 / (1.0 + queue_delay_ns / config.target_queue_delay_ns)
+        j = 1.0 / (1.0 + jitter_ns / config.target_jitter_ns)
+        factor = config.goodput_safety_fraction * q * j * (1.0 - loss)
+        if media_budget <= 0 or factor <= 0:
+            return None
+
+        # Reverse the existing adaptation controller's safety factors so its
+        # usable budget equals the already loss-adjusted AI allocation.
+        expected_goodput = (
+            media_budget + config.control_reserve_bps
+        ) / factor
+        plan = SimpleNamespace(
+            reason="selected",
+            profile=(decision.modulation, decision.coding),
+            feedback_sequence=decision.feedback_sequence,
+            feedback_age_s=0.0,
+            expected_goodput_bps=expected_goodput,
+            probability=decision.confidence,
+        )
+        result = self.media_runtime.update_feedback(
+            plan, now_s=now_s, loss_rate=loss,
+            queue_delay_ns=queue_delay_ns, jitter_ns=jitter_ns,
+        )
+        self._last_sequence = decision.feedback_sequence
+        return result
