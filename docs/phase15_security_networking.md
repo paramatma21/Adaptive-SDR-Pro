@@ -14,7 +14,7 @@
 - **15.10 Device-to-device communication:** UDP secure peer transport for explicitly authenticated sessions.
 - **15.11 Multi-node support:** one transport can maintain independent secure channels for multiple named peers; node registry tracks multiple discovered nodes.
 - **15.12 Network monitoring:** TTL-based node online state and heartbeat-based peer health telemetry.
-- **15.13 Validation:** focused automated tests are added in `tests/test_security_phase15.py` and `tests/test_networking_phase15.py`. Run them on the development laptop before reporting PASS.
+- **15.13 Validation:** `tests/test_security_phase15.py` and `tests/test_networking_phase15.py` passed **14 tests** on 2026-12-31. The complete project suite also passed **2,140 tests and 237 subtests**, with **0 skipped and 0 failed**.
 
 ## Security and deployment boundaries
 
@@ -42,4 +42,11 @@ Then run the complete software suite:
 python -m pytest -q -ra -W error
 ```
 
-Two-device B210 validation is separate and remains required before claiming over-the-air security/networking qualification.
+## Recorded software validation — 2026-12-31
+
+- Phase 15 focused tests: **14 passed**.
+- Complete repository suite: **2,140 passed, 237 subtests passed, 0 skipped, 0 failed**.
+- The complete suite was run on Windows with Python 3.12 in the `asdr-sdr` environment after installing the optional AI test dependencies and CUDA-enabled PyTorch.
+- Command: `python -m pytest -q -ra -W error`.
+
+These results establish software test coverage only. The UDP peer transport and secure MAC wrapper are software components; the secure wrapper must be integrated at both live MAC endpoints before claiming that the live radio runtime encrypts its multimedia traffic.
