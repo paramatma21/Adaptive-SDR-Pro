@@ -127,6 +127,7 @@ def test_ai_multimedia_budget_reaches_existing_media_runtime():
         target_queue_delay_ns=100_000_000,
         target_jitter_ns=30_000_000,
         control_reserve_bps=8_000,
+        maximum_feedback_age_s=0.5,
     )
 
     class FakeMediaRuntime:
@@ -144,7 +145,7 @@ def test_ai_multimedia_budget_reaches_existing_media_runtime():
     decision = AIDecision(
         "good", 25.0, 0.001, 0.01, "QPSK", "half", 0.75, 2.0,
         {"voice": 64_000, "video": 200_000, "data": 100_000},
-        0.9, True, "receiver_feedback_adaptation", 5,
+        0.9, True, "receiver_feedback_adaptation", 5, 5.0,
     )
     result = adapter.apply(decision, now_s=5.1)
     assert result == "media-operating-point-applied"
@@ -152,3 +153,29 @@ def test_ai_multimedia_budget_reaches_existing_media_runtime():
     assert plan.feedback_sequence == 5
     assert plan.profile == ("QPSK", "half")
     assert kwargs["loss_rate"] == 0.01
+
+def test_media_adapter_rejects_stale_ai_decision():
+    from adaptive_sdr.intelligence.advanced_controller import AIDecision
+    from adaptive_sdr.intelligence.controller_runtime import AdvancedControllerMediaRuntime
+
+    config = SimpleNamespace(
+        goodput_safety_fraction=0.72,
+        target_queue_delay_ns=100_000_000,
+        target_jitter_ns=30_000_000,
+        control_reserve_bps=8_000,
+        maximum_feedback_age_s=0.5,
+    )
+
+    class FakeMediaRuntime:
+        controller = SimpleNamespace(config=config)
+
+        def update_feedback(self, plan, **kwargs):
+            raise AssertionError("stale decision must not reach media runtime")
+
+    adapter = AdvancedControllerMediaRuntime(FakeMediaRuntime())
+    stale = AIDecision(
+        "good", 25.0, 0.001, 0.01, "QPSK", "half", 0.75, 2.0,
+        {"voice": 64_000, "video": 200_000, "data": 100_000},
+        0.9, True, "receiver_feedback_adaptation", 5, 1.0,
+    )
+    assert adapter.apply(stale, now_s=2.0) is None
