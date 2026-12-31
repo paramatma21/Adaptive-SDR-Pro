@@ -168,7 +168,8 @@ class AdvancedControllerMediaRuntime:
                 or not isfinite(now_s) or now_s < 0):
             raise ValueError("invalid media adaptation time")
         if (decision.decision_at_s is None or now_s < decision.decision_at_s
-                or now_s - decision.decision_at_s > self.media_runtime.controller.config.maximum_feedback_age_s):
+                or now_s - decision.decision_at_s > self.media_runtime.controller.config.maximum_feedback_age_s
+                or decision.confidence < self.media_runtime.controller.config.minimum_confidence):
             return None
         for value in (queue_delay_ns, jitter_ns):
             if type(value) is not int or value < 0:
