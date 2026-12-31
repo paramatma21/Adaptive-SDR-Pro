@@ -9,8 +9,12 @@ start a stream, or claim that a peer is connected.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import queue
+import threading
 import tkinter as tk
 from tkinter import ttk
+
+from adaptive_sdr.desktop.services.devices import DeviceDiscoveryService
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +91,9 @@ class UnifiedDesktopApplication:
         self._pages = {page.key: page for page in PAGE_DEFINITIONS}
         self._nav_buttons: dict[str, ttk.Button] = {}
         self._current_page = "overview"
+        self._device_discovery = DeviceDiscoveryService()
+        self._device_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
+        self._device_thread: threading.Thread | None = None
 
         root.title("Adaptive SDR Pro — Unified Desktop Application")
         root.geometry("1180x760")
@@ -96,6 +103,7 @@ class UnifiedDesktopApplication:
         self._build_shell()
         self.show_page("overview")
         root.protocol("WM_DELETE_WINDOW", self.close)
+        root.after(100, self._poll_device_updates)
 
     def _configure_style(self) -> None:
         style = ttk.Style(self.root)
@@ -198,6 +206,68 @@ class UnifiedDesktopApplication:
             ttk.Label(card, text=description, style="CardBody.TLabel").pack(
                 anchor="w", fill="x", pady=(9, 0)
             )
+
+        if key == "radio":
+            ttk.Button(
+                self.content,
+                text="Detect USRP devices",
+                command=self._start_device_discovery,
+            ).grid(row=2, column=0, sticky="w", padx=6, pady=(12, 4))
+            self.device_status = tk.StringVar(
+                value="Not scanned yet — detection does not connect or transmit."
+            )
+            ttk.Label(
+                self.content,
+                textvariable=self.device_status,
+                style="CardBody.TLabel",
+                wraplength=700,
+            ).grid(row=3, column=0, columnspan=2, sticky="w", padx=6, pady=4)
+
+    def _start_device_discovery(self) -> None:
+        """Run potentially blocking UHD discovery away from the UI thread."""
+        if self._device_thread is not None and self._device_thread.is_alive():
+            return
+        if hasattr(self, "device_status"):
+            self.device_status.set("Searching for UHD devices…")
+        self._device_thread = threading.Thread(
+            target=self._discover_devices_worker,
+            daemon=True,
+            name="asdr-device-discovery",
+        )
+        self._device_thread.start()
+
+    def _discover_devices_worker(self) -> None:
+        try:
+            devices = self._device_discovery.discover()
+            result: tuple[bool, object] = (True, devices)
+        except Exception as exc:
+            result = (False, f"{type(exc).__name__}: {exc}")
+        try:
+            self._device_updates.put_nowait(result)
+        except queue.Full:
+            pass
+
+    def _poll_device_updates(self) -> None:
+        try:
+            success, payload = self._device_updates.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            if hasattr(self, "device_status"):
+                if success:
+                    devices = payload
+                    if devices:
+                        lines = [device.display_name for device in devices]
+                        self.device_status.set(
+                            f"Detected {len(devices)} UHD device(s):\\n" + "\\n".join(lines)
+                            + "\\nDiscovery only — no device has been opened."
+                        )
+                    else:
+                        self.device_status.set("No UHD devices detected. Check USB, UHD driver, and power.")
+                else:
+                    self.device_status.set(f"Device discovery failed: {payload}")
+        if self.root.winfo_exists():
+            self.root.after(100, self._poll_device_updates)
 
     def close(self) -> None:
         """Close the shell; later milestones will add coordinated service shutdown."""
