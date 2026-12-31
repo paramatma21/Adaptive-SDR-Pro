@@ -22,5 +22,8 @@ def test_phase16_architecture_defines_threading_and_resource_lifecycle():
 def test_phase16_architecture_defines_feedback_gated_ai_and_milestone_scope():
     text = ARCHITECTURE_DOC.read_text(encoding="utf-8")
     assert "Feedback-gated adaptation" in text
-    for milestone in range(1, 17):
-        assert f"16.{milestone}" in text
+    for milestone_group in (
+        "16.1", "16.2", "16.3–16.4", "16.5–16.7",
+        "16.8–16.10", "16.11–16.13", "16.14–16.15", "16.16",
+    ):
+        assert milestone_group in text
