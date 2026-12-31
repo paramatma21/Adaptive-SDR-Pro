@@ -117,3 +117,38 @@ def test_runtime_can_read_latest_from_bound_feedback_endpoint():
         now_ns=1_010_000_000, ber=0.001, packet_loss=0.01,
     )
     assert snapshot["last_sequence"] == 1
+
+def test_ai_multimedia_budget_reaches_existing_media_runtime():
+    from adaptive_sdr.intelligence.advanced_controller import AIDecision
+    from adaptive_sdr.intelligence.controller_runtime import AdvancedControllerMediaRuntime
+
+    config = SimpleNamespace(
+        goodput_safety_fraction=0.72,
+        target_queue_delay_ns=100_000_000,
+        target_jitter_ns=30_000_000,
+        control_reserve_bps=8_000,
+    )
+
+    class FakeMediaRuntime:
+        controller = SimpleNamespace(config=config)
+
+        def __init__(self):
+            self.calls = []
+
+        def update_feedback(self, plan, **kwargs):
+            self.calls.append((plan, kwargs))
+            return "media-operating-point-applied"
+
+    media = FakeMediaRuntime()
+    adapter = AdvancedControllerMediaRuntime(media)
+    decision = AIDecision(
+        "good", 25.0, 0.001, 0.01, "QPSK", "half", 0.75, 2.0,
+        {"voice": 64_000, "video": 200_000, "data": 100_000},
+        0.9, True, "receiver_feedback_adaptation", 5,
+    )
+    result = adapter.apply(decision, now_s=5.1)
+    assert result == "media-operating-point-applied"
+    plan, kwargs = media.calls[0]
+    assert plan.feedback_sequence == 5
+    assert plan.profile == ("QPSK", "half")
+    assert kwargs["loss_rate"] == 0.01
