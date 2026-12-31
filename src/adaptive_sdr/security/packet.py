@@ -2,7 +2,8 @@
 from dataclasses import replace
 import struct
 
-from adaptive_sdr.mac.architecture import DeliveryPolicy\nfrom adaptive_sdr.mac.packet import MacPacket
+from adaptive_sdr.mac.architecture import DeliveryPolicy
+from adaptive_sdr.mac.packet import MacPacket
 from adaptive_sdr.security.channel import SecureChannel
 
 _AAD = struct.Struct("!IIQIBB")
