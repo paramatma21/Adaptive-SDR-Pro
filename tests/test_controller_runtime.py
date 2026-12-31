@@ -7,7 +7,8 @@ from adaptive_sdr.intelligence.controller_runtime import AdvancedAIMacRuntime
 from adaptive_sdr.mac.channel_feedback import (
     ChannelQualityReport, QualityMeasurement, ReceivedQuality,
 )
-from adaptive_sdr.mac.packet import DeliveryPolicy, MacPacket, PacketKind
+from adaptive_sdr.mac.architecture import DeliveryPolicy
+from adaptive_sdr.mac.packet import MacPacket, PacketKind
 from adaptive_sdr.mac.connection import CONTROL_STREAM
 
 
