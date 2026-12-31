@@ -12,7 +12,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 11 | Advanced AI controller | ✅ Software completed — controller/MAC/TDD/media integration; 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software integration validated — 13 focused tests passed; cumulative suite 2,088 passed, 237 subtests passed, 0 skipped; real B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
-| 14 | Cognitive radio | 🟡 Architecture and initial energy-sensing/occupancy primitives implemented; full software phase and hardware validation pending |
+| 14 | Cognitive radio | 🟡 Software primitives implemented for sensing, occupancy, interference, channel identification/selection, allocation, bounded adaptation, primary-user protection, decision engine and dashboard telemetry; software test execution and B210 validation pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
@@ -28,7 +28,7 @@ The developer reported the following complete test-suite result on 2026-12-31, u
 - **0 warnings**
 - Command: `python -m pytest -q -ra -W error`
 
-This confirms the software tests passed in that environment. It does not establish RF, two-device, or over-the-air hardware qualification.
+This confirms the software tests passed in that environment. It does not establish RF, two-device, or over-the-air hardware qualification. The Phase 14 tests added after that run have not yet been executed.
 
 ## Phase 9 — software completion evidence
 
@@ -58,11 +58,27 @@ or over-the-air hardware validation was performed; that remains deferred
 until the software roadmap is complete. See
 [Phase 11 validation](docs/phase11_advanced_ai_controller.md).
 
+## Phase 14 — Cognitive Radio
+
+The Phase 14 software architecture and milestones 14.1–14.12 are implemented:
+energy sensing and occupancy, broadband/narrowband interference indicators,
+candidate-channel identification, dynamic selection, priority-based spectrum
+allocation, bounded advisory transmission adaptation, fail-closed primary-user
+protection, combined decision engine, and a thread-safe dashboard telemetry
+model. The dashboard model is ready for presentation-layer integration; a
+standalone GUI is not included in this phase implementation.
+
+Focused tests have been added for sensing, interference, available channels,
+policy decisions, protection behavior, allocation and dashboard snapshots.
+The new Phase 14 test set has not yet been executed. Therefore Phase 14
+software test status is pending, not PASS. Milestone 14.13, two-B210 RF
+hardware validation, remains pending.
+
 ## Remaining software work
 
 - Phase 12: higher-order modulation software implementation and software validation are complete; real B210 RF qualification remains pending.
 - Phase 13: 2x2 MIMO baseband primitives and a two-channel RadioSession PHY bridge are implemented and included in the passing cumulative software suite. Cross-device synchronization, RF calibration, complete OFDM/MAC multimedia integration, and B210 over-the-air validation remain pending.
-- Phase 14: cognitive-radio architecture, energy sensing/occupancy, broadband/narrowband interference indicators, and available-channel candidate filtering/ranking implemented; dynamic selection, policy engine, dashboard, and hardware validation remain pending.
+- Phase 14: software milestones 14.1–14.12 implemented; focused test execution pending; B210 RF validation pending.
 - Phase 15: security and networking software.
 - Phase 16: unified desktop application.
 - Phase 17: software performance optimization and research validation.
