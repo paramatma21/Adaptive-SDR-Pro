@@ -294,6 +294,7 @@ class AdvancedAIController:
         if not states or type(repetitions) is not int or repetitions < 1:
             raise ValueError("benchmark needs states and positive repetitions")
         durations = []
+        fresh_feedback_decisions = 0
         sequence = self._last_sequence + 1
         base_time = (
             self._history[-1].measured_at_s + 1.0
@@ -317,11 +318,13 @@ class AdvancedAIController:
                 )
                 sequence += 1
                 self.update_feedback(sample)
+                fresh_feedback_decisions += int(self._fresh(sample.measured_at_s) is not None)
                 start = perf_counter()
                 self.decide(sample.measured_at_s)
                 durations.append((perf_counter() - start) * 1000)
         ordered = sorted(durations)
-        return {"samples": len(durations), "median_ms": median(ordered),
+        return {"samples": len(durations), "fresh_feedback_decisions": fresh_feedback_decisions,
+                "median_ms": median(ordered),
                 "p95_ms": ordered[min(len(ordered)-1, int(0.95*len(ordered)))],
                 "decisions_per_second": len(durations) / (sum(durations) / 1000 or 1e-12)}
 
