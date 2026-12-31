@@ -31,7 +31,8 @@ class AdvancedAIMacRuntime:
     are explicit receiver/MAC measurements, never inferred from SNR alone.
     """
 
-    def __init__(self, port, controller=None, *, max_feedback_age_ns=66_000_000):
+    def __init__(self, port, controller=None, *, feedback_endpoint=None,
+                 max_feedback_age_ns=66_000_000):
         if type(max_feedback_age_ns) is not int or max_feedback_age_ns <= 0:
             raise ValueError("max_feedback_age_ns must be a positive integer")
         if not callable(getattr(port, "prepare", None)):
@@ -41,6 +42,12 @@ class AdvancedAIMacRuntime:
         self.port = port
         self.controller = controller or AdvancedAIController()
         self.max_feedback_age_ns = max_feedback_age_ns
+        if feedback_endpoint is not None:
+            if (not callable(getattr(feedback_endpoint, "latest", None))
+                    or not callable(getattr(feedback_endpoint, "_check_port", None))):
+                raise ValueError("feedback_endpoint must be a session-bound MAC feedback endpoint")
+            feedback_endpoint._check_port(port)
+        self.feedback_endpoint = feedback_endpoint
         self._last_report_sequence = 0
         self._accepted_reports = 0
         self._prepared_data = 0
@@ -70,6 +77,21 @@ class AdvancedAIMacRuntime:
         self._last_report_sequence = received.report.sequence
         self._accepted_reports += 1
         return snapshot
+
+    def update_latest_feedback(self, *, now_ns, ber, packet_loss,
+                               rtt_ms=0.0, jitter_ms=0.0,
+                               queue_depth=0, throughput_bps=0.0):
+        """Read the latest fresh report from the bound session endpoint."""
+        if self.feedback_endpoint is None:
+            raise RuntimeError("no session-bound feedback endpoint was configured")
+        received = self.feedback_endpoint.latest(now_ns)
+        if received is None:
+            return None
+        return self.update_receiver_feedback(
+            received, now_ns=now_ns, ber=ber, packet_loss=packet_loss,
+            rtt_ms=rtt_ms, jitter_ms=jitter_ms,
+            queue_depth=queue_depth, throughput_bps=throughput_bps,
+        )
 
     def prepare(self, packet, phy_sequence, now_ns, *, retry=False):
         """Prepare a TDD burst using the current AI decision or robust fallback."""
