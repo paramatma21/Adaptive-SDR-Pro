@@ -29,8 +29,8 @@ PAGE_DEFINITIONS = (
         "Overview",
         "Unified control room for the Adaptive SDR Pro communication system.",
         (
-            ("Radio devices", "Device discovery and connection controls are introduced in milestone 16.3."),
-            ("Communication session", "Transmit and receive session controls are introduced in milestone 16.5."),
+            ("Radio devices", "Radio is not connected; device discovery and connection controls are introduced in milestone 16.3."),
+            ("Communication session", "No peer is connected; transmit and receive session controls are introduced in milestone 16.5."),
             ("Adaptive controller", "AI decisions will be displayed only after fresh receiver feedback is accepted."),
             ("System activity", "Application events and subsystem health will appear here as services are integrated."),
         ),
