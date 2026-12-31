@@ -14,7 +14,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 11 | Advanced AI controller | ✅ Software completed — 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software validated — 13 focused tests passed; cumulative suite now 2,088 passed, 237 subtests passed, no skips; B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
-| 14 | Cognitive radio | 🟡 Architecture and initial energy-sensing/occupancy primitives implemented; remaining milestones pending |
+| 14 | Cognitive radio | 🟡 Architecture, energy sensing/occupancy, and interference detection implemented; remaining milestones pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
