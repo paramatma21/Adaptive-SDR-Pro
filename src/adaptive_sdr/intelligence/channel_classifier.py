@@ -7,6 +7,7 @@ physical channel parameters from a short sounding observation.
 import argparse
 import csv
 from dataclasses import asdict, dataclass
+import inspect
 import json
 import math
 from pathlib import Path
@@ -158,7 +159,11 @@ def train_classifier(records, seed=42):
     records,x,y,split=_validated_records(records)
     train=split=="train"
     scaler=StandardScaler().fit(x[train])
-    fit=LogisticRegression(C=1.,max_iter=3000,class_weight="balanced",random_state=seed)
+    # scikit-learn 1.10 deprecated C in favour of alpha; retain compatibility
+    # with older supported releases without emitting a FutureWarning on 1.10+.
+    logistic_params=inspect.signature(LogisticRegression).parameters
+    regularization={"alpha":1.0} if "alpha" in logistic_params else {"C":1.0}
+    fit=LogisticRegression(**regularization,max_iter=3000,class_weight="balanced",random_state=seed)
     fit.fit(scaler.transform(x[train]),y[train])
     model=ChannelClassifier(tuple(str(c) for c in fit.classes_),tuple(scaler.mean_.tolist()),
                             tuple(scaler.scale_.tolist()),tuple(tuple(row) for row in fit.coef_.tolist()),
