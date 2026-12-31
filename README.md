@@ -16,7 +16,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
-| 16 | Unified desktop application | Pending |
+| 16 | Unified desktop application | 🟡 In progress — milestone 16.1 (architecture) |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
@@ -31,6 +31,29 @@ thread-safe dashboard telemetry, and a Tkinter spectrum monitor GUI. The
 expanded Phase 14 focused suite passed **38 tests** on 2026-12-31.
 
 See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
+
+## Phase 16 — Unified Desktop Application
+
+**Status: In progress — milestone 16.1 (architecture).**
+
+1. Unified desktop application architecture.
+2. Application interface design.
+3. USRP device detection.
+4. Device connection and configuration.
+5. Transmitter and receiver integration.
+6. Modulation configuration interface.
+7. AI controller integration.
+8. Live audio communication interface.
+9. Live video communication interface.
+10. File and data transfer interface.
+11. Spectrum monitoring dashboard.
+12. Real-time channel-quality dashboard.
+13. Packet statistics and error monitoring.
+14. Connection and session management.
+15. Application logging and error handling.
+16. Complete integrated application validation.
+
+Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
 
 ## Phase 15 — Security and Networking
 
