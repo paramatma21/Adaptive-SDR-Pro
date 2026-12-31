@@ -10,7 +10,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 9 | Bidirectional MAC and communication protocols | ✅ Completed |
 | 10 | Live video communication | ✅ Completed |
 | 11 | Advanced AI controller | ✅ Software completed — controller/MAC/TDD/media integration; 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
-| 12 | Higher-order modulation implementation and RF validation | In progress — TX/RX radio-session integration added; verification pending; RF validation deferred |
+| 12 | Higher-order modulation implementation and RF validation | ✅ Software integration validated — 13 focused tests passed; full suite 2,033 passed, 30 skipped; real B210 RF validation pending |
 | 13 | MIMO implementation | Pending |
 | 14 | Cognitive radio | Pending |
 | 15 | Security and networking | Pending |
@@ -46,7 +46,7 @@ until the software roadmap is complete. See
 [Phase 11 validation](docs/phase11_advanced_ai_controller.md).
 ## Remaining software work
 
-- Phase 12: higher-order modulation software implementation and preparation for later RF qualification.
+- Phase 12: higher-order modulation software implementation and software validation are complete; real B210 RF qualification remains pending.
 - Phase 13: MIMO software implementation.
 - Phase 14: cognitive-radio software.
 - Phase 15: security and networking software.
