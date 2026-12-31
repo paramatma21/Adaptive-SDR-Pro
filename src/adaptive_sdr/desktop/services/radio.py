@@ -1,7 +1,4 @@
-"""Desktop radio connection and configuration service.
-
-Opening a radio configures the selected UHD device but does not start TX or RX.
-"""
+"""Desktop radio connection and explicit TX/RX stream service."""
 
 from __future__ import annotations
 
@@ -24,18 +21,28 @@ class RadioConnectionSnapshot:
 
 
 class RadioConnectionService:
-    """Own one configured RadioSession for a selected discovered device."""
+    """Own one configured RadioSession and expose explicit stream operations.
+
+    TX capability is opt-in. Connecting configures the device but never starts
+    a stream; callers must explicitly start TX or RX before streaming.
+    """
 
     def __init__(
         self,
         backend_factory: Callable[[], object] | None = None,
         session_factory: Callable[[object, RadioConfig], RadioSession] | None = None,
+        *,
+        allow_tx: bool = False,
     ) -> None:
-        self._backend_factory = backend_factory or (lambda: UHDBackend(allow_tx=False))
+        if type(allow_tx) is not bool:
+            raise ValueError("allow_tx must be boolean")
+        self._backend_factory = backend_factory or (lambda: UHDBackend(allow_tx=allow_tx))
         self._session_factory = session_factory or (
             lambda backend, config: RadioSession(backend, config)
         )
         self._session: RadioSession | None = None
+        self._tx_active = False
+        self._rx_active = False
         self._lock = RLock()
 
     @property
@@ -57,22 +64,73 @@ class RadioConnectionService:
             raise TypeError("config must be a RadioConfig")
         if config.serial not in (None, device.serial):
             raise ValueError("radio configuration serial does not match selected device")
-
         selected_config = replace(config, serial=device.serial)
         with self._lock:
             if self._session is not None:
                 raise RuntimeError("a radio session is already connected")
-            backend = self._backend_factory()
-            session = self._session_factory(backend, selected_config)
+            session = self._session_factory(self._backend_factory(), selected_config)
             session.open()
             self._session = session
+            self._tx_active = self._rx_active = False
             return self.snapshot
 
+    def _require_session(self) -> RadioSession:
+        if self._session is None:
+            raise RuntimeError("radio is not connected")
+        return self._session
+
+    def start_tx(self) -> None:
+        with self._lock:
+            session = self._require_session()
+            if self._rx_active or self._tx_active:
+                raise RuntimeError("radio stream already active")
+            session.start_tx()
+            self._tx_active = True
+
+    def send(self, samples, *, timeout: float = 0.1) -> int:
+        with self._lock:
+            session = self._require_session()
+            if not self._tx_active:
+                raise RuntimeError("TX stream is not active")
+            return session.send(samples, timeout=timeout)
+
+    def stop_tx(self) -> None:
+        with self._lock:
+            if self._session is not None and self._tx_active:
+                try:
+                    self._session.stop_tx()
+                finally:
+                    self._tx_active = False
+
+    def start_rx(self) -> None:
+        with self._lock:
+            session = self._require_session()
+            if self._tx_active or self._rx_active:
+                raise RuntimeError("radio stream already active")
+            session.start_rx()
+            self._rx_active = True
+
+    def receive(self, count: int, *, timeout: float = 0.1):
+        with self._lock:
+            session = self._require_session()
+            if not self._rx_active:
+                raise RuntimeError("RX stream is not active")
+            return session.receive(count, timeout=timeout)
+
+    def stop_rx(self) -> None:
+        with self._lock:
+            if self._session is not None and self._rx_active:
+                try:
+                    self._session.stop_rx()
+                finally:
+                    self._rx_active = False
+
     def disconnect(self) -> RadioConnectionSnapshot:
-        """Stop and close the owned radio session; safe to call repeatedly."""
+        """Stop active streams and close the owned radio session."""
         with self._lock:
             session = self._session
             self._session = None
+            self._tx_active = self._rx_active = False
             if session is not None:
                 session.close()
             return RadioConnectionSnapshot(False, None, None)
