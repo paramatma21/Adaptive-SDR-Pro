@@ -45,3 +45,27 @@ remain advisory.
 12. Decision confidence/reliability — implemented.
 13. Controller benchmarking — benchmark API and unit coverage; measured benchmark run pending.
 14. Integrated controller validation — unit-level MAC runtime integration coverage; cumulative validation pending.
+
+## Software validation commands
+
+From the repository root, run the focused controller/runtime tests and the
+reproducible benchmark in the configured project Python environment:
+
+```powershell
+$ErrorActionPreference = "Stop"
+$python = "$env:USERPROFILE\radioconda\envs\asdr-sdr\python.exe"
+if (!(Test-Path $python)) { throw "Project Python environment not found: $python" }
+$env:PYTHONPATH = "$PWD\src"
+
+& $python -m compileall -q src/adaptive_sdr/intelligence tests/test_advanced_controller.py tests/test_controller_runtime.py
+if ($LASTEXITCODE -ne 0) { throw "Phase 11 compile check FAILED" }
+
+& $python -m pytest -q tests/test_advanced_controller.py tests/test_controller_runtime.py tests/test_mac_channel_feedback.py tests/test_mac_adaptive_profile.py tests/test_multimedia_adaptation.py tests/test_multimedia_adaptation_runtime.py tests/test_media_mac.py tests/test_multimedia_simulation.py
+if ($LASTEXITCODE -ne 0) { throw "Phase 11 integration tests FAILED" }
+
+& $python scripts/benchmark_phase11_controller.py --repetitions 2000
+if ($LASTEXITCODE -ne 0) { throw "Phase 11 benchmark FAILED" }
+```
+
+The benchmark is a software decision-path microbenchmark. It is not an RF,
+throughput-over-the-air, or USRP performance result.
