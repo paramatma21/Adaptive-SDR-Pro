@@ -14,7 +14,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
-| 16 | Unified desktop application | 🟡 Milestones 16.1–16.5 implemented and validated (25 focused tests passed); 16.6–16.16 pending |
+| 16 | Unified desktop application | 🟡 Milestones 16.1–16.5 implemented and validated (25 focused tests passed); 16.6 modulation configuration service implemented, tests awaiting execution; 16.7–16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 ## Latest cumulative software validation
@@ -80,7 +80,7 @@ until the software roadmap is complete. See
 
 Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
 
-Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md). Milestone 16.3 adds asynchronous UHD device discovery; see [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md). Milestone 16.4 adds the reusable radio connection/configuration service; its 5 focused tests passed as part of the 16-test Phase 16.1–16.4 run. See [Phase 16.4 radio connection](docs/phase16_milestone16_4_radio_connection.md). Milestone 16.5 adds explicit TX/RX IQ stream operations with TX opt-in; the developer reported **9 focused tests passed in 2.05s**. See [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md).
+Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md). Milestone 16.3 adds asynchronous UHD device discovery; see [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md). Milestone 16.4 adds the reusable radio connection/configuration service; its 5 focused tests passed as part of the 16-test Phase 16.1–16.4 run. See [Phase 16.4 radio connection](docs/phase16_milestone16_4_radio_connection.md). Milestone 16.5 adds explicit TX/RX IQ stream operations with TX opt-in; the developer reported **9 focused tests passed in 2.05s**. See [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md). Milestone 16.6 adds validated manual/feedback-adaptive modulation configuration with receiver-feedback gating; see [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md).
 
 ## Phase 14 — Cognitive Radio
 
