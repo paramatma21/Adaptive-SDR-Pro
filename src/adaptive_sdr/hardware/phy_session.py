@@ -1,8 +1,8 @@
-"""Explicit higher-order OFDM PHY integration over a bounded radio session.
+"""Explicit higher-order OFDM PHY integration over bounded radio sessions.
 
-This adapter connects the existing framed OFDM transmitter/receiver to the
-persistent RadioSession abstraction. Constructing it never opens a radio;
-RF transmission occurs only when transmit() is called.
+The adapter connects the framed OFDM transmitter/receiver to persistent
+RadioSession objects. Constructing it never opens a radio; RF transmission
+occurs only when transmit() is called.
 """
 from __future__ import annotations
 
@@ -29,56 +29,80 @@ class RadioPHYTransmission:
 
 
 class HigherOrderRadioPHY:
-    """Bridge framed OFDM IQ to a single-channel, half-duplex RadioSession.
+    """Bridge framed OFDM IQ to one or two single-channel RadioSessions.
 
-    The last TX block is zero-padded to a full session block. The returned
-    sample_count excludes that padding and is the number to capture at RX.
-    Short UHD writes are retried without dropping or duplicating samples.
+    Pass one shared session for half-duplex TDD, or separate TX and RX
+    sessions for a two-radio link. The last TX block is zero-padded to a full
+    session block; sample_count excludes that padding and is the RX capture
+    length. Short TX writes and partial RX reads are handled without dropping
+    or duplicating samples.
     """
 
     def __init__(
         self,
-        session,
+        session=None,
         transmitter: AdvancedOFDMTransmitter | None = None,
         receiver: AdvancedOFDMReceiver | None = None,
         *,
+        tx_session=None,
+        rx_session=None,
         block_samples: int = 4096,
         target_peak: float = 0.7,
         max_no_progress: int = 8,
     ):
-        if not hasattr(session, "config") or not hasattr(session, "max_block"):
-            raise ValueError("a configured RadioSession is required")
-        if len(session.config.channels) != 1:
-            raise ValueError("Phase 12 RF PHY currently requires one radio channel")
-        if type(block_samples) is not int or not 1 <= block_samples <= session.max_block:
-            raise ValueError("block_samples must fit the RadioSession block limit")
+        if session is not None:
+            if tx_session is not None or rx_session is not None:
+                raise ValueError("use either session or tx_session/rx_session")
+            tx_session = rx_session = session
+        if tx_session is None and rx_session is None:
+            raise ValueError("at least one RadioSession is required")
+        tx_session = tx_session if tx_session is not None else rx_session
+        rx_session = rx_session if rx_session is not None else tx_session
+
+        for name, radio in (("TX", tx_session), ("RX", rx_session)):
+            if (not hasattr(radio, "config") or not hasattr(radio, "max_block") or
+                    len(radio.config.channels) != 1):
+                raise ValueError(f"{name} requires a configured single-channel RadioSession")
+        if type(block_samples) is not int or block_samples < 1:
+            raise ValueError("block_samples must be a positive integer")
+        if block_samples > min(tx_session.max_block, rx_session.max_block):
+            raise ValueError("block_samples exceeds a RadioSession block limit")
+        if not math.isclose(
+            tx_session.config.sample_rate, rx_session.config.sample_rate,
+            rel_tol=0.0, abs_tol=1e-6,
+        ):
+            raise ValueError("TX and RX radio sample rates do not match")
         if not math.isfinite(target_peak) or not 0 < target_peak <= 0.95:
             raise ValueError("target_peak must be in (0, 0.95]")
         if type(max_no_progress) is not int or max_no_progress < 1:
             raise ValueError("max_no_progress must be positive")
 
-        self.session = session
+        self.tx_session = tx_session
+        self.rx_session = rx_session
+        # Compatibility alias for the common single-session TDD arrangement.
+        self.session = tx_session if tx_session is rx_session else None
         self.transmitter = transmitter or AdvancedOFDMTransmitter()
         self.receiver = receiver or AdvancedOFDMReceiver(
             self.transmitter.fft_size,
             self.transmitter.cp_length,
-            sample_rate=session.config.sample_rate,
+            sample_rate=rx_session.config.sample_rate,
         )
         if (self.receiver.fft_size != self.transmitter.fft_size or
                 self.receiver.cp_length != self.transmitter.cp_length):
             raise ValueError("TX and RX OFDM parameters do not match")
         if not math.isclose(
             self.receiver.sync.sample_rate,
-            session.config.sample_rate,
+            rx_session.config.sample_rate,
             rel_tol=0.0,
             abs_tol=1e-6,
         ):
-            raise ValueError("RX and radio sample rates do not match")
+            raise ValueError("RX PHY and radio sample rates do not match")
 
         self.block_samples = block_samples
         self.target_peak = float(target_peak)
         self.max_no_progress = max_no_progress
-        self._lock = RLock()
+        self._tx_lock = RLock()
+        self._rx_lock = RLock()
 
     def transmit(
         self,
@@ -113,10 +137,10 @@ class HigherOrderRadioPHY:
         padded_count = ((sample_count + self.block_samples - 1) //
                         self.block_samples) * self.block_samples
 
-        with self._lock:
+        with self._tx_lock:
             started = False
             try:
-                self.session.start_tx()
+                self.tx_session.start_tx()
                 started = True
                 for offset in range(0, padded_count, self.block_samples):
                     block = np.zeros(self.block_samples, dtype=np.complex64)
@@ -127,19 +151,20 @@ class HigherOrderRadioPHY:
                     stalls = 0
                     while sent < self.block_samples:
                         view = block[sent:].reshape(1, -1)
-                        count = self.session.send(view)
-                        if not isinstance(count, int) or count < 0 or count > view.shape[1]:
+                        count = self.tx_session.send(view)
+                        if (isinstance(count, bool) or not isinstance(count, (int, np.integer))
+                                or count < 0 or count > view.shape[1]):
                             raise RuntimeError("radio returned an invalid TX sample count")
                         if count == 0:
                             stalls += 1
                             if stalls >= self.max_no_progress:
                                 raise TimeoutError("radio TX made no progress")
                             continue
-                        sent += count
+                        sent += int(count)
                         stalls = 0
             finally:
                 if started:
-                    self.session.stop_tx()
+                    self.tx_session.stop_tx()
 
         return RadioPHYTransmission(
             sample_count=sample_count,
@@ -157,18 +182,19 @@ class HigherOrderRadioPHY:
         block_count = (sample_count + self.block_samples - 1) // self.block_samples
         captured = np.empty(block_count * self.block_samples, dtype=np.complex64)
 
-        with self._lock:
+        with self._rx_lock:
             started = False
             try:
-                self.session.start_rx()
+                self.rx_session.start_rx()
                 started = True
                 for block_index in range(block_count):
-                    stalls = 0
                     offset = block_index * self.block_samples
                     filled = 0
+                    stalls = 0
                     while filled < self.block_samples:
-                        part = self.session.receive(self.block_samples - filled)
-                        if part.ndim != 2 or part.shape[0] != 1:
+                        part = self.rx_session.receive(self.block_samples - filled)
+                        if (not isinstance(part, np.ndarray) or part.ndim != 2 or
+                                part.shape[0] != 1 or part.shape[1] > self.block_samples - filled):
                             raise RuntimeError("radio returned an invalid RX channel shape")
                         if part.shape[1] == 0:
                             stalls += 1
@@ -183,7 +209,7 @@ class HigherOrderRadioPHY:
                         stalls = 0
             finally:
                 if started:
-                    self.session.stop_rx()
+                    self.rx_session.stop_rx()
 
         return captured[:sample_count].copy()
 
