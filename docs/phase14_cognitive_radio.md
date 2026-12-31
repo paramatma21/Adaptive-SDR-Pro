@@ -2,63 +2,87 @@
 
 ## Scope and architecture
 
-Phase 14 adds a software cognitive-radio control layer above the existing
-SDR PHY and radio-session interfaces. The intended processing chain is:
+Phase 14 provides a conservative cognitive-radio software control layer
+above the SDR PHY and radio-session interfaces. The processing chain is:
 
 1. Acquire bounded IQ observation windows from configured receive channels.
-2. Estimate or load a calibrated idle-noise reference for each channel.
-3. Perform energy detection and record channel occupancy.
+2. Use a calibrated idle-noise reference for each channel.
+3. Perform energy detection and track channel occupancy.
 4. Detect broadband energy rises and narrowband spectral peaks.
-5. Identify available candidates from supplied frequency lists and sensing
-   evidence.
-6. Apply spectrum-allocation and adaptive-parameter policies subject to
-   explicit operating limits.
-7. Check primary-user protection constraints before authorizing a change.
-8. Publish sensing and decision state to the monitoring dashboard.
-9. Apply approved radio settings through a bounded hardware adapter.
+5. Identify and rank candidate channels from caller-supplied frequencies.
+6. Select channels dynamically and allocate distinct channels to requests.
+7. Adapt modulation, data-rate and transmit-power recommendations within
+   explicit configured bounds.
+8. Apply primary-user protection checks; missing, stale or low-confidence
+   observations fail closed and block a candidate.
+9. Combine sensing and policy results in a cognitive-radio decision engine.
+10. Publish timestamped channel telemetry as immutable dashboard snapshots.
+11. Apply approved radio settings only through a separately validated
+    hardware adapter.
 
-Sensing, decision policy, radio actuation, and dashboard presentation remain
-separate components. Software tests use deterministic IQ arrays and do not
-claim that a live RF environment has been sensed.
+Sensing, policy, radio actuation and dashboard presentation are separate.
+These software primitives do not scan RF by themselves, authorize spectrum
+use, identify transmitter ownership, or tune hardware.
 
 ## Milestones
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 14.1 | Cognitive radio architecture | Architecture defined |
-| 14.2 | Spectrum sensing implementation | Initial IQ energy-sensing primitive implemented |
-| 14.3 | Energy detection | Noise-reference energy detector implemented |
-| 14.4 | Spectrum occupancy monitoring | Per-channel occupancy classification implemented; continuous monitoring pending |
-| 14.5 | Interference detection | Broadband energy-rise and narrowband spectral-peak indicators implemented |
-| 14.6 | Available-channel identification | Candidate filtering and deterministic ranking implemented |
-| 14.7 | Dynamic frequency selection | Pending |
-| 14.8 | Spectrum allocation | Pending |
-| 14.9 | Adaptive transmission parameters | Pending |
-| 14.10 | Primary-user protection mechanisms | Pending |
-| 14.11 | Cognitive radio decision engine | Pending |
-| 14.12 | Real-time spectrum monitoring dashboard | Pending |
-| 14.13 | Cognitive radio hardware validation | Pending — requires RF testing |
+| 14.1 | Cognitive radio architecture | Implemented — software architecture defined |
+| 14.2 | Spectrum sensing implementation | Implemented — IQ energy-sensing primitive |
+| 14.3 | Energy detection | Implemented — noise-reference energy detector |
+| 14.4 | Spectrum occupancy monitoring | Implemented — per-channel occupancy classification |
+| 14.5 | Interference detection | Implemented — broadband and narrowband indicators |
+| 14.6 | Available-channel identification | Implemented — candidate filtering and ranking |
+| 14.7 | Dynamic frequency selection | Implemented — deterministic policy selection from supplied candidates |
+| 14.8 | Spectrum allocation | Implemented — distinct channel assignment by request priority |
+| 14.9 | Adaptive transmission parameters | Implemented — bounded advisory power, modulation and rate recommendations |
+| 14.10 | Primary-user protection mechanisms | Implemented — protected ranges and fail-closed freshness/confidence checks |
+| 14.11 | Cognitive radio decision engine | Implemented — combines selection, protection, allocation and adaptation |
+| 14.12 | Real-time spectrum monitoring dashboard | Implemented — thread-safe live telemetry model and immutable snapshots; GUI integration pending |
+| 14.13 | Cognitive radio hardware validation | Pending — requires two-USRP RF testing |
 
 ## Software implementation
 
-- `src/adaptive_sdr/spectrum/sensing.py` provides mean-IQ-energy detection
-  and channel-major per-channel occupancy classification.
-- `src/adaptive_sdr/spectrum/interference.py` provides broadband power-rise
-  and narrowband spectral-peak indicators from IQ observation windows.
-- `src/adaptive_sdr/spectrum/available.py` filters caller-supplied candidate
-  frequencies using occupancy and interference results. Remaining candidates
-  are ranked by measured power, estimated SNR, and frequency.
-- The available-channel function does not scan RF, establish regulatory
-  permissions, identify signal ownership, or retune radio hardware.
-- Noise-reference calibration, continuous monitoring, false-alarm and
-  missed-detection characterization, and RF validation remain pending.
+- `sensing.py`: mean-IQ-energy detection and per-channel occupancy.
+- `interference.py`: broadband power-rise and narrowband spectral-peak
+  indicators from IQ observation windows.
+- `available.py`: candidate filtering and deterministic ranking.
+- `policy.py`: dynamic candidate selection, priority-based allocation,
+  bounded advisory transmission adaptation, primary-user protection and
+  the combined cognitive-radio decision engine.
+- `dashboard.py`: thread-safe channel telemetry ingestion and immutable
+  dashboard snapshots for a live presentation layer.
+- Primary-user protection requires an observation for each candidate.
+  Missing, stale, uncertain or detected primary-user state blocks that
+  candidate. Protected frequency ranges are always blocked.
+- Transmission recommendations are advisory only. They do not change radio
+  settings and must be checked against the actual regional allocation,
+  license, device and operating constraints before actuation.
+- Spectrum availability results depend on calibrated receiver measurements.
+  The software does not establish legal permission to transmit.
 
 ## Validation
 
-Run the focused software tests from the repository root:
+Run focused Phase 14 tests from the repository root:
 
-    python -m pytest -q tests/test_spectrum_sensing.py tests/test_spectrum_interference.py tests/test_spectrum_available.py
+    python -m pytest -q tests/test_spectrum_sensing.py tests/test_spectrum_interference.py tests/test_spectrum_available.py tests/test_spectrum_policy.py tests/test_spectrum_dashboard.py
 
-Do not report tests as passed until they have been run in the project
-environment. Deterministic IQ tests are not a substitute for primary-user
-protection assessment or over-the-air validation.
+Run the full software suite with:
+
+    python -m pytest -q -ra -W error
+
+Tests must be executed before reporting PASS. Deterministic IQ and policy
+tests are not a substitute for primary-user protection assessment or
+over-the-air validation.
+
+## Hardware validation checklist (14.13)
+
+Hardware validation remains pending until performed with the two USRP B210s.
+The validation record must include device serials, antenna/cable setup,
+regionally permitted test frequencies, sample rate, gains, calibrated noise
+reference, observation duration, occupancy/interference logs, selected
+channel, primary-user protection behavior, measured packet error rate,
+and evidence that no prohibited or protected frequency was used. Test only
+within applicable spectrum authorization and power limits. Confirm that
+stale or missing primary-user observations prevent a channel change.
