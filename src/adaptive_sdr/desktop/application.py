@@ -44,7 +44,7 @@ PAGE_DEFINITIONS = (
         "Radio configuration",
         "USRP device selection and radio configuration.",
         (
-            ("Device selection", "USRP discovery is not connected yet — planned for milestone 16.3."),
+            ("Device selection", "Use Detect USRP devices below to scan for UHD devices without opening or transmitting."),
             ("Radio parameters", "Frequency, sample rate, gain, bandwidth, and channel configuration are planned for milestone 16.4."),
             ("Radio state", "No radio session has been opened by this interface."),
         ),
@@ -94,6 +94,7 @@ class UnifiedDesktopApplication:
         self._device_discovery = DeviceDiscoveryService()
         self._device_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
         self._device_thread: threading.Thread | None = None
+        self._device_status_text = "Not scanned yet — detection does not connect or transmit."
 
         root.title("Adaptive SDR Pro — Unified Desktop Application")
         root.geometry("1180x760")
@@ -214,7 +215,7 @@ class UnifiedDesktopApplication:
                 command=self._start_device_discovery,
             ).grid(row=2, column=0, sticky="w", padx=6, pady=(12, 4))
             self.device_status = tk.StringVar(
-                value="Not scanned yet — detection does not connect or transmit."
+                value=self._device_status_text
             )
             ttk.Label(
                 self.content,
@@ -228,7 +229,7 @@ class UnifiedDesktopApplication:
         if self._device_thread is not None and self._device_thread.is_alive():
             return
         if hasattr(self, "device_status"):
-            self.device_status.set("Searching for UHD devices…")
+            self._device_status_text = "Searching for UHD devices…"\n            self.device_status.set(self._device_status_text)
         self._device_thread = threading.Thread(
             target=self._discover_devices_worker,
             daemon=True,
@@ -263,9 +264,9 @@ class UnifiedDesktopApplication:
                             + "\\nDiscovery only — no device has been opened."
                         )
                     else:
-                        self.device_status.set("No UHD devices detected. Check USB, UHD driver, and power.")
+                        self._device_status_text = "No UHD devices detected. Check USB, UHD driver, and power."\n                        self.device_status.set(self._device_status_text)
                 else:
-                    self.device_status.set(f"Device discovery failed: {payload}")
+                    self._device_status_text = f"Device discovery failed: {payload}"\n                    self.device_status.set(self._device_status_text)
         if self.root.winfo_exists():
             self.root.after(100, self._poll_device_updates)
 
