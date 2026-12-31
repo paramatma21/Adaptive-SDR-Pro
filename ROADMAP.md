@@ -14,7 +14,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
-| 16 | Unified desktop application | Pending |
+| 16 | Unified desktop application | 🟡 In progress — milestone 16.1 (architecture) |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 ## Latest cumulative software validation
@@ -56,6 +56,29 @@ the BER predictor has not been calibrated against RF measurements. No USRP
 or over-the-air hardware validation was performed; that remains deferred
 until the software roadmap is complete. See
 [Phase 11 validation](docs/phase11_advanced_ai_controller.md).
+
+## Phase 16 — Unified Desktop Application
+
+**Status: In progress — milestone 16.1 (architecture).**
+
+1. Unified desktop application architecture.
+2. Application interface design.
+3. USRP device detection.
+4. Device connection and configuration.
+5. Transmitter and receiver integration.
+6. Modulation configuration interface.
+7. AI controller integration.
+8. Live audio communication interface.
+9. Live video communication interface.
+10. File and data transfer interface.
+11. Spectrum monitoring dashboard.
+12. Real-time channel-quality dashboard.
+13. Packet statistics and error monitoring.
+14. Connection and session management.
+15. Application logging and error handling.
+16. Complete integrated application validation.
+
+Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
 
 ## Phase 14 — Cognitive Radio
 
