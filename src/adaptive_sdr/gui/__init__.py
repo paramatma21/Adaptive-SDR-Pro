@@ -1,4 +1,5 @@
-"""Unified node application.
+"""Desktop presentation components for Adaptive SDR Pro.
 
-Reserved package; implementation pending.
+The spectrum monitor entry point is available from
+:mod:`adaptive_sdr.gui.spectrum_monitor`.
 """
