@@ -14,7 +14,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
-| 16 | Unified desktop application | 🟡 In progress — milestone 16.1 (architecture) |
+| 16 | Unified desktop application | 🟡 Milestone 16.1 architecture specified; 16.2–16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 ## Latest cumulative software validation
@@ -59,7 +59,7 @@ until the software roadmap is complete. See
 
 ## Phase 16 — Unified Desktop Application
 
-**Status: In progress — milestone 16.1 (architecture).**
+**Status: 16.1 architecture specification completed; implementation milestones 16.2–16.16 pending.**
 
 1. Unified desktop application architecture.
 2. Application interface design.
