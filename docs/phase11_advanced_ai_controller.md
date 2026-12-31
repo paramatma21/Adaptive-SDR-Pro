@@ -43,8 +43,8 @@ remain advisory.
 10. Multimedia resource allocation — voice/video/data budgets produced and applied through the Phase 10 adaptive media runtime adapter.
 11. Online feedback-driven updates — actual delivery/BER outcomes accepted.
 12. Decision confidence/reliability — implemented.
-13. Controller benchmarking — benchmark API and unit coverage; measured benchmark run pending.
-14. Integrated controller validation — unit-level MAC runtime integration coverage; cumulative validation pending.
+13. Controller benchmarking — PASS. Developer-run software benchmark: 16,000 fresh-feedback decisions; median 0.023399945 ms; p95 0.049300027 ms; 35,024.91 decisions/second.
+14. Integrated controller validation — PASS. Developer-run validation: 82 passed, 5 subtests passed in 51.91 seconds; Python compile check passed.
 
 ## Software validation commands
 
@@ -69,3 +69,20 @@ if ($LASTEXITCODE -ne 0) { throw "Phase 11 benchmark FAILED" }
 
 The benchmark is a software decision-path microbenchmark. It is not an RF,
 throughput-over-the-air, or USRP performance result.
+
+
+## Recorded validation result
+
+Developer-run on the project Python 3.12.9 environment, branch `develop`,
+after pulling commit `4632d8a`:
+
+- Compile check: PASS.
+- Focused controller, MAC and multimedia integration suite: **82 passed,
+  5 subtests passed** in 51.91 seconds.
+- Controller benchmark: **16,000 samples**, all 16,000 with fresh feedback;
+  median **0.023399945 ms**, p95 **0.049300027 ms**, throughput
+  **35,024.91 decisions/second**.
+
+These are software-only results. No USRP, RF or over-the-air validation was
+performed. Transmit-power output remains advisory, and RF calibration of the
+BER prediction remains future hardware qualification work.
