@@ -73,6 +73,7 @@ class AIDecision:
     reliable: bool
     reason: str
     feedback_sequence: int | None
+    decision_at_s: float | None = None
 
 
 class AdvancedAIController:
@@ -215,7 +216,7 @@ class AdvancedAIController:
             decision = AIDecision("outage", -20.0, 0.5, 1.0, "BPSK",
                 "repetition", 0.25, self.min_tx_power_db,
                 {"voice": 0, "video": 0, "data": 0}, 0.0, False,
-                "missing_or_stale_receiver_feedback", None)
+                "missing_or_stale_receiver_feedback", None, _finite(now_s, "now_s"))
             self._last_decision = decision
             return decision
 
@@ -270,7 +271,7 @@ class AdvancedAIController:
         decision = AIDecision(channel_class, snr, predicted_ber, loss,
             modulation, coding, rate_factor, recommended_power,
             {"voice": voice, "video": video, "data": data},
-            confidence, reliable, reason, state.sequence)
+            confidence, reliable, reason, state.sequence, _finite(now_s, "now_s"))
         self._last_decision = decision
         return decision
 
