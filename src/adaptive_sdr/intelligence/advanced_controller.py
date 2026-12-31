@@ -284,15 +284,41 @@ class AdvancedAIController:
                 "reliability": (self._successes / self._outcomes) if self._outcomes else None}
 
     def benchmark(self, states: Iterable[ChannelState], *, repetitions=1000):
+        """Measure decision latency with fresh, monotonically sequenced inputs.
+
+        Each repetition replays the same measurement values with new sequence
+        numbers and increasing timestamps, so benchmark iterations exercise
+        the live-feedback path rather than stale-feedback fallback.
+        """
         states = tuple(states)
         if not states or type(repetitions) is not int or repetitions < 1:
             raise ValueError("benchmark needs states and positive repetitions")
         durations = []
-        for _ in range(repetitions):
-            for state in states:
-                self.update_feedback(state) if state.sequence > self._last_sequence else None
+        sequence = self._last_sequence + 1
+        base_time = (
+            self._history[-1].measured_at_s + 1.0
+            if self._history else states[0].measured_at_s
+        )
+        span = max(1.0, states[-1].measured_at_s - states[0].measured_at_s + 1.0)
+        for repetition in range(repetitions):
+            offset = base_time - states[0].measured_at_s + repetition * span
+            for original in states:
+                sample = ChannelState(
+                    sequence=sequence,
+                    measured_at_s=original.measured_at_s + offset,
+                    snr_db=original.snr_db,
+                    ber=original.ber,
+                    packet_loss=original.packet_loss,
+                    rtt_ms=original.rtt_ms,
+                    jitter_ms=original.jitter_ms,
+                    queue_depth=original.queue_depth,
+                    throughput_bps=original.throughput_bps,
+                    receiver_valid=original.receiver_valid,
+                )
+                sequence += 1
+                self.update_feedback(sample)
                 start = perf_counter()
-                self.decide(state.measured_at_s)
+                self.decide(sample.measured_at_s)
                 durations.append((perf_counter() - start) * 1000)
         ordered = sorted(durations)
         return {"samples": len(durations), "median_ms": median(ordered),
