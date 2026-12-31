@@ -12,7 +12,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 11 | Advanced AI controller | ✅ Software completed — controller/MAC/TDD/media integration; 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software integration validated — 13 focused tests passed; cumulative suite 2,088 passed, 237 subtests passed, 0 skipped; real B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
-| 14 | Cognitive radio | 🟡 Software primitives implemented for sensing, occupancy, interference, channel identification/selection, allocation, bounded adaptation, primary-user protection, decision engine and dashboard telemetry; software test execution and B210 validation pending |
+| 14 | Cognitive radio | 🟡 Software sensing/policy and live UHD spectrum monitor GUI implemented; 33 core Phase 14 tests passed before GUI addition; expanded GUI tests and two-B210 RF validation pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
@@ -64,21 +64,22 @@ The Phase 14 software architecture and milestones 14.1–14.12 are implemented:
 energy sensing and occupancy, broadband/narrowband interference indicators,
 candidate-channel identification, dynamic selection, priority-based spectrum
 allocation, bounded advisory transmission adaptation, fail-closed primary-user
-protection, combined decision engine, and a thread-safe dashboard telemetry
-model. The dashboard model is ready for presentation-layer integration; a
-standalone GUI is not included in this phase implementation.
+protection, combined decision engine, and thread-safe dashboard telemetry.
+A Tkinter desktop monitor now acquires live IQ samples through the UHD receive
+backend and displays the sampled spectrum plus occupancy/interference
+indicators for one configured center frequency. It does not perform a
+multi-frequency sweep or transmit.
 
-Focused tests have been added for sensing, interference, available channels,
-policy decisions, protection behavior, allocation and dashboard snapshots.
-The new Phase 14 test set has not yet been executed. Therefore Phase 14
-software test status is pending, not PASS. Milestone 14.13, two-B210 RF
+The 33 core Phase 14 tests passed on 2026-12-31 before the GUI integration.
+A new GUI analysis test module has been added and must be executed before the
+expanded Phase 14 test set is reported as PASS. Milestone 14.13, two-B210 RF
 hardware validation, remains pending.
 
 ## Remaining software work
 
 - Phase 12: higher-order modulation software implementation and software validation are complete; real B210 RF qualification remains pending.
 - Phase 13: 2x2 MIMO baseband primitives and a two-channel RadioSession PHY bridge are implemented and included in the passing cumulative software suite. Cross-device synchronization, RF calibration, complete OFDM/MAC multimedia integration, and B210 over-the-air validation remain pending.
-- Phase 14: software milestones 14.1–14.12 implemented; focused test execution pending; B210 RF validation pending.
+- Phase 14: software milestones 14.1–14.12 implemented, including the live UHD spectrum monitor GUI; 33 core tests passed before GUI addition; new GUI test execution and B210 RF validation pending.
 - Phase 15: security and networking software.
 - Phase 16: unified desktop application.
 - Phase 17: software performance optimization and research validation.
