@@ -50,9 +50,13 @@ Added tests/test_higher_order_radio_phy.py for simulated framed round trips, sup
 
 ## Verification status
 
-Implementation has been committed, but the new tests have not yet been run in the user's Radioconda environment. Therefore Phase 12.1 and 12.2 are implementation-added, verification pending, not PASS.
+Recorded software validation on the `develop` branch:
 
-No B210 was opened and no RF transmission was performed. Hardware milestones 8, 11, and the RF-dependent portions of 12–13 remain unverified and deferred.
+- Python compile check: PASS.
+- Focused higher-order radio PHY tests: **13 passed**.
+- Full software test suite: **2,033 passed, 30 skipped**, with 2 warnings.
+
+These results validate the software/simulated-radio path only. No B210 was opened and no over-the-air RF transmission was performed. Hardware milestones 8 and 11, plus the RF-dependent portions of milestones 12–13, remain unverified and deferred.
 
 ## Known integration contract
 
