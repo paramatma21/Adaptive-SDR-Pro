@@ -106,3 +106,5 @@ def test_controller_benchmark_reports_latency_and_throughput():
     assert report["median_ms"] >= 0
     assert report["p95_ms"] >= report["median_ms"]
     assert report["decisions_per_second"] > 0
+    assert controller.snapshot()["decisions"] == 6
+    assert controller.snapshot()["fallbacks"] == 0
