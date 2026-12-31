@@ -165,6 +165,7 @@ def test_media_adapter_rejects_stale_ai_decision():
         target_jitter_ns=30_000_000,
         control_reserve_bps=8_000,
         maximum_feedback_age_s=0.5,
+        minimum_confidence=0.5,
     )
 
     class FakeMediaRuntime:
