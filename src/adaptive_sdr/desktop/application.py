@@ -118,7 +118,6 @@ class UnifiedDesktopApplication:
                         font=("Segoe UI", 23, "bold"))
         style.configure("Subtitle.TLabel", background="#eef2f6", foreground="#5d6c7d",
                         font=("Segoe UI", 10))
-        style.configure("Section.TLabelframe", background="#ffffff,")
         style.configure("Section.TLabelframe.Label", background="#ffffff",
                         foreground="#1c3045", font=("Segoe UI", 10, "bold"))
         style.configure("Card.TFrame", background="#ffffff", relief="solid", borderwidth=1)
