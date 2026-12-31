@@ -1,9 +1,8 @@
 """Unified Tkinter application shell for Adaptive SDR Pro.
 
-Milestone 16.2 supplies the desktop window, navigation, page layout, and
-honest not-yet-connected status presentation. Domain operations are deliberately
-left to their later Phase 16 milestones; this shell does not open a radio,
-start a stream, or claim that a peer is connected.
+Milestones 16.2–16.3 supply the desktop shell and non-invasive UHD device
+discovery. Discovery runs outside the UI thread and does not open a radio,
+configure RF settings, start a stream, or claim that a peer is connected.
 """
 
 from __future__ import annotations
@@ -162,7 +161,7 @@ class UnifiedDesktopApplication:
 
         ttk.Frame(sidebar, style="Sidebar.TFrame").pack(fill="both", expand=True)
         ttk.Label(sidebar, text="SOFTWARE INTERFACE", style="SidebarHint.TLabel").pack(anchor="w")
-        ttk.Label(sidebar, text="Milestone 16.2", style="SidebarHint.TLabel").pack(
+        ttk.Label(sidebar, text="Milestone 16.3", style="SidebarHint.TLabel").pack(
             anchor="w", pady=(4, 0)
         )
 
