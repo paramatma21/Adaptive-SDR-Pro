@@ -128,6 +128,7 @@ def test_ai_multimedia_budget_reaches_existing_media_runtime():
         target_jitter_ns=30_000_000,
         control_reserve_bps=8_000,
         maximum_feedback_age_s=0.5,
+        minimum_confidence=0.5,
     )
 
     class FakeMediaRuntime:
