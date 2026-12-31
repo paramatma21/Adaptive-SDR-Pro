@@ -42,7 +42,10 @@ class FakeSession:
         if not self.reads:
             return np.empty((2, 0), dtype=np.complex64)
         x = self.reads.pop(0)
-        return x[:, :count].copy()
+        if x.shape[1] > count:
+            self.reads.insert(0, x[:, count:])
+            x = x[:, :count]
+        return x.copy()
 
 
 def make_phy(tx=None, rx=None):
