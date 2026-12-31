@@ -9,7 +9,7 @@ Phase 9 MAC receiver-feedback and TDD preparation interfaces.
    freshness and monotonic sequence. The application obtains its accepted
    `ReceivedQuality` using `latest(now_ns)`.
 2. The runtime can read the latest report directly from the same bound endpoint
-or receive the accepted report explicitly. It also checks report age at the
+   or receive the accepted report explicitly. It also checks report age at the
    AI runtime boundary. The runtime receives that accepted report plus explicit
    receiver/MAC BER, packet-loss, RTT, jitter, queue and throughput measurements.
 3. The controller predicts link quality and selects modulation, coding and
