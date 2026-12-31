@@ -8,6 +8,12 @@ version = "0.1.0.dev0"
 description = "Adaptive SDR research platform foundation"
 requires-python = ">=3.12,<3.13"
 
+[project.optional-dependencies]
+ai-test = [
+    "torch>=2.2",
+    "xgboost>=2.0",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
