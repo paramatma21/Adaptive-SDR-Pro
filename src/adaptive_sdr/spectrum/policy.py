@@ -5,6 +5,7 @@ frequencies. They do not perform RF scans, authorize spectrum use, or tune
 hardware. Missing or stale primary-user observations fail closed.
 """
 from dataclasses import dataclass
+import math
 from typing import Sequence
 
 from .available import AvailableChannel
@@ -17,6 +18,14 @@ class PrimaryUserObservation:
     confidence: float
     age_s: float = 0.0
 
+    def __post_init__(self):
+        if not math.isfinite(self.frequency_hz) or self.frequency_hz <= 0:
+            raise ValueError("primary-user frequency must be finite and positive")
+        if not math.isfinite(self.confidence) or not 0 <= self.confidence <= 1:
+            raise ValueError("primary-user confidence must be finite and in [0, 1]")
+        if not math.isfinite(self.age_s) or self.age_s < 0:
+            raise ValueError("primary-user observation age must be finite and non-negative")
+
 
 @dataclass(frozen=True)
 class PrimaryUserProtectionPolicy:
@@ -25,11 +34,13 @@ class PrimaryUserProtectionPolicy:
     minimum_confidence: float = 0.9
 
     def __post_init__(self):
-        if self.max_observation_age_s < 0 or not 0 <= self.minimum_confidence <= 1:
-            raise ValueError("invalid primary-user protection thresholds")
+        if not math.isfinite(self.max_observation_age_s) or self.max_observation_age_s < 0:
+            raise ValueError("max_observation_age_s must be finite and non-negative")
+        if not math.isfinite(self.minimum_confidence) or not 0 <= self.minimum_confidence <= 1:
+            raise ValueError("minimum_confidence must be finite and in [0, 1]")
         for low, high in self.protected_ranges_hz:
-            if low <= 0 or high < low:
-                raise ValueError("protected ranges must be positive and ordered")
+            if not math.isfinite(low) or not math.isfinite(high) or low <= 0 or high < low:
+                raise ValueError("protected ranges must be finite, positive and ordered")
 
 
 @dataclass(frozen=True)
@@ -37,6 +48,12 @@ class AllocationRequest:
     request_id: str
     minimum_snr_db: float = float("-inf")
     priority: int = 0
+
+    def __post_init__(self):
+        if not self.request_id:
+            raise ValueError("request_id must be non-empty")
+        if math.isnan(self.minimum_snr_db) or self.minimum_snr_db == float("inf"):
+            raise ValueError("minimum_snr_db must be finite or negative infinity")
 
 
 @dataclass(frozen=True)
@@ -60,6 +77,8 @@ class TransmissionLimits:
     allowed_modulations: tuple[str, ...] = ("BPSK", "QPSK", "16QAM")
 
     def __post_init__(self):
+        if not math.isfinite(self.min_power_dbm) or not math.isfinite(self.max_power_dbm):
+            raise ValueError("power limits must be finite")
         if self.min_power_dbm > self.max_power_dbm:
             raise ValueError("minimum power cannot exceed maximum power")
         if self.min_data_rate_bps <= 0 or self.min_data_rate_bps > self.max_data_rate_bps:
@@ -145,8 +164,6 @@ def primary_user_blocked(
     if len(matching) != 1:
         return True
     item = matching[0]
-    if item.age_s < 0 or item.confidence < 0 or item.confidence > 1:
-        raise ValueError("invalid primary-user observation")
     return bool(
         item.detected
         or item.age_s > policy.max_observation_age_s
@@ -162,12 +179,14 @@ def adapt_transmission_parameters(
     target_packet_error_rate: float = 0.01,
 ) -> TransmissionParameters:
     """Return bounded advisory settings from link feedback; never actuates a radio."""
-    if not 0 <= feedback.packet_error_rate <= 1 or not (
-        feedback.snr_db == feedback.snr_db
-    ):
-        raise ValueError("feedback metrics must be finite and PER must be in [0, 1]")
-    if not 0 < target_packet_error_rate < 1:
-        raise ValueError("target_packet_error_rate must be in (0, 1)")
+    if not math.isfinite(feedback.snr_db) or not math.isfinite(feedback.packet_error_rate):
+        raise ValueError("feedback metrics must be finite")
+    if not 0 <= feedback.packet_error_rate <= 1:
+        raise ValueError("packet_error_rate must be in [0, 1]")
+    if not math.isfinite(target_packet_error_rate) or not 0 < target_packet_error_rate < 1:
+        raise ValueError("target_packet_error_rate must be finite and in (0, 1)")
+    if not math.isfinite(current_power_dbm):
+        raise ValueError("current_power_dbm must be finite")
     power = min(max(float(current_power_dbm), limits.min_power_dbm), limits.max_power_dbm)
     if feedback.packet_error_rate > target_packet_error_rate:
         power = min(power + 1.0, limits.max_power_dbm)
