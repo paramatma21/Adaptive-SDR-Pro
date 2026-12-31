@@ -163,8 +163,12 @@ class AdvancedControllerMediaRuntime:
         if (not decision.reliable or decision.feedback_sequence is None
                 or decision.feedback_sequence <= self._last_sequence):
             return None
-        if isinstance(now_s, bool) or not isinstance(now_s, (int, float)) or now_s < 0:
+        if (isinstance(now_s, bool) or not isinstance(now_s, (int, float))
+                or not __import__("math").isfinite(now_s) or now_s < 0):
             raise ValueError("invalid media adaptation time")
+        if (decision.decision_at_s is None or now_s < decision.decision_at_s
+                or now_s - decision.decision_at_s > self.media_runtime.controller.config.maximum_feedback_age_s):
+            return None
         for value in (queue_delay_ns, jitter_ns):
             if type(value) is not int or value < 0:
                 raise ValueError("invalid queue delay or jitter")
