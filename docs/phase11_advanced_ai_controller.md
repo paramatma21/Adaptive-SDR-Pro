@@ -1,50 +1,43 @@
 # Phase 11 — Advanced AI Controller
 
-## Scope and implementation
+## Runtime integration
 
-Phase 11 adds one receiver-feedback-driven decision point at
-`src/adaptive_sdr/intelligence/advanced_controller.py`.
+`AdvancedAIMacRuntime` connects the Phase 11 controller to the existing
+Phase 9 MAC receiver-feedback and TDD preparation interfaces.
 
-The controller consumes monotonically sequenced receiver channel reports:
-measured SNR, BER, packet loss, RTT, jitter, queue depth and throughput.
-Invalid, missing, replayed, future or stale reports cannot drive a new adaptive
-decision. No simulated observation is presented as real receiver feedback.
+1. The session-bound `ChannelFeedbackEndpoint` validates peer/session,
+   freshness and monotonic sequence. The application obtains its accepted
+   `ReceivedQuality` using `latest(now_ns)`.
+2. The runtime receives that accepted report plus explicit receiver/MAC BER,
+   packet-loss, RTT, jitter, queue and throughput measurements.
+3. The controller predicts link quality and selects modulation, coding and
+   rate/resource recommendations.
+4. New DATA bursts are prepared with the AI-selected modulation/coding only
+   when feedback is fresh and confidence is sufficient.
+5. CONTROL and retry bursts stay on BPSK/repetition. Missing, stale or
+   low-confidence feedback also uses that robust profile.
+6. Online BER/delivery learning accepts explicit peer delivery outcomes only.
+   Local TX completion is not treated as successful peer delivery.
+
+This is a software runtime integration point. It prepares a TDD burst but
+does not submit IQ to a USRP, alter RF gain, or claim live hardware results.
+Multimedia budgets remain controller outputs; applying them to a live capture
+and codec session is a separate integration boundary. Power recommendations
+remain advisory.
 
 ## Milestones
 
-1. **Unified controller architecture:** `AdvancedAIController` returns one
-   immutable decision containing link, coding, rate, power recommendation and
-   multimedia allocation.
-2. **Real-time channel-state input:** validated `ChannelState` reports with
-   sequence and measurement-time guards.
-3. **SNR and BER prediction:** short-window SNR trend plus a transparent
-   modulation-dependent BER baseline, blended with actual per-modulation BER
-   outcomes after sufficient observations.
-4. **Packet-loss prediction:** recency-weighted prediction from receiver reports.
-5. **Channel classification:** outage, poor, moderate, good and excellent.
-6. **AI modulation selection:** conservative BPSK, QPSK and 16QAM choice.
-7. **Transmission-rate selection:** 0.25, 0.5, 0.75 and 1.0 operating factors.
-8. **Transmit-power recommendation:** bounded dB recommendation only; this
-   software controller does not change USRP gain or transmit power.
-9. **Coding/retransmission control:** recommends repetition, half-rate or
-   uncoded profile based on observed/predicted link risk. Existing MAC ARQ
-   remains responsible for actual retransmission.
-10. **Multimedia allocation:** voice-first, then video, then data budget.
-11. **Online updates:** delivery and BER statistics update only from explicit
-   receiver delivery outcomes; no unlabelled or fabricated training.
-12. **Confidence/reliability:** confidence reflects feedback history and SNR
-   stability; low confidence selects robust fallback.
-13. **Benchmarking:** per-decision median/p95 latency and decision throughput.
-14. **Integrated validation:** deterministic software self-check and unit tests.
-
-## Interpretation and limitations
-
-The controller includes an adapter for the existing Phase 9
-\`ChannelQualityReport\`; BER and packet-loss counters remain explicit inputs
-because that wire report carries SINR/EVM/CFO rather than BER/loss. The first
-release is an interpretable adaptive statistical controller, not a
-pretrained deep-learning model. Predicted BER is an engineering baseline and
-must not be treated as calibrated RF probability. Power is a recommendation,
-not a hardware command. Actual retransmission, RF gain changes and live channel
-measurements require integration/qualification with the radio runtime after
-the software roadmap is complete. This phase's tests are software-only.
+1. Unified controller architecture — implemented.
+2. Real-time channel-state input — implemented.
+3. SNR and BER prediction — implemented; BER baseline is not calibrated RF probability.
+4. Packet-loss prediction — implemented.
+5. Channel-quality classification — implemented.
+6. AI modulation selection — implemented.
+7. AI transmission-rate selection — implemented as a bounded operating factor.
+8. Transmit-power recommendations — advisory only; no radio command.
+9. Adaptive coding/retransmission control — coding profile integrated for new DATA; retry stays robust and existing MAC ARQ owns retransmission.
+10. Multimedia resource allocation — voice/video/data budgets produced; live media-session application remains pending.
+11. Online feedback-driven updates — actual delivery/BER outcomes accepted.
+12. Decision confidence/reliability — implemented.
+13. Controller benchmarking — benchmark API and unit coverage; measured benchmark run pending.
+14. Integrated controller validation — unit-level MAC runtime integration coverage; cumulative validation pending.
