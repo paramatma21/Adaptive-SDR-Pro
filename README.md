@@ -14,12 +14,29 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 11 | Advanced AI controller | ✅ Software completed — 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software validated — 13 focused tests passed; cumulative suite now 2,088 passed, 237 subtests passed, no skips; B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
-| 14 | Cognitive radio | 🟡 Architecture, sensing, interference detection, and available-channel identification implemented; remaining milestones pending |
+| 14 | Cognitive radio | 🟡 Software milestones 14.1–14.12 implemented; new focused test execution and B210 RF validation pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
+
+## Phase 14 — Cognitive Radio
+
+Phase 14 software includes IQ energy sensing and occupancy, broadband/narrowband
+interference detection, available-channel identification, dynamic frequency
+selection, priority-based spectrum allocation, bounded advisory transmission
+adaptation, fail-closed primary-user protection, a combined decision engine,
+and a thread-safe spectrum-monitor telemetry model for dashboard integration.
+
+The dashboard telemetry model is not a standalone GUI. The software does not
+scan RF or retune the USRP automatically. Missing, stale or low-confidence
+primary-user observations block candidate channels. Transmission settings
+remain advisory until verified against applicable spectrum rules and hardware
+limits. Phase 14 focused tests have been added but not yet executed; two-B210
+RF validation remains pending.
+
+See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 
 ## Phase 9 and 10 software evidence
 
@@ -53,7 +70,7 @@ Latest cumulative software test run (Windows, Python 3.12, `asdr-ai` environment
 - **0 warnings**
 - Command: `python -m pytest -q -ra -W error`
 
-The result was reported by the developer on 2026-12-31. It is software test evidence only, not an RF or hardware qualification result.
+The result was reported by the developer on 2026-12-31. It is software test evidence only, not an RF or hardware qualification result. Phase 14 tests added after that cumulative run have not yet been executed.
 
 Run the project validation in each supported environment as documented by the relevant phase notes. A software test PASS must not be interpreted as an RF or hardware qualification PASS.
 
