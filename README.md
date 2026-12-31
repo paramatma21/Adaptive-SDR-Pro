@@ -55,7 +55,7 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 
 Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
 
-Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. Milestone 16.3 adds asynchronous UHD device discovery. Milestone 16.5 adds explicit TX/RX IQ stream operations to the radio service; TX is opt-in and streams are never started implicitly. Its focused test suite passed **9 tests in 2.05s**. See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md), [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md), and [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md).
+Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. Milestone 16.3 adds asynchronous UHD device discovery. Milestone 16.5 adds explicit TX/RX IQ stream operations to the radio service; TX is opt-in and streams are never started implicitly. Its focused test suite passed **9 tests in 2.05s**. Milestone 16.6 adds a backend modulation configuration service with manual and feedback-adaptive modes; AI modulation changes require accepted receiver feedback. See [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md). See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md), [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md), and [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md).
 
 ## Phase 15 — Security and Networking
 
