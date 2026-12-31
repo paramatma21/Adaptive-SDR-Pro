@@ -6,6 +6,7 @@ It never sends IQ, changes radio gain, or treats local TX completion as peer
 delivery; delivery learning requires an explicit receiver outcome.
 """
 from dataclasses import dataclass
+from math import isfinite
 from types import SimpleNamespace
 
 from adaptive_sdr.intelligence.advanced_controller import (
@@ -164,7 +165,7 @@ class AdvancedControllerMediaRuntime:
                 or decision.feedback_sequence <= self._last_sequence):
             return None
         if (isinstance(now_s, bool) or not isinstance(now_s, (int, float))
-                or not __import__("math").isfinite(now_s) or now_s < 0):
+                or not isfinite(now_s) or now_s < 0):
             raise ValueError("invalid media adaptation time")
         if (decision.decision_at_s is None or now_s < decision.decision_at_s
                 or now_s - decision.decision_at_s > self.media_runtime.controller.config.maximum_feedback_age_s):
