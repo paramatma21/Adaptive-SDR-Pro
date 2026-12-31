@@ -5,11 +5,11 @@ from adaptive_sdr.security.channel import (
 from adaptive_sdr.security.handshake import (
     HandshakeOffer, HandshakeResponse, accept_offer, create_offer, finish_handshake)
 from adaptive_sdr.security.identity import DeviceIdentity, TrustStore
-from adaptive_sdr.security.replay import ReplaySnapshot, ReplayWindow
+from adaptive_sdr.security.packet import SecurePacketHandler\nfrom adaptive_sdr.security.replay import ReplaySnapshot, ReplayWindow
 
 __all__ = [
     "DeviceIdentity", "TrustStore", "SecureChannel", "SecureChannelStats",
     "ReplaySnapshot", "ReplayWindow", "derive_secure_channels",
     "generate_ephemeral_keypair", "raw_public_key", "HandshakeOffer",
-    "HandshakeResponse", "create_offer", "accept_offer", "finish_handshake",
+    "HandshakeResponse", "create_offer", "accept_offer", "finish_handshake",\n    "SecurePacketHandler",
 ]
