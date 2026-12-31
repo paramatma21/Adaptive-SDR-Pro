@@ -16,7 +16,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
-| 16 | Unified desktop application | 🟡 Milestones 16.1–16.3 implemented; 16.1–16.2 tests passed (6); 16.3 tests authored, execution pending; 16.4–16.16 pending |
+| 16 | Unified desktop application | 🟡 Milestones 16.1–16.4 implemented; 16.1–16.2 tests passed (6); 16.3 tests authored, execution pending; 16.5–16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
@@ -119,3 +119,6 @@ Verify the native dependencies before running the suite:
 python -c "import av; print('PyAV', av.__version__); print('libx264', any(c.name == 'libx264' for c in av.codecs_available))"
 python -c "from adaptive_sdr.multimedia.opus_codec import _load_api; print('Opus', _load_api().version)"
 ```
+
+
+Phase 16.4 adds a desktop radio connection/configuration service that reuses `RadioConfig`, `UHDBackend`, and `RadioSession`, binds the selected USRP serial, and leaves TX/RX streams stopped until explicitly started by later session integration. See [Phase 16.4 radio connection](docs/phase16_milestone16_4_radio_connection.md).
