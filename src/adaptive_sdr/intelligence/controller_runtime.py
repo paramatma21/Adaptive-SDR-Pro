@@ -31,13 +31,16 @@ class AdvancedAIMacRuntime:
     are explicit receiver/MAC measurements, never inferred from SNR alone.
     """
 
-    def __init__(self, port, controller=None):
+    def __init__(self, port, controller=None, *, max_feedback_age_ns=66_000_000):
+        if type(max_feedback_age_ns) is not int or max_feedback_age_ns <= 0:
+            raise ValueError("max_feedback_age_ns must be a positive integer")
         if not callable(getattr(port, "prepare", None)):
             raise ValueError("port must provide the TDD prepare operation")
         if controller is not None and not isinstance(controller, AdvancedAIController):
             raise ValueError("expected AdvancedAIController")
         self.port = port
         self.controller = controller or AdvancedAIController()
+        self.max_feedback_age_ns = max_feedback_age_ns
         self._last_report_sequence = 0
         self._accepted_reports = 0
         self._prepared_data = 0
@@ -57,6 +60,8 @@ class AdvancedAIMacRuntime:
         age_ns = received.age_ns(now_ns)
         if age_ns < 0:
             raise ValueError("receiver feedback is from the future")
+        if age_ns > self.max_feedback_age_ns:
+            raise ValueError("receiver feedback is stale")
         snapshot = self.controller.update_mac_quality_report(
             received.report, ber=ber, packet_loss=packet_loss,
             rtt_ms=rtt_ms, jitter_ms=jitter_ms,
