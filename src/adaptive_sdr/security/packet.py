@@ -2,7 +2,7 @@
 from dataclasses import replace
 import struct
 
-from adaptive_sdr.mac.packet import MacPacket
+from adaptive_sdr.mac.architecture import DeliveryPolicy\nfrom adaptive_sdr.mac.packet import MacPacket
 from adaptive_sdr.security.channel import SecureChannel
 
 _AAD = struct.Struct("!IIIBB")
@@ -15,7 +15,7 @@ class SecurePacketHandler:
         if not isinstance(packet, MacPacket):
             raise ValueError("expected MacPacket")
         return _AAD.pack(packet.source, packet.destination, packet.stream_id,
-                         int(packet.kind), int(packet.policy == 1))
+                         int(packet.kind), int(packet.policy == DeliveryPolicy.RELIABLE))
 
     def protect(self, packet: MacPacket, channel: SecureChannel) -> MacPacket:
         if not isinstance(channel, SecureChannel):
