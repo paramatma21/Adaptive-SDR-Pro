@@ -164,8 +164,9 @@ class AdvancedControllerMediaRuntime:
         """Apply current AI resource allocation; return None when unsafe."""
         if not isinstance(decision, AIDecision):
             raise ValueError("expected AIDecision")
+        media_sequence = getattr(self.media_runtime.controller, "last_sequence", -1)
         if (not decision.reliable or decision.feedback_sequence is None
-                or decision.feedback_sequence <= self._last_sequence):
+                or decision.feedback_sequence <= max(self._last_sequence, media_sequence)):
             return None
         if (isinstance(now_s, bool) or not isinstance(now_s, (int, float))
                 or not isfinite(now_s) or now_s < 0):
