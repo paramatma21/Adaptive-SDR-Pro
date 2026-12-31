@@ -17,12 +17,16 @@ above the SDR PHY and radio-session interfaces. The processing chain is:
    observations fail closed and block a candidate.
 9. Combine sensing and policy results in a cognitive-radio decision engine.
 10. Publish timestamped channel telemetry as immutable dashboard snapshots.
-11. Apply approved radio settings only through a separately validated
+11. Display live IQ spectrum and occupancy/interference telemetry through the
+    desktop monitor, using samples acquired from a configured UHD receiver.
+12. Apply approved radio settings only through a separately validated
     hardware adapter.
 
 Sensing, policy, radio actuation and dashboard presentation are separate.
-These software primitives do not scan RF by themselves, authorize spectrum
-use, identify transmitter ownership, or tune hardware.
+The GUI monitor receives from one configured center frequency and displays
+the corresponding sampled bandwidth. It does not yet implement a multi-
+frequency spectrum sweep, automatic channel tuning, RF transmission, or
+regulatory-grade primary-user detection.
 
 ## Milestones
 
@@ -39,7 +43,7 @@ use, identify transmitter ownership, or tune hardware.
 | 14.9 | Adaptive transmission parameters | Implemented — bounded advisory power, modulation and rate recommendations |
 | 14.10 | Primary-user protection mechanisms | Implemented — protected ranges and fail-closed freshness/confidence checks |
 | 14.11 | Cognitive radio decision engine | Implemented — combines selection, protection, allocation and adaptation |
-| 14.12 | Real-time spectrum monitoring dashboard | Implemented — thread-safe live telemetry model and immutable snapshots; GUI integration pending |
+| 14.12 | Real-time spectrum monitoring dashboard | Implemented — telemetry model and Tkinter live UHD spectrum monitor; hardware validation pending |
 | 14.13 | Cognitive radio hardware validation | Pending — requires two-USRP RF testing |
 
 ## Software implementation
@@ -52,7 +56,10 @@ use, identify transmitter ownership, or tune hardware.
   bounded advisory transmission adaptation, primary-user protection and
   the combined cognitive-radio decision engine.
 - `dashboard.py`: thread-safe channel telemetry ingestion and immutable
-  dashboard snapshots for a live presentation layer.
+  dashboard snapshots.
+- `gui/spectrum_monitor.py`: live UHD RX acquisition, IQ spectrum analysis,
+  and Tkinter dashboard presentation.
+- `apps/spectrum_monitor.py`: desktop application entry point.
 - Primary-user protection requires an observation for each candidate.
   Missing, stale, uncertain or detected primary-user state blocks that
   candidate. Protected frequency ranges are always blocked.
@@ -62,19 +69,33 @@ use, identify transmitter ownership, or tune hardware.
 - Spectrum availability results depend on calibrated receiver measurements.
   The software does not establish legal permission to transmit.
 
+## Launch
+
+From the repository root, using the Python 3.12 SDR environment with UHD
+installed:
+
+    python apps/spectrum_monitor.py
+
+Select the B210 serial and enter center frequency, sample rate, RX gain, and
+the calibrated idle-noise power reference. The monitor displays the live
+spectrum across the configured receiver bandwidth and occupancy/interference
+indicators for the tuned center frequency. It does not scan multiple center
+frequencies or transmit.
+
 ## Validation
 
 Run focused Phase 14 tests from the repository root:
 
-    python -m pytest -q tests/test_spectrum_sensing.py tests/test_spectrum_interference.py tests/test_spectrum_available.py tests/test_spectrum_policy.py tests/test_spectrum_dashboard.py
+    python -m pytest -q tests/test_spectrum_sensing.py tests/test_spectrum_interference.py tests/test_spectrum_available.py tests/test_spectrum_policy.py tests/test_spectrum_dashboard.py tests/test_spectrum_gui.py
 
 Run the full software suite with:
 
     python -m pytest -q -ra -W error
 
-Tests must be executed before reporting PASS. Deterministic IQ and policy
-tests are not a substitute for primary-user protection assessment or
-over-the-air validation.
+The 33 existing Phase 14 core tests passed on 2026-12-31 before the GUI
+integration was added. The GUI integration tests must also be executed before
+reporting the expanded Phase 14 test set as PASS. Deterministic IQ tests are
+not a substitute for two-device RF validation.
 
 ## Hardware validation checklist (14.13)
 
