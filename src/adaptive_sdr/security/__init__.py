@@ -1,4 +1,15 @@
-"""Authenticated encryption and key exchange.
+"""Authenticated device identity, secure sessions, encryption and replay protection."""
+from adaptive_sdr.security.channel import (
+    SecureChannel, SecureChannelStats, derive_secure_channels,
+    generate_ephemeral_keypair, raw_public_key)
+from adaptive_sdr.security.handshake import (
+    HandshakeOffer, HandshakeResponse, accept_offer, create_offer, finish_handshake)
+from adaptive_sdr.security.identity import DeviceIdentity, TrustStore
+from adaptive_sdr.security.replay import ReplaySnapshot, ReplayWindow
 
-Reserved package; implementation pending.
-"""
+__all__ = [
+    "DeviceIdentity", "TrustStore", "SecureChannel", "SecureChannelStats",
+    "ReplaySnapshot", "ReplayWindow", "derive_secure_channels",
+    "generate_ephemeral_keypair", "raw_public_key", "HandshakeOffer",
+    "HandshakeResponse", "create_offer", "accept_offer", "finish_handshake",
+]
