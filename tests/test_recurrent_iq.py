@@ -105,6 +105,7 @@ class TestPortableRecurrent(unittest.TestCase):
         m,d=evaluate_cnn(manual("lstm"),rows)
         self.assertEqual(m["coverage"],.5)
         self.assertEqual(m["rejected"],1)
+        self.assertIsNone(m["balanced_accuracy"])
         self.assertIsNone(d[0]["predicted"])
 
     def test_dataset_integrity(self):
