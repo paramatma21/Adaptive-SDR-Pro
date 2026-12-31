@@ -66,6 +66,9 @@ class AdvancedAIMacRuntime:
             raise ValueError("invalid receiver-feedback clock")
         if received.report.sequence <= self._last_report_sequence:
             raise ValueError("duplicate or out-of-order receiver feedback")
+        if (self.feedback_endpoint is not None
+                and self.feedback_endpoint.latest(now_ns) is not received):
+            raise ValueError("receiver report is not the latest accepted report for the bound session")
         age_ns = received.age_ns(now_ns)
         if age_ns < 0:
             raise ValueError("receiver feedback is from the future")
