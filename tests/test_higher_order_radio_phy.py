@@ -81,3 +81,60 @@ def test_rejects_multichannel_and_sample_rate_mismatch():
     )
     with pytest.raises(ValueError):
         HigherOrderRadioPHY(tx_session=tx, rx_session=rx)
+
+
+class PartialSession:
+    def __init__(self, *, data=None):
+        self.config = RadioConfig(2.45e9, sample_rate=4e6)
+        self.max_block = 256
+        self.data = np.asarray(data if data is not None else [], dtype=np.complex64)
+        self.offset = 0
+        self.sent = []
+        self.mode = None
+
+    def start_tx(self):
+        assert self.mode is None
+        self.mode = "tx"
+
+    def send(self, samples):
+        assert self.mode == "tx"
+        count = max(1, samples.shape[1] // 2)
+        self.sent.append(samples[:, :count].copy())
+        return count
+
+    def stop_tx(self):
+        self.mode = None
+
+    def start_rx(self):
+        assert self.mode is None
+        self.mode = "rx"
+
+    def receive(self, count):
+        assert self.mode == "rx"
+        available = min(37, count, len(self.data) - self.offset)
+        if available <= 0:
+            return np.empty((1, 0), dtype=np.complex64)
+        result = self.data[self.offset:self.offset + available].reshape(1, -1).copy()
+        self.offset += available
+        return result
+
+    def stop_rx(self):
+        self.mode = None
+
+
+def test_partial_tx_writes_and_rx_reads_preserve_frame():
+    tx_session = PartialSession()
+    rx_session = PartialSession()
+    phy = HigherOrderRadioPHY(
+        tx_session=tx_session,
+        rx_session=rx_session,
+        block_samples=256,
+    )
+    tx = phy.transmit(b"partial IO regression", "16QAM", "ldpc", sequence=91)
+    transmitted = np.concatenate([block[0] for block in tx_session.sent])
+    assert len(transmitted) == tx.padded_sample_count
+    rx_session.data = transmitted
+    frames = phy.receive(tx.sample_count, noise_variance=0.001)
+    assert len(frames) == 1
+    assert frames[0].payload == b"partial IO regression"
+    assert frames[0].header.sequence == 91
