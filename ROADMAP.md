@@ -12,8 +12,8 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 11 | Advanced AI controller | ✅ Software completed — controller/MAC/TDD/media integration; 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software integration validated — 13 focused tests passed; cumulative suite 2,088 passed, 237 subtests passed, 0 skipped; real B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
-| 14 | Cognitive radio | 🟡 Software sensing/policy and live UHD spectrum monitor GUI implemented; 33 core Phase 14 tests passed before GUI addition; expanded GUI tests and two-B210 RF validation pending |
-| 15 | Security and networking | Pending |
+| 14 | Cognitive radio | 🟡 Software sensing/policy and live UHD spectrum monitor GUI implemented; 38 focused Phase 14 tests reported passing on 2026-12-31; two-B210 RF validation pending |
+| 15 | Security and networking | 🟡 Security and multi-node networking software implemented; focused tests added but not yet executed; two-device/B210 integration validation pending |
 | 16 | Unified desktop application | Pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
