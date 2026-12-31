@@ -8,7 +8,7 @@ Added `adaptive_sdr.desktop.services.radio.RadioConnectionService` as the owner 
 - Rejects a configuration whose explicit serial conflicts with the selected device.
 - Reuses the existing `UHDBackend` and `RadioSession`; no duplicate UHD implementation was introduced.
 - Opens and applies the radio configuration through `RadioSession.open()`.
-- Keeps TX disabled by default through `UHDBackend(allow_tx=False)`.
+- Keeps TX disabled by default through `UHDBackend(allow_tx=False)` unless the service is explicitly constructed with TX enabled for milestone 16.5.
 - Does not start RX or TX streams during connection.
 - Exposes an immutable connection snapshot and idempotent disconnect/close operations.
 - Does not claim a connection until the backend successfully opens.
@@ -17,7 +17,7 @@ Added `adaptive_sdr.desktop.services.radio.RadioConnectionService` as the owner 
 
 `tests/test_desktop_radio.py` covers selected-device binding, serial mismatch rejection, duplicate-session rejection, idempotent close, and failed-open state handling.
 
-The tests are authored but have not yet been executed in the developer's local environment. No hardware validation is claimed.
+The developer ran the Phase 16.1–16.4 focused suite: **16 passed in 2.10s**. No hardware validation is claimed.
 
 ## Scope boundary
 
