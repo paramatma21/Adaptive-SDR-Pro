@@ -12,8 +12,8 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 9 | Bidirectional MAC and communication protocols | ✅ Completed |
 | 10 | Live video communication | ✅ Completed |
 | 11 | Advanced AI controller | ✅ Software completed — 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
-| 12 | Higher-order modulation implementation and RF validation | ✅ Software validated — 13 focused tests passed; full suite 2,033 passed, 30 skipped; B210 RF validation pending |
-| 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge added; test execution and B210 RF validation pending |
+| 12 | Higher-order modulation implementation and RF validation | ✅ Software validated — 13 focused tests passed; cumulative suite now 2,088 passed, 237 subtests passed, no skips; B210 RF validation pending |
+| 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | Pending |
 | 15 | Security and networking | Pending |
 | 16 | Unified desktop application | Pending |
@@ -44,12 +44,16 @@ Software PASS does not establish successful over-the-air communication, measured
 
 ## Software validation
 
-From the repository root, with the project source on `PYTHONPATH`, run:
+Latest cumulative software test run (Windows, Python 3.12, `asdr-ai` environment):
 
-```powershell
-$env:PYTHONPATH = "$PWD\\src"
-python -m pytest -q -rs
-```
+- **2,088 passed**
+- **237 subtests passed**
+- **0 skipped**
+- **0 failed**
+- **0 warnings**
+- Command: `python -m pytest -q -ra -W error`
+
+The result was reported by the developer on 2026-12-31. It is software test evidence only, not an RF or hardware qualification result.
 
 Run the project validation in each supported environment as documented by the relevant phase notes. A software test PASS must not be interpreted as an RF or hardware qualification PASS.
 
