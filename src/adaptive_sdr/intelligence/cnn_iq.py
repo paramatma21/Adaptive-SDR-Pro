@@ -300,7 +300,7 @@ def evaluate_cnn(model,records):
            accuracy=correct/len(valid) if valid else None,end_to_end_correct=correct/n,
            confusion_matrix=confusion_matrix(y,pred,labels=model.classes).tolist() if valid else np.zeros((len(model.classes),len(model.classes)),dtype=int).tolist(),
            macro_f1=float(f1_score(y,pred,labels=model.classes,average="macro",zero_division=0)) if valid else None,
-           balanced_accuracy=float(balanced_accuracy_score(y,pred)) if valid else None,
+           balanced_accuracy=float(balanced_accuracy_score(y,pred)) if valid and len(np.unique(y)) > 1 else None,
            per_class=classification_report(y,pred,labels=model.classes,output_dict=True,zero_division=0) if valid else {},
            rejected_by_class={c:sum(r.label==c and r.samples is None for r in records) for c in model.classes})
     return m,decisions
