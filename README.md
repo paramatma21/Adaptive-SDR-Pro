@@ -52,3 +52,22 @@ python -m pytest -q -rs
 ```
 
 Run the project validation in each supported environment as documented by the relevant phase notes. A software test PASS must not be interpreted as an RF or hardware qualification PASS.
+
+### Optional native multimedia test dependencies
+
+The full multimedia test suite requires PyAV (with FFmpeg/libx264 support) and the native Opus runtime. In the Windows `asdr-ai` Conda environment, install the native Opus DLL and the Python video codec package with:
+
+```powershell
+conda install -n asdr-ai -c conda-forge libopus
+conda activate asdr-ai
+python -m pip install -e ".[ai-test,media-test]"
+```
+
+The Opus adapter loads `opus.dll` / `libopus-0.dll` from the active Conda environment's `Library\bin`; do not copy DLLs from another Python environment. PyAV must expose the `libx264` encoder for the native H.264 round-trip tests.
+
+Verify the native dependencies before running the suite:
+
+```powershell
+python -c "import av; print('PyAV', av.__version__); print('libx264', any(c.name == 'libx264' for c in av.codecs_available))"
+python -c "from adaptive_sdr.multimedia.opus_codec import _load_api; print('Opus', _load_api().version)"
+```
