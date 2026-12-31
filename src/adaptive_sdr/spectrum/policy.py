@@ -114,8 +114,8 @@ def select_channel(
 ) -> AvailableChannel | None:
     """Select the lowest-power available candidate satisfying policy filters."""
     excluded = {float(value) for value in excluded_frequencies_hz}
-    if minimum_snr_db is not None and not float("-inf") < minimum_snr_db < float("inf"):
-        raise ValueError("minimum_snr_db must be finite")
+    if minimum_snr_db is not None and (math.isnan(minimum_snr_db) or minimum_snr_db == float("inf")):
+        raise ValueError("minimum_snr_db must be finite or negative infinity")
     eligible = [
         item for item in candidates
         if item.frequency_hz not in excluded
