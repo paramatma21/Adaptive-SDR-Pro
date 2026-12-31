@@ -179,3 +179,21 @@ def test_media_adapter_rejects_stale_ai_decision():
         0.9, True, "receiver_feedback_adaptation", 5, 1.0,
     )
     assert adapter.apply(stale, now_s=2.0) is None
+
+def test_bound_runtime_rejects_report_not_latest_for_session():
+    port = FakePort()
+    accepted = received(1, 1_000_000_000)
+
+    class FeedbackEndpoint:
+        def _check_port(self, candidate):
+            assert candidate is port
+
+        def latest(self, now_ns):
+            return accepted
+
+    runtime = AdvancedAIMacRuntime(port, feedback_endpoint=FeedbackEndpoint())
+    with pytest.raises(ValueError, match="latest accepted"):
+        runtime.update_receiver_feedback(
+            received(1, 1_000_000_000), now_ns=1_000_000_000,
+            ber=0.001, packet_loss=0.01,
+        )
