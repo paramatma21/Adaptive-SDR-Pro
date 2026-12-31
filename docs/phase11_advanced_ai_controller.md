@@ -23,8 +23,10 @@ AI runtime boundary. The runtime receives that accepted report plus explicit rec
 
 This is a software runtime integration point. It prepares a TDD burst but
 does not submit IQ to a USRP, alter RF gain, or claim live hardware results.
-Multimedia budgets remain controller outputs; applying them to a live capture
-and codec session is a separate integration boundary. Power recommendations
+The `AdvancedControllerMediaRuntime` adapter forwards the controller's
+voice/video/data budget into the existing Phase 10 adaptive media runtime,
+which retains clean-boundary capture/codec replacement and MAC-drain handling.
+The adapter refuses unreliable or repeated decisions. Power recommendations
 remain advisory.
 
 ## Milestones
@@ -38,7 +40,7 @@ remain advisory.
 7. AI transmission-rate selection — implemented as a bounded operating factor.
 8. Transmit-power recommendations — advisory only; no radio command.
 9. Adaptive coding/retransmission control — coding profile integrated for new DATA; retry stays robust and existing MAC ARQ owns retransmission.
-10. Multimedia resource allocation — voice/video/data budgets produced; live media-session application remains pending.
+10. Multimedia resource allocation — voice/video/data budgets produced and applied through the Phase 10 adaptive media runtime adapter.
 11. Online feedback-driven updates — actual delivery/BER outcomes accepted.
 12. Decision confidence/reliability — implemented.
 13. Controller benchmarking — benchmark API and unit coverage; measured benchmark run pending.
