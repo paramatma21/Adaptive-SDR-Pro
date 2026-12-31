@@ -60,10 +60,10 @@ def detect_interference(
     flatness = float(np.exp(np.mean(np.log(positive))) / np.mean(psd)) if positive.size else 0.0
     narrowband = peak_ratio_db >= peak_margin
 
-    if broadband:
-        kind = "broadband"
-    elif narrowband:
+    if narrowband:
         kind = "narrowband"
+    elif broadband:
+        kind = "broadband"
     else:
         kind = "none"
     return InterferenceDetectionResult(
