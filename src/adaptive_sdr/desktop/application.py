@@ -99,7 +99,9 @@ class DesktopServices:
     @classmethod
     def create(cls, *, radio_service=None, ai_runtime=None, ai_feedback_provider=None, audio=None, video=None, transfer=None,
                submit_transfer_packets=None, cognitive_radio=None, mac=None) -> "DesktopServices":
-        radio = radio_service or RadioConnectionService()
+        # The unified application permits TX only through its MAC/PHY runtime;
+        # no raw transmitter control is exposed in the GUI.
+        radio = radio_service or RadioConnectionService(allow_tx=True)
         return cls(
             devices=DeviceDiscoveryService(),
             radio=radio,
