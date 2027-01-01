@@ -1228,12 +1228,16 @@ class UnifiedDesktopApplication:
                 f"TX SDUs: {snapshot.submitted_sdus} | RX SDUs: {snapshot.delivered_sdus} | "
                 f"Errors: {snapshot.errors}"
             )
-        if (self._audio_active and self.services.audio is not None
-                and not getattr(self.services.audio, "background_active", False)):
+        if self._audio_active and self.services.audio is not None:
             try:
-                self.services.audio.capture_once()
-                self.services.audio.receive_once()
+                if not getattr(self.services.audio, "background_active", False):
+                    if not self.services.audio.snapshot().active:
+                        self._audio_active = False
+                    else:
+                        self.services.audio.capture_once()
+                        self.services.audio.receive_once()
             except Exception as exc:
+                self._audio_active = False
                 self._record("Audio processing failed", "ERROR", "audio", exc)
         if self._video_active and self.services.video is not None:
             try:
