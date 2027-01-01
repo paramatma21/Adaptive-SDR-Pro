@@ -109,12 +109,18 @@ measurements collected under a documented common test protocol.
 ## UHD burst transport software adapter — 2027-01-01
 
 Added `src/adaptive_sdr/hardware/burst_transport.py` with
-`UhdBurstTransport`. It sends/receives bounded IQ blocks through an open
-`RadioSession`, handles partial writes/reads, enforces the supplied reservation
-window at the host-submission level, and rejects late or overrun operations.
-Fake-session tests cover TX/RX lifecycle and reservation checks.
+`UhdBurstTransport` and `src/adaptive_sdr/hardware/tdd_endpoint.py` with
+`UhdTddRadioEndpoint`. The transport supports both bounded host-scheduled
+blocks and actual UHD TXMetadata/StreamCMD hardware-time scheduling. The TDD
+endpoint binds the scheduled MAC/PHY port to timed UHD TX/RX, derives slot
+times from the USRP hardware clock, and rejects peer slots that have already
+started. `prepare_external_timebase` selects external 10 MHz/PPS, waits for
+the reference-lock sensor, and schedules both USRPs' time registers to reset
+on the next PPS edge.
 
-**Important limitation:** this adapter uses host-side monotonic scheduling;
-it does not use UHD hardware timed metadata or guarantee deterministic
-on-air sample timing. Separate laptops also require an externally synchronized
-clock source. Physical timed TDD transport and RF validation remain pending.
+Fake-session tests cover timed TX/RX metadata, partial writes/reads, peer-slot
+scheduling and fail-closed reference-lock handling. **Physical validation
+remains pending:** both radios must be connected to a common external 10 MHz
+and PPS reference, reset on the same PPS edge, and tested over RF. Host-side
+timing methods are best-effort only; use the `*_at` hardware-time methods for
+TDD operation.
