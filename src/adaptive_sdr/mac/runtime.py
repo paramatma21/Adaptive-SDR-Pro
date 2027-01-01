@@ -321,6 +321,10 @@ class UhdMacRuntime:
             raise ValueError("require_secure must be boolean")
         if require_secure and (identity is None or trust_store is None):
             raise ValueError("secure peer mode requires a local DeviceIdentity and pinned TrustStore")
+        if require_secure and (
+            not isinstance(expected_peer_device_id, str) or not expected_peer_device_id
+        ):
+            raise ValueError("secure peer mode requires an explicit expected_peer_device_id")
         if not isinstance(radio_endpoint, UhdTddRadioEndpoint):
             raise ValueError("expected a UhdTddRadioEndpoint")
         if radio_endpoint.port.local_address != connection.local_address:
