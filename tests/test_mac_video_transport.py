@@ -9,6 +9,7 @@ from adaptive_sdr.mac.runtime import MacNodeRuntime, UhdMacRuntime
 from adaptive_sdr.mac.tdd import TddPlan, TddScheduledPort
 from adaptive_sdr.mac.architecture import DeliveryPolicy
 from adaptive_sdr.multimedia.architecture import EncodedFrame, FrameStamp, MediaCodec, MediaKind, VideoConfig
+from adaptive_sdr.multimedia.video_recovery import KeyframeRequest, RecoveryReason
 
 
 MODEL = CompactModel.load(
@@ -89,5 +90,41 @@ def test_h264_transport_bounds_incoming_indication_queue():
 
     assert transport.receive_indications() == (second,)
     assert transport.snapshot().dropped_indications == 1
+    transport.close()
+    mac.close()
+
+
+
+def test_h264_keyframe_recovery_uses_reliable_mac_control_stream():
+    mac = MacCommunicationService(_Runtime(_node()))
+    submitted = []
+    mac.submit = lambda payload, *, stream_id, policy: (
+        submitted.append((payload, stream_id, policy)) or SimpleNamespace(accepted=True)
+    )
+    playback = _Playback()
+    requests = []
+    transport = MacVideoTransport(
+        mac, playback_worker=playback,
+        on_keyframe_request=requests.append,
+    )
+    request = KeyframeRequest(
+        7, 123, 4, 5, RecoveryReason.PACKET_LOSS
+    )
+
+    transport._send_keyframe_request(request)
+
+    payload, stream_id, policy = submitted[-1]
+    assert payload.startswith(b"AVKR\\x01")
+    assert stream_id == 3
+    assert policy == DeliveryPolicy.RELIABLE
+    assert transport.snapshot().keyframe_requests_sent == 1
+
+    indication = SimpleNamespace(
+        stream_id=3,
+        payload=payload,
+    )
+    transport._on_delivery(indication)
+    assert requests == [request]
+    assert transport.snapshot().keyframe_requests_received == 1
     transport.close()
     mac.close()
