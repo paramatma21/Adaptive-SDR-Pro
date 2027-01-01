@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality software validation **PASS**; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Software-side implementation through 17.21 committed; Phase 17.10 focused software suite **27 passed**; new 17.11–17.21 validation runner/tests pending user execution; physical hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -170,4 +170,13 @@ Phase 17.9 multimedia quality validation: **PASS** — focused suite 36 passed a
 
 ## Phase 17.10 — Two-USRP UHD device integration
 
-Implemented paired logical endpoint profiles and a per-host UHD service with optional serial pins and dynamic device discovery. Compatible UHD USRPs can be selected without fixed serial numbers; each host opens only its local device. The service validates complementary TX/RX frequencies, sample rates and channel mappings, and keeps TX/RX streams explicit and mutually exclusive. The preflight reads back the discovered device configuration without transmitting. **Validation pending:** rerun focused software tests after the serial-agnostic update; physical hardware validation is deferred because no USRPs are currently available. This does not establish clock/phase coherence or over-the-air performance. See [Phase 17.10 report](docs/phase17_milestone17_10_two_usrp_b210_integration.md).
+Implemented paired logical endpoint profiles and a per-host UHD service with optional serial pins and dynamic device discovery. Compatible UHD USRPs can be selected without fixed serial numbers; each host opens only its local device. The service validates complementary TX/RX frequencies, sample rates and channel mappings, and keeps TX/RX streams explicit and mutually exclusive. The developer reported **27 focused software tests passed in 2.21s** after the serial-agnostic update. Physical hardware validation is deferred because no USRPs are currently available. This does not establish clock/phase coherence or over-the-air performance. See [Phase 17.10 report](docs/phase17_milestone17_10_two_usrp_b210_integration.md).
+
+
+## Phase 17.11–17.21 — Software-side implementation
+
+The software-side components for the remaining Phase 17 milestones are implemented: bidirectional in-memory payload validation with SHA-256; software audio/video service and codec integration (existing Phase 16 services); receiver-feedback-gated AI modulation; deterministic 2x2 MIMO baseband validation; synthetic-IQ cognitive-radio validation; bounded software stress measurement; JSONL experiment records; paired-metric comparison; statistical performance analysis; and a final software audit runner.
+
+New components: [Phase 17.11–17.21 software validation report](docs/phase17_milestones17_11_to_17_21_software_validation.md), `adaptive_sdr.research.validation`, `scripts/phase17_research_validation.py`, and `tests/test_phase17_research_validation.py`.
+
+**Status:** implementation committed; latest tests for these new components have not yet been run by the developer. The runner is software-only. Physical two-USRP bidirectional RF, live audio/video, adaptive modulation under real receiver feedback, MIMO synchronization/calibration, cognitive-radio spectrum validation and sustained RF stress remain pending. Competitor comparison results also require matched, sourced baseline measurements; no competitor performance values are invented.
