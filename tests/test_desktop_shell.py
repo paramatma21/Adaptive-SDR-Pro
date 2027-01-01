@@ -107,3 +107,74 @@ def test_stopping_video_closes_pipeline_before_mac_transport_and_restores_choose
     assert app._video_active is False
     assert app._video_preview_label is None and app._video_photo is None
     assert pages == ["communication"]
+
+
+def test_stopping_mac_closes_registered_resources_and_keeps_radio_session():
+    from types import SimpleNamespace
+    from adaptive_sdr.desktop.application import UnifiedDesktopApplication
+
+    calls = []
+
+    class Sessions:
+        def close_resources(self):
+            calls.append("close-resources")
+
+    class Modulation:
+        def configure(self, **kwargs):
+            calls.append(("modulation", kwargs["selection_mode"]))
+
+    services = SimpleNamespace(
+        mac=object(), sessions=Sessions(), voice=object(), audio=object(),
+        video=object(), video_transport=object(), cognitive_radio=object(),
+        ai=object(), transfer=object(), modulation=Modulation(),
+    )
+    app = UnifiedDesktopApplication.__new__(UnifiedDesktopApplication)
+    app.services = services
+    app._audio_active = app._video_active = True
+    app._record = lambda *args, **kwargs: None
+    app._mac_text = SimpleNamespace(set=lambda value: calls.append(("status", value)))
+    pages = []
+    app.show_page = pages.append
+
+    app._stop_mac()
+
+    assert calls[0] == "close-resources"
+    assert services.mac is services.voice is services.audio is None
+    assert services.video is services.video_transport is None
+    assert services.cognitive_radio is services.ai is services.transfer is None
+    assert app._audio_active is False and app._video_active is False
+    assert pages == ["communication"]
+
+
+def test_stopping_mac_clears_gui_references_even_if_resource_cleanup_fails(monkeypatch):
+    from types import SimpleNamespace
+    import adaptive_sdr.desktop.application as desktop
+    from adaptive_sdr.desktop.application import UnifiedDesktopApplication
+
+    class Sessions:
+        def close_resources(self):
+            raise RuntimeError("adapter close failed")
+
+    class Modulation:
+        def configure(self, **kwargs):
+            pass
+
+    services = SimpleNamespace(
+        mac=object(), sessions=Sessions(), voice=object(), audio=object(),
+        video=object(), video_transport=object(), cognitive_radio=object(),
+        ai=object(), transfer=object(), modulation=Modulation(),
+    )
+    app = UnifiedDesktopApplication.__new__(UnifiedDesktopApplication)
+    app.services = services
+    app._audio_active = app._video_active = True
+    app._record = lambda *args, **kwargs: None
+    app.root = None
+    app.show_page = lambda page: None
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: None)
+
+    app._stop_mac()
+
+    assert services.mac is services.voice is services.audio is None
+    assert services.video is services.video_transport is None
+    assert services.cognitive_radio is services.ai is services.transfer is None
+    assert app._audio_active is False and app._video_active is False
