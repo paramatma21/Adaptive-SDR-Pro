@@ -178,12 +178,15 @@ class MacVoiceService:
         with self._lock:
             if self._closed:
                 return
+        try:
+            self.release()
+        except Exception:
+            # Link teardown still releases local devices and codec state.
+            pass
+        with self.mac.suspend_transport(), self._lock:
+            if self._closed:
+                return
             self._closed = True
-            now_ns = self._clock()
-            try:
-                self.controller.release(now_ns)
-            except Exception:
-                pass
             self.mac.remove_delivery_handler(self._on_delivery)
             self.node.detach_voice_transmitter(self.transmitter)
             errors = []
