@@ -19,6 +19,7 @@ class AIControllerService:
             raise ValueError("receiver_feedback_provider must be callable")
         self._runtime = runtime
         self._receiver_feedback_provider = receiver_feedback_provider
+        self._last_feedback_key = None
 
     def update_latest_feedback(self, **measurements):
         return self._runtime.update_latest_feedback(**measurements)
@@ -46,9 +47,19 @@ class AIControllerService:
         values = dict(observation)
         received = values.pop("received")
         now_ns = values.pop("now_ns")
-        return self._runtime.update_receiver_feedback(
+        report = getattr(received, "report", None)
+        sequence = getattr(report, "sequence", None)
+        session_id = getattr(report, "session_id", None)
+        if type(sequence) is not int or session_id is None:
+            raise ValueError("received feedback must contain a session-bound report sequence")
+        key = (session_id, sequence)
+        if key == self._last_feedback_key:
+            return None
+        result = self._runtime.update_receiver_feedback(
             received, now_ns=now_ns, **values
         )
+        self._last_feedback_key = key
+        return result
 
     def prepare(self, packet, phy_sequence: int, now_ns: int, *, retry: bool = False):
         return self._runtime.prepare(packet, phy_sequence, now_ns, retry=retry)
