@@ -150,6 +150,36 @@ class DesktopSessionService:
                 raise ValueError("session resource is already registered")
             self._resources.append(resource)
 
+    def _close_registered_resources(self):
+        """Close registered resources in reverse dependency order.
+
+        Call while holding the session lock. Adapters are registered after
+        the MAC they depend on, so they are released before the packet pump.
+        """
+        errors = []
+        for resource in reversed(self._resources):
+            try:
+                resource.close()
+            except Exception as exc:
+                errors.append(exc)
+        self._resources.clear()
+        return errors
+
+    def close_resources(self) -> None:
+        """Close session resources while keeping the selected radio connected."""
+        with self._lock:
+            self._require_connected()
+            errors = self._close_registered_resources()
+            if errors:
+                self._last_error = "; ".join(
+                    f"{type(exc).__name__}: {exc}" for exc in errors
+                )
+                raise RuntimeError(
+                    f"session resource shutdown encountered {len(errors)} error(s): "
+                    f"{self._last_error}"
+                ) from errors[0]
+            self._last_error = None
+
     def disconnect(self) -> DesktopSessionSnapshot:
         """Stop streams and close session resources before closing the radio."""
         with self._lock:
@@ -166,12 +196,7 @@ class DesktopSessionService:
                     errors.append(exc)
                 self._active_stream = None
 
-            for resource in reversed(self._resources):
-                try:
-                    resource.close()
-                except Exception as exc:
-                    errors.append(exc)
-            self._resources.clear()
+            errors.extend(self._close_registered_resources())
 
             try:
                 self._radio.disconnect()
