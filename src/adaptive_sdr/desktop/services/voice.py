@@ -8,7 +8,7 @@ from threading import RLock
 from adaptive_sdr.desktop.services.audio import AudioCommunicationService
 from adaptive_sdr.desktop.services.mac import MacCommunicationService
 from adaptive_sdr.mac.architecture import UINT64_MAX
-from adaptive_sdr.multimedia.architecture import AudioConfig
+from adaptive_sdr.multimedia.architecture import AudioConfig, MediaRoute
 from adaptive_sdr.multimedia.audio_io import AudioCapture, AudioPlayback
 from adaptive_sdr.multimedia.audio_jitter import AudioJitterBuffer
 from adaptive_sdr.multimedia.opus_codec import OpusDecoder, OpusEncoder
@@ -160,10 +160,10 @@ class MacVoiceService:
             if self._closed:
                 return
             now_ns = self._clock()
-            if indication.stream_id == 3:
+            if indication.stream_id == MediaRoute.CONTROL.stream_id:
                 controls = self.controller.on_indication(indication, now_ns)
                 self._submit_controls(controls, now_ns)
-            elif indication.stream_id == 1:
+            elif indication.stream_id == MediaRoute.AUDIO.stream_id:
                 received = self.receiver.receive(indication, now_ns)
                 if received.accepted:
                     self.jitter.push(received.unit, now_ns)
