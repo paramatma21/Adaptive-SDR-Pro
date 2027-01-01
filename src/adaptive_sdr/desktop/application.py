@@ -20,6 +20,7 @@ from adaptive_sdr.desktop.services import (
     ApplicationLoggingService,
     AudioCommunicationService,
     ChannelQualityDashboardService,
+    CognitiveRadioService,
     DesktopSessionService,
     FileDataTransferService,
     ModulationConfigService,
@@ -91,10 +92,11 @@ class DesktopServices:
     video: VideoCommunicationService | None = None
     transfer: FileDataTransferService | None = None
     submit_transfer_packets: Callable | None = None
+    cognitive_radio: CognitiveRadioService | None = None
 
     @classmethod
     def create(cls, *, ai_runtime=None, audio=None, video=None, transfer=None,
-               submit_transfer_packets=None) -> "DesktopServices":
+               submit_transfer_packets=None, cognitive_radio=None) -> "DesktopServices":
         radio = RadioConnectionService()
         return cls(
             devices=DeviceDiscoveryService(),
@@ -110,6 +112,7 @@ class DesktopServices:
             video=video,
             transfer=transfer,
             submit_transfer_packets=submit_transfer_packets,
+            cognitive_radio=cognitive_radio,
         )
 
     def close(self) -> None:
@@ -118,7 +121,7 @@ class DesktopServices:
             self.sessions.close()
         except Exception as exc:
             errors.append(exc)
-        for service in (self.audio, self.video, self.transfer, self.spectrum,
+        for service in (self.audio, self.video, self.transfer, self.cognitive_radio, self.spectrum,
                         self.channel_quality, self.packet_statistics, self.logging):
             if service is None:
                 continue
@@ -321,7 +324,14 @@ class UnifiedDesktopApplication:
     def _build_monitoring(self) -> None:
         card = self._card(self.content, "Live telemetry")
         card.pack(fill="both", expand=True, padx=6, pady=6)
-        ttk.Button(card, text="Refresh telemetry", command=self._refresh_telemetry).pack(anchor="w")
+        controls = ttk.Frame(card)
+        controls.pack(anchor="w")
+        ttk.Button(controls, text="Refresh telemetry", command=self._refresh_telemetry).pack(side="left")
+        ttk.Button(controls, text="Scan, select and switch channel",
+                   command=self._scan_cognitive,
+                   state="normal" if self.services.cognitive_radio is not None else "disabled").pack(side="left", padx=8)
+        if self.services.cognitive_radio is None:
+            ttk.Label(card, text="Cognitive scan/retune adapter not attached.").pack(anchor="w", pady=(8, 0))
         ttk.Label(card, textvariable=self._monitor_text, justify="left",
                   wraplength=900).pack(anchor="w", pady=12)
 
@@ -462,6 +472,33 @@ class UnifiedDesktopApplication:
             f"Session: {snap.state.value} | ID: {snap.session_id or '—'} | "
             f"Device: {snap.device_serial or '—'} | Stream: {snap.active_stream or 'idle'}"
         )
+
+    def _scan_cognitive(self):
+        service = self.services.cognitive_radio
+        if service is None:
+            return
+        try:
+            result = service.scan_decide_and_switch()
+            if result.decision is None:
+                self._monitor_text.set("Spectrum scan completed, but no fresh genuine receiver feedback was available. No frequency switch performed.")
+            elif result.retuned_frequency_hz is None:
+                self._monitor_text.set(
+                    "Spectrum scan completed. Cognitive policy blocked all candidate channels. No frequency switch performed. "
+                    + result.decision.decision.reason
+                )
+            else:
+                self._monitor_text.set(
+                    f"Spectrum scan complete: {len(result.scan.rows)} measurements\n"
+                    f"Decision: {result.decision.decision.reason}\n"
+                    f"Selected and switched to: {result.retuned_frequency_hz / 1e6:.6f} MHz"
+                )
+                self._record(
+                    f"Cognitive radio switched to {result.retuned_frequency_hz / 1e6:.6f} MHz",
+                    subsystem="spectrum",
+                )
+        except Exception as exc:
+            self._record("Cognitive spectrum scan/switch failed", "ERROR", "spectrum", exc)
+            messagebox.showerror("Cognitive radio", str(exc), parent=self.root)
 
     def _refresh_telemetry(self):
         spectrum = self.services.spectrum.snapshot()
