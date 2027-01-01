@@ -1373,8 +1373,10 @@ class UnifiedDesktopApplication:
                     self.services.audio = None
                     self.services.transfer = MacFileDataTransferService(mac_service)
                     self._credential_store = credential_store
-                    self.services.sessions.register_resource(self.services.transfer)
+                    # Register the MAC first so dependent transfer handlers
+                    # close before the packet pump during session teardown.
                     self.services.sessions.register_resource(mac_service)
+                    self.services.sessions.register_resource(self.services.transfer)
                     self._mac_text.set(
                         "Secure peer session established. Start the bidirectional link."
                         if credential_store is not None else
