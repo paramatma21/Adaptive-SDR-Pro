@@ -1,4 +1,5 @@
 from adaptive_sdr.desktop.runtime import DesktopRuntimeBundle
+from adaptive_sdr.desktop.application import DesktopServices
 
 
 class FakeRuntime:
@@ -51,3 +52,19 @@ def test_desktop_runtime_bundle_composes_optional_services_without_opening_hardw
     assert services.submit_transfer_packets(()) == 0
     services.close()
     assert audio.closed and video.closed and transfer.closed and mac.closed
+
+
+
+def test_desktop_services_closes_voice_and_video_transport_before_mac():
+    voice = FakeService()
+    video_transport = FakeService()
+    mac = FakeService()
+    services = DesktopServices.create(
+        voice=voice, video_transport=video_transport, mac=mac
+    )
+
+    services.close()
+
+    assert voice.closed
+    assert video_transport.closed
+    assert mac.closed
