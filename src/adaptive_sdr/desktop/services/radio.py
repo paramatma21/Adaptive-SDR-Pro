@@ -36,6 +36,7 @@ class RadioConnectionService:
     ) -> None:
         if type(allow_tx) is not bool:
             raise ValueError("allow_tx must be boolean")
+        self.allow_tx = allow_tx
         self._backend_factory = backend_factory or (lambda: UHDBackend(allow_tx=allow_tx))
         self._session_factory = session_factory or (
             lambda backend, config: RadioSession(backend, config)
