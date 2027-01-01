@@ -2,7 +2,7 @@ import numpy as np
 
 from adaptive_sdr.spectrum import (
     CognitiveDecisionService, PrimaryUserObservation, PrimaryUserProtectionPolicy,
-    TransmissionFeedback, TransmissionLimits, SpectrumScanService,
+    LiveReceiverFeedback, TransmissionFeedback, TransmissionLimits, SpectrumScanService,
 )
 
 
@@ -29,7 +29,7 @@ def test_cognitive_decision_waits_for_genuine_receiver_feedback():
     )
 
     assert service.decide() is None
-    feedback["value"] = TransmissionFeedback(snr_db=15.0, packet_error_rate=0.005)
+    feedback["value"] = LiveReceiverFeedback(TransmissionFeedback(snr_db=15.0, packet_error_rate=0.005), __import__("time").time())
     snapshot = service.decide()
 
     assert snapshot is not None
@@ -48,7 +48,7 @@ def test_cognitive_decision_blocks_missing_primary_user_observation():
     service = CognitiveDecisionService(
         scanner,
         observations=lambda: (),
-        receiver_feedback=lambda: TransmissionFeedback(15.0, 0.005),
+        receiver_feedback=lambda: LiveReceiverFeedback(TransmissionFeedback(15.0, 0.005), __import__("time").time()),
         protection_policy=PrimaryUserProtectionPolicy(),
         requests=(),
         current_power_dbm=-10.0,
