@@ -29,3 +29,34 @@ class SecurePacketHandler:
             raise ValueError("expected established SecureChannel")
         plaintext = channel.decrypt(packet.payload, self._associated_data(packet))
         return replace(packet, payload=plaintext)
+
+
+class SecureMacPacketCodec:
+    """Fail-closed encrypted wire codec for one authenticated MAC peer session.
+
+    The ordinary MAC codec still validates the serialized header and CRC.
+    Encryption is applied before serialization and decryption only after the
+    MAC frame has passed those checks. Use one instance per peer/channel;
+    there is deliberately no plaintext fallback.
+    """
+
+    def __init__(self, channel: SecureChannel, codec=None):
+        from adaptive_sdr.mac.packet import MacPacketCodec
+
+        if not isinstance(channel, SecureChannel):
+            raise ValueError("expected established SecureChannel")
+        if codec is None:
+            codec = MacPacketCodec()
+        if not isinstance(codec, MacPacketCodec):
+            raise ValueError("expected MacPacketCodec")
+        self.channel = channel
+        self.codec = codec
+        self.handler = SecurePacketHandler()
+
+    def encode(self, packet: MacPacket) -> bytes:
+        protected = self.handler.protect(packet, self.channel)
+        return self.codec.encode(protected)
+
+    def decode(self, wire: bytes) -> MacPacket:
+        protected = self.codec.decode(wire)
+        return self.handler.unprotect(protected, self.channel)
