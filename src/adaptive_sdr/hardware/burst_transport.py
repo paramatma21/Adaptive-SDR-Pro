@@ -113,6 +113,8 @@ class UhdBurstTransport:
     def send_burst_at(self, iq, reservation, *, device_time_s: float,
                       timeout: float = 0.1) -> dict:
         """Transmit a burst using UHD hardware-time metadata, not host sleep."""
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 10:
+            raise ValueError("timeout must be in (0, 10]")
         start_ns, end_ns, count, rate = self._reservation(reservation)
         samples = self._validate_iq(iq, count)
         when = float(device_time_s)
@@ -150,6 +152,8 @@ class UhdBurstTransport:
     def receive_burst_at(self, reservation, *, device_time_s: float,
                          timeout: float = 0.1) -> tuple[np.ndarray, dict]:
         """Capture a reserved burst using a finite UHD hardware-time RX command."""
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 10:
+            raise ValueError("timeout must be in (0, 10]")
         start_ns, end_ns, count, rate = self._reservation(reservation)
         when = float(device_time_s)
         if not math.isfinite(when) or when < 0:
