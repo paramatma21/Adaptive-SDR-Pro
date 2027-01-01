@@ -38,13 +38,13 @@ class FakeSessionResource:
 def test_discovery_radio_session_logging_and_ordered_shutdown_work_together():
     discovery = DeviceDiscoveryService(
         lambda: (
-            "type=b200,product=B210,serial=36C3FB3",
-            "type=b200,product=B210,serial=36C3FB3",
+            "type=b200,product=B210,serial=TEST-SERIAL-A",
+            "type=b200,product=B210,serial=TEST-SERIAL-A",
         )
     )
     devices = discovery.discover()
     assert len(devices) == 1
-    assert devices[0].serial == "36C3FB3"
+    assert devices[0].serial == "TEST-SERIAL-A"
 
     backend = FakeBackend()
     radio = RadioConnectionService(backend_factory=lambda: backend)
@@ -69,7 +69,7 @@ def test_discovery_radio_session_logging_and_ordered_shutdown_work_together():
 
     assert resource_calls == [("media_close",)]
     assert backend.calls == [
-        ("open", "36C3FB3"),
+        ("open", "TEST-SERIAL-A"),
         ("start_rx",),
         ("stop_rx",),
         ("close",),
@@ -104,7 +104,7 @@ def test_failed_radio_open_never_creates_connected_desktop_session():
     session = DesktopSessionService(radio)
 
     device = DeviceDiscoveryService(
-        lambda: ("type=b200,product=B210,serial=36C3FE5",)
+        lambda: ("type=b200,product=B210,serial=TEST-SERIAL-B",)
     ).discover()[0]
 
     with pytest.raises(OSError, match="simulated device-open failure"):
