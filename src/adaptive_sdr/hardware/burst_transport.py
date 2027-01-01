@@ -118,6 +118,8 @@ class UhdBurstTransport:
         when = float(device_time_s)
         if not math.isfinite(when) or when < 0:
             raise ValueError("device_time_s must be finite and non-negative")
+        if not math.isclose(when, start_ns / 1_000_000_000, rel_tol=0.0, abs_tol=1e-9):
+            raise ValueError("device_time_s must match the TDD reservation start")
         duration_ns = math.ceil(count * 1_000_000_000 / rate)
         if duration_ns > end_ns - start_ns:
             raise ValueError("IQ burst cannot fit its reserved TDD interval")
