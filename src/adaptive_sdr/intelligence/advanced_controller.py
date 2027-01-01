@@ -173,18 +173,29 @@ class AdvancedAIController:
         return self._history[-1]
 
     def _predict_snr(self):
-        recent = self._history[-min(4, len(self._history)):]
-        if len(recent) < 2:
-            return recent[-1].snr_db
-        dt = recent[-1].measured_at_s - recent[0].measured_at_s
-        slope = (recent[-1].snr_db - recent[0].snr_db) / dt if dt > 0 else 0.0
-        return _clamp(recent[-1].snr_db + slope * min(dt, 0.5), -20.0, 60.0)
+        # Index the bounded history directly: avoid allocating a slice for
+        # every inference call.
+        count = len(self._history)
+        latest = self._history[-1]
+        if count < 2:
+            return latest.snr_db
+        first = self._history[max(0, count - 4)]
+        dt = latest.measured_at_s - first.measured_at_s
+        slope = (latest.snr_db - first.snr_db) / dt if dt > 0 else 0.0
+        return _clamp(latest.snr_db + slope * min(dt, 0.5), -20.0, 60.0)
 
     def _predict_loss(self):
-        values = [s.packet_loss for s in self._history[-5:]]
-        # Recent receiver reports receive more weight; no synthetic labels.
-        weights = list(range(1, len(values) + 1))
-        return sum(v*w for v, w in zip(values, weights)) / sum(weights)
+        # Weighted mean, newest sample gets the largest weight. Iterate the
+        # bounded history in place rather than allocating values/weights lists.
+        count = min(5, len(self._history))
+        if count == 0:
+            return 1.0
+        total = 0.0
+        denominator = count * (count + 1) / 2
+        start = len(self._history) - count
+        for index in range(count):
+            total += self._history[start + index].packet_loss * (index + 1)
+        return total / denominator
 
     @staticmethod
     def _classify(snr, loss):
@@ -223,23 +234,34 @@ class AdvancedAIController:
         snr = self._predict_snr()
         loss = self._predict_loss()
         channel_class = self._classify(snr, loss)
-        confidence = min(1.0, len(self._history) / 5.0)
-        if len(self._history) >= 2:
-            spread = max(s.snr_db for s in self._history) - min(s.snr_db for s in self._history)
-            confidence *= 1.0 / (1.0 + spread / 20.0)
+        history_count = len(self._history)
+        confidence = min(1.0, history_count / 5.0)
+        if history_count >= 2:
+            # One pass computes the SNR range without generator objects.
+            low_snr = high_snr = self._history[0].snr_db
+            for sample in self._history[1:]:
+                sample_snr = sample.snr_db
+                if sample_snr < low_snr:
+                    low_snr = sample_snr
+                elif sample_snr > high_snr:
+                    high_snr = sample_snr
+            confidence *= 1.0 / (1.0 + (high_snr - low_snr) / 20.0)
         if self._outcomes >= 10:
             confidence = min(1.0, confidence + 0.1)
         confidence = _clamp(confidence, 0.0, 1.0)
 
-        candidates = []
-        for modulation, penalty in (("BPSK", 0), ("QPSK", 2), ("16QAM", 7)):
-            predicted_ber = self._ber_prediction(snr, modulation)
-            empirical = self._ber_by_modulation[modulation]
-            if len(empirical) >= 5:
-                predicted_ber = 0.5 * predicted_ber + 0.5 * median(empirical[-16:])
-            if predicted_ber <= 0.02 and loss < 0.15:
-                candidates.append((modulation, predicted_ber))
-        modulation, predicted_ber = candidates[-1] if candidates else ("BPSK", self._ber_prediction(snr, "BPSK"))
+        # Iterate in modulation order and retain only the strongest eligible
+        # candidate; avoid constructing a temporary candidates list/tuples.
+        modulation = "BPSK"
+        predicted_ber = self._ber_prediction(snr, modulation)
+        if loss < 0.15:
+            for candidate in ("QPSK", "16QAM"):
+                candidate_ber = self._ber_prediction(snr, candidate)
+                empirical = self._ber_by_modulation[candidate]
+                if len(empirical) >= 5:
+                    candidate_ber = 0.5 * candidate_ber + 0.5 * median(empirical[-16:])
+                if candidate_ber <= 0.02:
+                    modulation, predicted_ber = candidate, candidate_ber
         if confidence < self.min_confidence or channel_class in ("outage", "poor"):
             modulation = "BPSK"
             predicted_ber = self._ber_prediction(snr, modulation)
