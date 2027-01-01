@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import numpy as np
 import queue
 import threading
 import time
@@ -187,6 +188,7 @@ class UnifiedDesktopApplication:
         self._spectrum_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
         self._spectrum_thread: threading.Thread | None = None
         self._spectrum_scanner = None
+        self._waterfall_canvas = None
         self._devices = {}
         self._audio_active = False
         self._video_active = False
@@ -628,11 +630,19 @@ class UnifiedDesktopApplication:
         scan.pack(fill="x", pady=(12, 4))
         ttk.Label(scan, text="Frequencies (MHz, comma-separated)").pack(side="left")
         self.spectrum_frequencies = ttk.Entry(scan, width=34)
-        self.spectrum_frequencies.insert(0, "2440, 2450, 2460")
+        frequencies_default = (
+            ", ".join(f"{value / 1e6:g}" for value in self._spectrum_scanner.frequencies_hz)
+            if self._spectrum_scanner is not None else "2440, 2450, 2460"
+        )
+        self.spectrum_frequencies.insert(0, frequencies_default)
         self.spectrum_frequencies.pack(side="left", padx=6)
         ttk.Label(scan, text="Calibrated noise power").pack(side="left", padx=(10, 0))
         self.spectrum_noise = ttk.Entry(scan, width=10)
-        self.spectrum_noise.insert(0, "0.001")
+        noise_default = (
+            f"{self._spectrum_scanner.noise_power:g}"
+            if self._spectrum_scanner is not None else "0.001"
+        )
+        self.spectrum_noise.insert(0, noise_default)
         self.spectrum_noise.pack(side="left", padx=6)
         ttk.Button(scan, text="Run multi-frequency scan",
                    command=self._scan_spectrum).pack(side="left", padx=6)
@@ -667,7 +677,64 @@ class UnifiedDesktopApplication:
             wraplength=650,
         ).pack(side="left", padx=8)
         ttk.Label(card, textvariable=self._monitor_text, justify="left",
-                  wraplength=900).pack(anchor="w", pady=12)
+                  wraplength=900).pack(anchor="w", pady=8)
+        self._waterfall_canvas = tk.Canvas(
+            card, background="#101820", height=260, highlightthickness=0
+        )
+        self._waterfall_canvas.pack(fill="both", expand=True, pady=(4, 0))
+        if self._spectrum_scanner is not None:
+            self._draw_waterfall(self._spectrum_scanner.snapshot())
+
+    def _draw_waterfall(self, snapshot):
+        canvas = self._waterfall_canvas
+        if canvas is None or not canvas.winfo_exists():
+            return
+        canvas.delete("all")
+        width = max(canvas.winfo_width(), 100)
+        height = max(canvas.winfo_height(), 100)
+        rows = snapshot.waterfall_rows[-60:]
+        if not rows:
+            canvas.create_text(
+                12, 12, anchor="nw", fill="#e8edf2",
+                text="MULTI-FREQUENCY WATERFALL — run a scan to populate history",
+            )
+            return
+        matrix = np.asarray(rows, dtype=float)
+        low = float(np.percentile(matrix, 5))
+        high = float(np.percentile(matrix, 99))
+        if not np.isfinite(low + high) or high <= low:
+            return
+        left, right, top, bottom = 64, width - 20, 28, height - 42
+        canvas.create_text(
+            12, 10, anchor="nw", fill="#e8edf2",
+            text="MULTI-FREQUENCY WATERFALL — newer scans at bottom",
+        )
+        for row_index, row in enumerate(matrix):
+            y0 = top + (bottom - top) * row_index / max(1, len(matrix))
+            y1 = top + (bottom - top) * (row_index + 1) / max(1, len(matrix))
+            stride = max(1, len(row) // max(1, right - left))
+            for col in range(0, len(row), stride):
+                value = min(1.0, max(0.0, (float(row[col]) - low) / (high - low)))
+                shade = int(24 + value * 190)
+                color = f"#{shade:02x}{shade:02x}{shade:02x}"
+                x0 = left + (right - left) * col / len(row)
+                x1 = left + (right - left) * min(len(row), col + stride) / len(row)
+                canvas.create_rectangle(
+                    x0, y0, x1 + 1, y1 + 1, fill=color, outline=""
+                )
+        canvas.create_text(
+            left, bottom + 18, anchor="w", fill="#c5d0d9",
+            text=f"{snapshot.waterfall_frequencies_hz[0] / 1e6:.3f} MHz scan start",
+        )
+        canvas.create_text(
+            right, bottom + 18, anchor="e", fill="#c5d0d9",
+            text=f"{snapshot.waterfall_frequencies_hz[-1] / 1e6:.3f} MHz scan end",
+        )
+        if snapshot.selected_frequency_hz is not None:
+            canvas.create_text(
+                (left + right) / 2, 10, fill="#42d6a4",
+                text=f"Advisory selected: {snapshot.selected_frequency_hz / 1e6:.3f} MHz",
+            )
 
     def _scan_spectrum(self):
         if self._spectrum_thread is not None and self._spectrum_thread.is_alive():
@@ -687,15 +754,24 @@ class UnifiedDesktopApplication:
             noise_power = float(self.spectrum_noise.get())
             from adaptive_sdr.spectrum.scanning import SpectrumScanService
 
-            scanner = SpectrumScanService(
-                frequencies,
-                sample_rate_hz=float(state.config.sample_rate),
-                noise_power=noise_power,
-                capture=radio.capture_spectrum,
-                monitor=self.services.spectrum.monitor,
-                waterfall_depth=60,
-                fft_size=256,
-            )
+            sample_rate = float(state.config.sample_rate)
+            scanner = self._spectrum_scanner
+            if (
+                scanner is None
+                or scanner.frequencies_hz != frequencies
+                or scanner.sample_rate_hz != sample_rate
+                or scanner.noise_power != noise_power
+            ):
+                scanner = SpectrumScanService(
+                    frequencies,
+                    sample_rate_hz=sample_rate,
+                    noise_power=noise_power,
+                    capture=radio.capture_spectrum,
+                    monitor=self.services.spectrum.monitor,
+                    waterfall_depth=60,
+                    fft_size=256,
+                )
+                self._spectrum_scanner = scanner
             self._monitor_text.set(
                 f"Scanning {len(frequencies)} frequencies. MAC transport will be paused during acquisition."
             )
@@ -717,6 +793,7 @@ class UnifiedDesktopApplication:
                 with guard:
                     snapshot = scanner.scan_once()
             selected = scanner.select_channel()
+            snapshot = scanner.snapshot()
             self._spectrum_updates.put((True, (scanner, snapshot, selected)))
         except Exception as exc:
             self._spectrum_updates.put((False, f"{type(exc).__name__}: {exc}"))
@@ -1127,6 +1204,8 @@ class UnifiedDesktopApplication:
             return
         try:
             result = service.scan_decide_and_switch()
+            self._spectrum_scanner = service.scanner
+            self._draw_waterfall(service.scanner.snapshot())
             if result.decision is None:
                 self._monitor_text.set(
                     "No channel switch: a fresh complete primary-user observation set or "
@@ -1253,6 +1332,7 @@ class UnifiedDesktopApplication:
                 )
                 lines.append("No frequency switch was performed by this scan.")
                 self._monitor_text.set("\n".join(lines))
+                self._draw_waterfall(snapshot)
                 self._record("Multi-frequency spectrum scan completed", subsystem="spectrum")
             else:
                 self._monitor_text.set(f"Spectrum scan failed: {scan_payload}")
