@@ -205,6 +205,7 @@ def run():
                 while not self.stop_event.is_set():
                     snapshot = scanner.scan_once()
                     selected = scanner.select_channel()
+                    snapshot = scanner.snapshot()
                     latest = snapshot.rows[-1]
                     self.publish({
                         "status": (
