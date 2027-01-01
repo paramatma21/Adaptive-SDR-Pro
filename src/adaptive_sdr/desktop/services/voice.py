@@ -161,6 +161,8 @@ class MacVoiceService:
                 return
             now_ns = self._clock()
             if indication.stream_id == MediaRoute.CONTROL.stream_id:
+                if getattr(indication, "payload", b"").startswith(b"AVKR\\x01"):
+                    return
                 controls = self.controller.on_indication(indication, now_ns)
                 self._submit_controls(controls, now_ns)
             elif indication.stream_id == MediaRoute.AUDIO.stream_id:
