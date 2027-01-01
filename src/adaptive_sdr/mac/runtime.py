@@ -237,6 +237,9 @@ class UhdMacRuntime:
         *,
         timeout_s: float = 20.0,
         receive_timeout: float = 0.25,
+        identity=None,
+        trust_store=None,
+        require_secure: bool = False,
     ):
         """Perform the four-message MAC connection handshake over timed UHD.
 
@@ -253,6 +256,10 @@ class UhdMacRuntime:
 
         if not isinstance(connection, ConnectionEndpoint):
             raise ValueError("expected a MAC ConnectionEndpoint")
+        if type(require_secure) is not bool:
+            raise ValueError("require_secure must be boolean")
+        if require_secure and (identity is None or trust_store is None):
+            raise ValueError("secure peer mode requires a local DeviceIdentity and pinned TrustStore")
         if not isinstance(radio_endpoint, UhdTddRadioEndpoint):
             raise ValueError("expected a UhdTddRadioEndpoint")
         if radio_endpoint.port.local_address != connection.local_address:
@@ -275,10 +282,23 @@ class UhdMacRuntime:
             outbound = connection.start(radio_endpoint.session.hardware_time_ns())
         while time.monotonic() < deadline:
             if connection.session is not None and outbound is None:
-                return cls(
-                    MacNodeRuntime(connection, radio_endpoint.port, model),
-                    radio_endpoint,
-                )
+                port = radio_endpoint.port
+                if require_secure:
+                    from adaptive_sdr.security.tdd import SecureTddScheduledPort
+                    from adaptive_sdr.security.uhd_handshake import UhdSecurePeerHandshake
+
+                    channel = UhdSecurePeerHandshake.establish(
+                        connection, radio_endpoint, identity, trust_store,
+                        timeout_s=min(timeout_s, 15.0),
+                    )
+                    port = SecureTddScheduledPort(
+                        port.scheduler.plan, connection.role,
+                        connection.local_address, connection.peer_address,
+                        connection.limits, sample_rate_hz=port.sample_rate_hz,
+                        secure_channel=channel,
+                    )
+                    radio_endpoint.port = port
+                return cls(MacNodeRuntime(connection, port, model), radio_endpoint)
             if outbound is not None:
                 radio_endpoint.send_packet(
                     outbound, phy_sequence=sequence,
