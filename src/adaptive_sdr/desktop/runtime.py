@@ -23,6 +23,7 @@ class DesktopRuntimeBundle:
     submit_transfer_packets: Callable | None = None
     cognitive_radio_service: object | None = None
     mac_service: object | None = None
+    voice_service: object | None = None
 
     @staticmethod
     def create_uhd_mac_service(
@@ -101,6 +102,24 @@ class DesktopRuntimeBundle:
         return MacCommunicationService(runtime)
 
     @staticmethod
+    def create_voice_service(
+        mac_service,
+        *,
+        audio_config=None,
+        input_device=None,
+        output_device=None,
+    ):
+        """Create PTT/Opus/jitter voice adapters on an established MAC session."""
+        from adaptive_sdr.desktop.services.voice import MacVoiceService
+
+        return MacVoiceService(
+            mac_service,
+            audio_config=audio_config,
+            input_device=input_device,
+            output_device=output_device,
+        )
+
+    @staticmethod
     def create_cognitive_radio_service(
         radio_service,
         mac_service,
@@ -164,14 +183,16 @@ class DesktopRuntimeBundle:
         if transfer_service is None and self.mac_service is not None:
             from adaptive_sdr.desktop.services.mac_transfer import MacFileDataTransferService
             transfer_service = MacFileDataTransferService(self.mac_service)
+        audio_service = self.voice_service.audio_service if self.voice_service is not None else self.audio_service
         return DesktopServices.create(
             radio_service=self.radio_service,
             ai_runtime=self.ai_runtime,
             ai_feedback_provider=self.ai_feedback_provider,
-            audio=self.audio_service,
+            audio=audio_service,
             video=self.video_service,
             transfer=transfer_service,
             submit_transfer_packets=self.submit_transfer_packets,
             cognitive_radio=self.cognitive_radio_service,
             mac=self.mac_service,
+            voice=self.voice_service,
         )
