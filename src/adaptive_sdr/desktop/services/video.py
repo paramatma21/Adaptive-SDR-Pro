@@ -40,7 +40,7 @@ class VideoCommunicationService:
         playback_worker,
     ):
         for obj, methods, label in (
-            (source, ("start", "read", "close"), "video source"),
+            (source, ("start", "service", "read", "close"), "video source"),
             (encoder, ("encode", "flush", "close"), "H.264 encoder"),
             (playback_worker, ("start", "receive", "service", "close"), "video playback worker"),
         ):
@@ -88,11 +88,10 @@ class VideoCommunicationService:
                 return self.snapshot()
             except Exception as exc:
                 self._record_error(exc)
-                if playback_started:
-                    try:
-                        self.playback.close()
-                    except Exception:
-                        pass
+                try:
+                    self.playback.close()
+                except Exception:
+                    pass
                 try:
                     self.source.close()
                 except Exception:
