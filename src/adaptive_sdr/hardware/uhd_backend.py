@@ -29,11 +29,18 @@ class UHDBackend:
         import uhd
         if self.device is not None:
             raise RuntimeError("already open")
-        if not config.serial:
-            raise ValueError("explicit device serial required")
         self.config = config
         try:
-            self.device = uhd.usrp.MultiUSRP("serial=" + config.serial)
+            if config.serial:
+                device_args = config.serial if "=" in config.serial else "serial=" + config.serial
+            else:
+                found = [str(address) for address in uhd.find_devices("")]
+                if not found:
+                    raise RuntimeError("no compatible UHD device found")
+                if len(found) != 1:
+                    raise ValueError("multiple UHD devices found; select a device or provide its serial")
+                device_args = found[0]
+            self.device = uhd.usrp.MultiUSRP(device_args)
             tx_config = config.tx_settings()
             for c in config.channels:
                 self.device.set_rx_rate(config.sample_rate, c)
