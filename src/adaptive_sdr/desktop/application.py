@@ -409,8 +409,8 @@ class UnifiedDesktopApplication:
 
     def _start_media(self, service, label):
         try:
-            service.start()
             if label == "Audio":
+                service.start()
                 self._audio_active = True
             else:
                 service.start(source_background=True, playback_background=True)
