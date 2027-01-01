@@ -86,7 +86,7 @@ Audio, video and AI software integration regression suites:
 
 ## Status
 
-The software-side implementation for milestones 17.11–17.21 is committed. The repository's Python 3.12 GitHub Actions full-suite run passed **2,368 tests, 197 subtests, with 43 skipped and 0 failures** on 2027-01-01. This is software CI evidence only. Phase 17.19 now runs a matched in-repository fixed-robust vs adaptive-ACM MAC/PHY comparison using identical workload/channel settings and reports goodput, p95 latency, data-frame count, retransmissions and profile selection. This is software-simulation evidence, not a comparison with unrelated external SDR products. External platform comparison and physical RF experiments remain pending.
+The software-side implementation for milestones 17.11–17.21 is committed. The repository's Python 3.12 GitHub Actions full-suite run passed **2,369 tests, 197 subtests, with 43 skipped and 0 failures** on 2027-01-01. This is software CI evidence only. Phase 17.19 now runs a matched in-repository fixed-robust vs adaptive-ACM MAC/PHY comparison using identical workload/channel settings and reports goodput, p95 latency, data-frame count, retransmissions and profile selection. This is software-simulation evidence, not a comparison with unrelated external SDR products. External platform comparison and physical RF experiments remain pending.
 
 
 ## Phase 17.19 comparison tooling addendum — 2027-01-01
