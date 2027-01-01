@@ -24,6 +24,11 @@ ai-test = [
     "torch>=2.2",
     "xgboost>=2.0",
 ]
+media = [
+    "av>=14,<17",
+    "sounddevice>=0.4.6",
+    "Pillow>=10",
+]
 media-test = [
     "av>=14,<17",
 ]
