@@ -101,6 +101,10 @@ class UhdTddRadioEndpoint:
     def send_ai_packet(self, ai_controller, packet, *, phy_sequence: int,
                        retry: bool = False) -> UhdTddTransmission:
         """Run feedback-gated AI selection, then transmit its prepared TDD burst."""
+        if type(phy_sequence) is not int or phy_sequence < 0:
+            raise ValueError("phy_sequence must be a non-negative integer")
+        if type(retry) is not bool:
+            raise ValueError("retry must be boolean")
         prepare = getattr(ai_controller, "prepare", None)
         if not callable(prepare):
             raise ValueError("AI controller must expose prepare(packet, sequence, now_ns)")
