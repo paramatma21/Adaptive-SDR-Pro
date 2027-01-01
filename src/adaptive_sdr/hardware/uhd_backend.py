@@ -1,5 +1,6 @@
 """Initial persistent UHD adapter. Hardware validation required."""
 import numpy as np
+import time
 
 
 def discover():
@@ -94,6 +95,24 @@ class UHDBackend:
             raise ValueError("hardware time must be finite and non-negative")
         import uhd
         self.device.set_time_next_pps(uhd.types.TimeSpec(value))
+
+    def wait_for_external_reference(self, timeout=5.0):
+        """Wait for the motherboard ref_locked sensor; false means no lock."""
+        if self.device is None:
+            raise RuntimeError("device not open")
+        value = float(timeout)
+        if not np.isfinite(value) or not 0 < value <= 60:
+            raise ValueError("timeout must be in (0, 60]")
+        deadline = time.monotonic() + value
+        while time.monotonic() < deadline:
+            try:
+                locked = self.device.get_mboard_sensor("ref_locked").to_bool()
+            except Exception:
+                return False
+            if locked:
+                return True
+            time.sleep(0.05)
+        return False
 
     def configure_external_timebase(self):
         """Select external 10 MHz/PPS references; caller must provide and verify them."""
