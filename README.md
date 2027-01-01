@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation **PASS**; Phase 17.3 burst-loss recovery **PASS** (6 tests); Phase 17.4 retains 10 ms TDD slots and tests reducing guard time from 1 ms to 0.5 ms; validation PASS — 12 focused tests passed in 13.76s; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.4 software validation **PASS**; Phase 17.5 real-time video playout optimization implemented; validation pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -140,7 +140,8 @@ Added configurable deterministic burst-erasure injection to the shared-clock OFD
 
 ## Phase 17.4 — Latency optimization
 
-Reduced the shared-clock simulation's symmetric TDD slot duration from 10 ms to 5 ms (1 ms guards retained) to provide more frequent transmit opportunities. Added a regression comparing p95 application delivery latency with the prior 10 ms schedule while requiring exact delivery. Validation is pending; shorter slots may increase guard overhead, so throughput must also be reviewed. This is software simulation only, not B210 RF latency evidence. See [Phase 17.4 latency optimization](docs/phase17_milestone17_4_latency_optimization.md).
+**Validation PASS:** 12 tests passed in 14.02 seconds across the latency, integrated MAC and packet-loss regression suites. The implementation retains 10 ms TDD slots and reduces the simulation guard interval from 1 ms to 0.5 ms while preserving exact delivery. This is software-simulation evidence, not measured B210 RF latency. See [Phase 17.4 latency optimization](docs/phase17_milestone17_4_latency_optimization.md).
 
+## Phase 17.5 — Real-time processing optimization
 
-Phase 17.4 correction: the 5 ms TDD slot experiment caused OFDM burst-capacity regressions and was reverted. The current implementation retains 10 ms slots and tests a 0.5 ms guard interval (baseline 1 ms); validation is pending.
+Implemented a cached PTS/sequence ordering for the bounded decoded-video playout queue. Queue mutations invalidate the cache, and polling now scans only the due prefix, stopping at the first future frame while preserving newest-due-frame selection and catch-up drop accounting. Focused validation is pending; no numeric performance speedup is claimed until benchmarked. See [Phase 17.5 real-time processing optimization](docs/phase17_milestone17_5_realtime_processing.md).
