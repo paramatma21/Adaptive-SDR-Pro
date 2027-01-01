@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.2: 55 focused tests passed and profiled runtime 20.53 s; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.3 burst-loss recovery stress test implemented, validation pending; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -65,7 +65,13 @@ Implemented `adaptive_sdr.multimedia.profiling.profile_callable` and `scripts/pr
 
 ### 17.2 Transmission throughput optimization
 
-Implemented and validated a receive-synchronization optimization in `adaptive_sdr.phy.automatic_sync`: replaced the 17-hypothesis full-buffer CFO sweep with vectorized repeated-half training correlation, local frame-boundary refinement, CFO estimation and matched-correlation verification. Existing frame format, modulation, FEC and MAC behaviour are unchanged. **Validation PASS: 55 focused tests passed in 2.69s.** End-to-end software profiling wall time fell from 23.07 s to 20.53 s (about 11.0%); CPU time was 21.03 s and Python-traced peak memory 13.03 MB. Simulated transport goodput remained 255.88 kbps, with audio and video each delivering 8/8 synthetic units exactly. This is software profiling evidence, not RF throughput validation. See [Phase 17.2 transmission throughput optimization](docs/phase17_milestone17_2_transmission_throughput.md).\n\nThe remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
+Implemented and validated a receive-synchronization optimization in `adaptive_sdr.phy.automatic_sync`: replaced the 17-hypothesis full-buffer CFO sweep with vectorized repeated-half training correlation, local frame-boundary refinement, CFO estimation and matched-correlation verification. Existing frame format, modulation, FEC and MAC behaviour are unchanged. **Validation PASS: 55 focused tests passed in 2.69s.** End-to-end software profiling wall time fell from 23.07 s to 20.53 s (about 11.0%); CPU time was 21.03 s and Python-traced peak memory 13.03 MB. Simulated transport goodput remained 255.88 kbps, with audio and video each delivering 8/8 synthetic units exactly. This is software profiling evidence, not RF throughput validation. See [Phase 17.2 transmission throughput optimization](docs/phase17_milestone17_2_transmission_throughput.md).
+
+### 17.3 Packet-loss reduction
+
+Added configurable deterministic consecutive erasures for the same reliable DATA packet in the shared-clock OFDM/TDD simulation. The new regression scenario drops the first three attempts, then checks robust retry, exact delivery of all application messages, reliable acknowledgement and no pending/failed reliable messages. The default simulation's existing one-erasure scenario is unchanged. Focused validation is pending. This is software recovery stress evidence, not a measured RF packet-loss reduction. See [Phase 17.3 packet-loss reduction](docs/phase17_milestone17_3_packet_loss_reduction.md).
+
+The remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
 
 ## Phase 16 — Unified Desktop Application
 
