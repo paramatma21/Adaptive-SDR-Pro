@@ -42,11 +42,11 @@ Then run the complete project software suite:
 & "$env:USERPROFILE\radioconda\envs\asdr-sdr\python.exe" -m pytest -q -ra -W error
 ```
 
-The developer reported **110 tests passed** for the Phase 16 focused validation command. This validates the selected Phase 16 software tests; it does not establish RF/hardware qualification. The separate complete-project suite result has not been reported in this milestone.
+The developer-reported focused Phase 16 run passed **110 tests**. The latest complete-project CI run passed **2,369 tests, 197 subtests, with 43 skipped**. These results validate software paths with fake devices; they do not establish RF/hardware qualification.
 
 ## Validation result
 
-**PASS — 110 tests passed** (developer-reported Phase 16 focused suite). Complete-project suite result not reported as part of this milestone.
+**PASS — 110 focused Phase 16 tests; 2,369 full-suite tests and 197 subtests passed, with 43 skipped.** Physical RF validation remains pending.
 
 
 ## Final GUI integration addendum — 2027-01-01
@@ -101,16 +101,9 @@ submits the resulting burst through UHD timed TX metadata. Because the
 endpoint accepts `TddScheduledPort` subclasses, the same path can use
 `SecureTddScheduledPort` so the packet is encrypted at the MAC/PHY boundary.
 
-The desktop launcher accepts a pre-composed `DesktopServices` bundle through
-`run(services)`. The application composition owner supplies the MAC
-transmission queue/ARQ submitter, AI runtime, audio/video adapters, transfer
-service, and cognitive-radio service. This keeps raw RF TX behind the
-application's explicit communication/runtime controls rather than exposing
-unmanaged sample writes in the GUI.
-
-
-A typed `DesktopRuntimeBundle` now provides the final composition entry point:
-it collects the configured radio service, AI runtime and feedback provider,
-audio/video services, file-transfer service and MAC packet submitter, plus
-the cognitive-radio service, then builds the single `DesktopServices` object
-consumed by `run(services)`. The bundle is lazy and does not open hardware.
+The default `run()` launcher constructs the single desktop shell and
+dynamically composes the live radio/MAC runtime after explicit device selection
+and peer setup. The typed `DesktopRuntimeBundle` remains available for
+injected test doubles and custom deployments; it is lazy and never opens
+hardware by itself. Raw RF TX remains behind the MAC/TDD runtime and the
+application's explicit communication controls.
