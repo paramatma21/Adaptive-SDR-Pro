@@ -23,6 +23,7 @@ class UHDBackend:
         self._rx_active = False
         self._tx_active = False
         self._tx_started = False
+        self._tx_end_time_s = None
 
     def open(self, config):
         import uhd
@@ -140,6 +141,8 @@ class UHDBackend:
         self.poll_tx_events()
         if n:
             self._tx_started = True
+            tx_rate = float(self.config.tx_settings().sample_rate)
+            self._tx_end_time_s = when + n / tx_rate
         return n
 
     def receive_at(self, count, device_time_s, timeout=0.1):
@@ -220,6 +223,7 @@ class UHDBackend:
             raise RuntimeError("stream already active")
         self._tx_active = True
         self._tx_started = False
+        self._tx_end_time_s = None
 
     def stop_tx(self):
         import uhd
@@ -227,6 +231,9 @@ class UHDBackend:
             if self._tx_started:
                 md = uhd.types.TXMetadata()
                 md.end_of_burst = True
+                if self._tx_end_time_s is not None:
+                    md.has_time_spec = True
+                    md.time_spec = uhd.types.TimeSpec(self._tx_end_time_s)
                 self.tx.send(np.empty((len(self.config.channels), 0), dtype=np.complex64), md, 0.1)
             self._tx_active = False
             self._tx_started = False
@@ -280,6 +287,7 @@ class UHDBackend:
                     self.stop_rx()
         finally:
             self._tx_active = self._tx_started = self._rx_active = False
+            self._tx_end_time_s = None
             self.tx = None
             self.rx = None
             self.device = None
