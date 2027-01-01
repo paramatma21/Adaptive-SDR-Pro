@@ -12,8 +12,8 @@ def _services(feedback):
     rng = np.random.default_rng(101)
     scanner = SpectrumScanService(
         (915e6, 920e6), sample_rate_hz=1e6, noise_power=1.0,
-        capture=lambda _: (rng.normal(size=256) + 1j * rng.normal(size=256)) / np.sqrt(2),
-        fft_size=64,
+        capture=lambda _: (rng.normal(size=4096) + 1j * rng.normal(size=256)) / np.sqrt(2),
+        fft_size=256,
     )
     decision = CognitiveDecisionService(
         scanner,
