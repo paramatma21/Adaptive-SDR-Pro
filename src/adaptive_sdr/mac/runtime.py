@@ -1,0 +1,284 @@
+"""Production MAC session runtime shared by software and UHD TDD transports.
+
+This module extracts the stateful session pipeline used by the full-stack
+simulation into a reusable endpoint: connection-bound ARQ, quality feedback,
+receiver capacity feedback, QoS scheduling, and application delivery.
+The runtime never treats local TX completion as peer delivery.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from adaptive_sdr.intelligence.compact_acm import CompactModel
+from adaptive_sdr.mac.adaptive_profile import AdaptiveProfileTransmitter
+from adaptive_sdr.mac.adaptive_timeout import AdaptiveTimeoutEndpoint
+from adaptive_sdr.mac.architecture import (
+    DeliveryPolicy, MacLimits, PhyTxResult, ServiceRequest, UINT64_MAX,
+)
+from adaptive_sdr.mac.bitmap_ack import BitmapAckConfig
+from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint, is_quality_feedback
+from adaptive_sdr.mac.connection import ConnectionEndpoint, ConnectionState
+from adaptive_sdr.mac.flow_control import FlowController, is_credit_feedback
+from adaptive_sdr.mac.health import ConnectionHealthMonitor, HealthConfig
+from adaptive_sdr.mac.packet import MacPacket, PacketKind
+from adaptive_sdr.mac.qos import QoSConfig, PrioritizedTransmissionQueue
+from adaptive_sdr.mac.sliding_window import SlidingWindowConfig
+from adaptive_sdr.mac.transmission_queue import TxItem
+from adaptive_sdr.mac.tdd import TddScheduledPort
+
+
+@dataclass(frozen=True, slots=True)
+class MacRuntimeSnapshot:
+    active: bool
+    local_address: int
+    peer_address: int
+    queued_packets: int
+    pending_reliable_packets: int
+    delivered_messages: int
+    received_messages: int
+    rejected_packets: int
+    arq: object
+    flow: object
+    quality: object
+    health: object
+    transmitter: object
+
+
+class MacNodeRuntime:
+    """One established peer session's complete MAC scheduling pipeline.
+
+    Create only after ConnectionEndpoint.session is established and the
+    supplied TDD port is bound to that exact peer/role. Call poll() regularly,
+    submit() from application producers, receive() for decoded peer bursts,
+    and use prepare_next()/complete() around the physical transport.
+    """
+
+    def __init__(
+        self,
+        connection: ConnectionEndpoint,
+        port: TddScheduledPort,
+        model: CompactModel,
+        *,
+        bitmap_config: BitmapAckConfig | None = None,
+        window_config: SlidingWindowConfig | None = None,
+        qos: QoSConfig | None = None,
+        health_config: HealthConfig | None = None,
+    ) -> None:
+        if not isinstance(connection, ConnectionEndpoint) or connection.session is None:
+            raise ValueError("MAC runtime requires an established connection")
+        if not isinstance(port, TddScheduledPort):
+            raise ValueError("expected a TDD scheduled port")
+        if (port.local_address != connection.local_address
+                or port.peer_address != connection.peer_address
+                or port.scheduler.role != connection.role):
+            raise ValueError("TDD port does not match the established connection")
+        if not isinstance(model, CompactModel):
+            raise ValueError("expected a trained compact ACM model")
+        self.connection, self.port = connection, port
+        self.arq = AdaptiveTimeoutEndpoint(
+            connection,
+            bitmap_config=bitmap_config or BitmapAckConfig(64, 4, 5_000_000),
+            window_config=window_config or SlidingWindowConfig(8),
+        )
+        self.quality = ChannelFeedbackEndpoint(connection)
+        self.transmitter = AdaptiveProfileTransmitter(self.quality, port, model)
+        self.queue = PrioritizedTransmissionQueue(
+            self.transmitter, self.arq,
+            qos=qos or QoSConfig(),
+        )
+        self.flow = FlowController(self.queue)
+        self.health = ConnectionHealthMonitor(
+            connection, health_config or HealthConfig(100_000_000, 80_000_000, 3)
+        )
+        self._delivered: dict[int, object] = {}
+        self._received: dict[int, object] = {}
+        self._rejected_packets = 0
+        self._closed = False
+
+    @staticmethod
+    def _enqueue_result(result) -> None:
+        if not result.accepted:
+            raise BufferError("MAC control/recovery batch was backpressured")
+
+    def _enqueue(self, packets, now_ns: int) -> None:
+        items = tuple(TxItem(packet) for packet in packets)
+        if items:
+            self._enqueue_result(self.queue.enqueue(items, now_ns))
+
+    def poll(self, now_ns: int) -> None:
+        """Advance timers and enqueue retries, heartbeat, credits and feedback."""
+        self._require_active()
+        if not self.flow.flush_staged(now_ns):
+            raise BufferError("staged application SDU remains backpressured")
+        self._enqueue_result(self.queue.enqueue_update(self.arq.poll(now_ns), now_ns))
+        heartbeat = self.health.poll(now_ns)
+        if heartbeat is not None:
+            self._enqueue((heartbeat,), now_ns)
+        credit = self.flow.poll_credit(now_ns)
+        if credit is not None:
+            self._enqueue((credit,), now_ns)
+        report = self.quality.poll(now_ns)
+        if report is not None:
+            self._enqueue((report,), now_ns)
+
+    def submit(self, request: ServiceRequest, now_ns: int):
+        """Submit an SDU through bounded flow admission, fragmentation and ARQ."""
+        self._require_active()
+        if not isinstance(request, ServiceRequest):
+            raise ValueError("expected an application ServiceRequest")
+        if request.submitted_ns > now_ns:
+            raise ValueError("application request timestamp is in the future")
+        result = self.flow.submit(request, now_ns)
+        if not result.accepted and result.disposition.value in ("closed", "too_large"):
+            raise ValueError("application SDU rejected: " + result.disposition.value)
+        return result
+
+    def receive(self, result, iq, now_ns: int) -> tuple[object, ...]:
+        """Process a decoded TDD burst and return newly delivered SDUs."""
+        self._require_active()
+        self.quality.observe_rx(self.port, result, iq, now_ns)
+        delivered = []
+        for item in result.accepted:
+            packet = item.packet
+            if packet.kind == PacketKind.DATA:
+                received = self.arq.on_data(packet, now_ns)
+                self._enqueue(received.data.feedback, now_ns)
+                message = received.data.received.message
+                if message is not None:
+                    if message.message_id in self._received:
+                        self._rejected_packets += 1
+                        continue
+                    self._received[message.message_id] = message.indication
+                    delivered.append(message.indication)
+            elif is_credit_feedback(packet):
+                self.flow.on_credit(packet, now_ns)
+            elif is_quality_feedback(packet):
+                self.quality.on_feedback(packet, now_ns)
+            elif packet.payload.startswith(b"AHLT"):
+                reply = self.health.on_packet(packet, now_ns)
+                if reply is not None:
+                    self._enqueue((reply,), now_ns)
+            elif packet.payload.startswith(b"ACON"):
+                # Connection control is accepted only while the connection
+                # endpoint is still negotiating; an established session does
+                # not silently replace its peer/session.
+                if self.connection.state != ConnectionState.ESTABLISHED:
+                    reply = self.connection.on_packet(packet, now_ns)
+                    if reply is not None:
+                        self._enqueue((reply,), now_ns)
+                else:
+                    self._rejected_packets += 1
+            else:
+                update = self.arq.on_feedback(packet, now_ns).update
+                self._enqueue_result(self.queue.enqueue_update(update, now_ns))
+        return tuple(delivered)
+
+    def prepare_next(self, phy_sequence: int, now_ns: int):
+        """Lease and adapt the next packet; None means the queue is idle."""
+        self._require_active()
+        self.poll(now_ns)
+        return self.queue.prepare_next(phy_sequence, now_ns)
+
+    def complete(self, lease_id: int, result: PhyTxResult) -> None:
+        """Report local transport completion; peer ACK remains ARQ-owned."""
+        self._require_active()
+        self.queue.complete(lease_id, result)
+
+    def _require_active(self):
+        if self._closed or self.connection.session is None:
+            raise RuntimeError("MAC session is closed")
+
+    def snapshot(self, now_ns: int) -> MacRuntimeSnapshot:
+        active = not self._closed and self.connection.session is not None
+        queue = self.queue.snapshot(now_ns)
+        arq = self.arq.snapshot(now_ns)
+        return MacRuntimeSnapshot(
+            active, self.connection.local_address, self.connection.peer_address,
+            queue.queued_packets, len(arq.bitmap.window.arq.pending_packets),
+            arq.bitmap.window.arq.acknowledged_messages, len(self._received),
+            self._rejected_packets, arq, self.flow.snapshot(now_ns),
+            self.quality.snapshot(now_ns), self.health.snapshot(now_ns),
+            self.transmitter.snapshot(),
+        )
+
+    def close(self) -> None:
+        self._closed = True
+        self._delivered.clear()
+        self._received.clear()
+
+
+class UhdMacRuntime:
+    """Drive one MacNodeRuntime through its matching hardware-time TDD endpoint.
+
+    A caller owns the RadioSession, connection handshake and shared PPS
+    timebase. This adapter owns the MAC packet pump and enforces the same
+    queue lease/completion semantics for timed UHD transport.
+    """
+
+    def __init__(self, node: MacNodeRuntime, radio_endpoint) -> None:
+        from adaptive_sdr.hardware.tdd_endpoint import UhdTddRadioEndpoint
+
+        if not isinstance(node, MacNodeRuntime):
+            raise ValueError("expected a MacNodeRuntime")
+        if not isinstance(radio_endpoint, UhdTddRadioEndpoint):
+            raise ValueError("expected a UhdTddRadioEndpoint")
+        if radio_endpoint.port is not node.port:
+            raise ValueError("UHD endpoint and MAC runtime must share the same TDD port")
+        self.node, self.radio_endpoint = node, radio_endpoint
+        self._phy_sequence = 0
+        self._closed = False
+
+    def send_next(self):
+        """Transmit at most one queued packet in this endpoint's owned TDD slot."""
+        if self._closed:
+            raise RuntimeError("UHD MAC runtime is closed")
+        now_ns = self.radio_endpoint.session.hardware_time_ns()
+        lease = self.node.prepare_next(self._phy_sequence, now_ns)
+        if lease is None:
+            return None
+        sequence = self._phy_sequence
+        try:
+            eligible = self.node.queue.eligible(
+                lease.lease_id, lease.adaptive.burst.reservation.start_ns
+            )
+            if not eligible:
+                raise RuntimeError("TX lease expired before its reserved TDD slot")
+            sent = self.radio_endpoint.send_ai_packet(
+                self.node.transmitter, lease.record.packet,
+                phy_sequence=sequence, retry=lease.record.retry,
+            )
+            observed_ns = self.radio_endpoint.session.hardware_time_ns()
+            self.node.complete(
+                lease.lease_id, PhyTxResult(sequence, True, observed_ns)
+            )
+            self._phy_sequence = (sequence + 1) & 0xFFFFFFFF
+            return sent
+        except Exception as exc:
+            observed_ns = self.radio_endpoint.session.hardware_time_ns()
+            self.node.complete(
+                lease.lease_id,
+                PhyTxResult(sequence, False, observed_ns, str(exc) or type(exc).__name__),
+            )
+            raise
+
+    def receive_next(self, *, timeout: float = 0.1):
+        """Capture the peer's scheduled slot and deliver decoded MAC SDUs."""
+        if self._closed:
+            raise RuntimeError("UHD MAC runtime is closed")
+        reception = self.radio_endpoint.receive_peer_slot(timeout=timeout)
+        now_ns = self.radio_endpoint.session.hardware_time_ns()
+        return self.node.receive(reception.result, reception.iq, now_ns)
+
+    def service_once(self, *, receive_timeout: float = 0.1):
+        """Advance timers, transmit one packet if queued, then service peer RX."""
+        now_ns = self.radio_endpoint.session.hardware_time_ns()
+        self.node.poll(now_ns)
+        sent = self.send_next()
+        received = self.receive_next(timeout=receive_timeout)
+        return {"transmitted": sent is not None, "delivered": received}
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        self.node.close()
