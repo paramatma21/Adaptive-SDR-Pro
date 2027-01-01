@@ -27,4 +27,5 @@ to the established session runtime.
 
 `tests/test_desktop_audio.py` covers explicit device lifecycle, TX/RX callback
 delegation, empty capture, startup rollback, idempotent shutdown, and inactive
-poll rejection. Tests await execution in the developer's local environment.
+poll rejection. The developer reported **19 passed in 2.08s** across the Phase
+16.6–16.8 focused suites, including all 7 audio tests.
