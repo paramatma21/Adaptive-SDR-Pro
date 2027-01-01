@@ -609,16 +609,34 @@ class UnifiedDesktopApplication:
         self.spectrum_noise.pack(side="left", padx=6)
         ttk.Button(scan, text="Run multi-frequency scan",
                    command=self._scan_spectrum).pack(side="left", padx=6)
-        cognitive = ttk.Frame(card)
+        cognitive = ttk.LabelFrame(card, text="Cognitive policy inputs")
         cognitive.pack(fill="x", pady=(6, 4))
+        self.cognitive_current_power = self._entry(
+            cognitive, "Current TX power (dBm)", ""
+        )
+        self.cognitive_min_power = self._entry(
+            cognitive, "Minimum allowed power (dBm)", ""
+        )
+        self.cognitive_max_power = self._entry(
+            cognitive, "Maximum allowed power (dBm)", ""
+        )
+        self.cognitive_min_rate = self._entry(
+            cognitive, "Minimum data rate (bps)", ""
+        )
+        self.cognitive_max_rate = self._entry(
+            cognitive, "Maximum data rate (bps)", ""
+        )
+        self.cognitive_min_snr = self._entry(
+            cognitive, "Minimum SNR (dB)", ""
+        )
         ttk.Button(
             cognitive, text="Enable safe cognitive switching…",
             command=self._enable_cognitive_radio,
             state="normal" if self.services.mac is not None else "disabled",
-        ).pack(side="left")
+        ).pack(side="left", padx=6, pady=4)
         ttk.Label(
             cognitive,
-            text="Requires fresh external primary-user observations and live peer ACK/NACK feedback.",
+            text="Requires a fresh external primary-user JSON source and live peer ACK/NACK feedback. Power/rate values are policy inputs only; this does not change UHD gain.",
             wraplength=650,
         ).pack(side="left", padx=8)
         ttk.Label(card, textvariable=self._monitor_text, justify="left",
@@ -1013,6 +1031,12 @@ class UnifiedDesktopApplication:
                 if value.strip()
             )
             noise_power = float(self.spectrum_noise.get())
+            current_power = float(self.cognitive_current_power.get())
+            min_power = float(self.cognitive_min_power.get())
+            max_power = float(self.cognitive_max_power.get())
+            min_rate = int(self.cognitive_min_rate.get())
+            max_rate = int(self.cognitive_max_rate.get())
+            min_snr = float(self.cognitive_min_snr.get())
             if not frequencies:
                 raise ValueError("Enter at least one scan frequency in MHz.")
             service = DesktopRuntimeBundle.create_cognitive_radio_service(
@@ -1026,14 +1050,13 @@ class UnifiedDesktopApplication:
                     max_observation_age_s=1.0,
                     minimum_confidence=0.9,
                 ),
-                requests=(AllocationRequest("adaptive-sdr-link", minimum_snr_db=0.0),),
-                # Policy values are advisory; they do not change UHD TX gain.
-                current_power_dbm=0.0,
+                requests=(AllocationRequest("adaptive-sdr-link", minimum_snr_db=min_snr),),
+                current_power_dbm=current_power,
                 transmission_limits=TransmissionLimits(
-                    min_power_dbm=-30.0,
-                    max_power_dbm=30.0,
-                    min_data_rate_bps=100_000,
-                    max_data_rate_bps=10_000_000,
+                    min_power_dbm=min_power,
+                    max_power_dbm=max_power,
+                    min_data_rate_bps=min_rate,
+                    max_data_rate_bps=max_rate,
                 ),
                 monitor=self.services.spectrum.monitor,
             )
