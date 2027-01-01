@@ -97,6 +97,9 @@ class VideoFrameScheduler:
         self._anchor_arrival = None
         self._started = False
         self._queue = {}
+        # Cache PTS ordering between mutations. The receive/playout loop often
+        # polls and snapshots the same bounded queue several times per frame.
+        self._ordered_cache = None
         self._accepted = self._played = self._duplicates = 0
         self._late = self._expired = self._overflow = self._catchup = 0
         self._last_sequence = None
@@ -110,8 +113,16 @@ class VideoFrameScheduler:
     def _due(self, frame):
         return self._anchor_arrival + self.config.target_delay_ns + (frame.stamp.pts_ns - self._anchor_pts)
 
+    def _invalidate_ordered(self):
+        self._ordered_cache = None
+
     def _ordered(self):
-        return sorted(self._queue.values(), key=lambda item: (item.frame.stamp.pts_ns, item.frame.stamp.sequence))
+        if self._ordered_cache is None:
+            self._ordered_cache = tuple(sorted(
+                self._queue.values(),
+                key=lambda item: (item.frame.stamp.pts_ns, item.frame.stamp.sequence),
+            ))
+        return self._ordered_cache
 
     def push(self, frame, now_ns):
         self._advance(now_ns)
@@ -142,11 +153,13 @@ class VideoFrameScheduler:
             self._anchor_arrival = now_ns
 
         self._queue[stamp.sequence] = _QueuedFrame(frame, now_ns)
+        self._invalidate_ordered()
         self._accepted += 1
         if len(self._queue) > self.config.capacity_frames:
             oldest = min(self._queue.values(),
                          key=lambda item: (item.frame.stamp.pts_ns, item.frame.stamp.sequence))
             del self._queue[oldest.frame.stamp.sequence]
+            self._invalidate_ordered()
             self._overflow += 1
             if oldest.frame.stamp.sequence == stamp.sequence:
                 return VideoPlayoutResult(VideoPlayoutStatus.OVERFLOW)
@@ -159,6 +172,8 @@ class VideoFrameScheduler:
         ]
         for seq in expired:
             del self._queue[seq]
+        if expired:
+            self._invalidate_ordered()
         self._expired += len(expired)
         return len(expired)
 
@@ -167,14 +182,23 @@ class VideoFrameScheduler:
         if self._state == VideoPlayoutState.CLOSED:
             return None
         self._expire(now_ns)
-        due = [item for item in self._ordered() if self._due(item.frame) <= now_ns]
-        if not due:
+        # PTS order is also due-time order, so stop at the first future frame
+        # instead of allocating and scanning a second list of all due frames.
+        ordered = self._ordered()
+        selected = None
+        due_count = 0
+        for item in ordered:
+            if self._due(item.frame) > now_ns:
+                break
+            selected = item
+            due_count += 1
+        if selected is None:
             return None
 
-        selected = due[-1]
-        dropped = len(due) - 1
-        for item in due:
-            del self._queue[item.frame.stamp.sequence]
+        dropped = due_count - 1
+        for index in range(due_count):
+            del self._queue[ordered[index].frame.stamp.sequence]
+        self._invalidate_ordered()
         self._catchup += dropped
         lateness = now_ns - self._due(selected.frame)
         if lateness > self.config.max_lateness_ns:
@@ -206,6 +230,7 @@ class VideoFrameScheduler:
         if self._state == VideoPlayoutState.CLOSED:
             return
         self._queue.clear()
+        self._invalidate_ordered()
         self._anchor_pts = None
         self._anchor_arrival = None
         self._started = False
@@ -215,4 +240,5 @@ class VideoFrameScheduler:
     def close(self, now_ns):
         self._advance(now_ns)
         self._queue.clear()
+        self._invalidate_ordered()
         self._state = VideoPlayoutState.CLOSED
