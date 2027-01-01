@@ -3,7 +3,7 @@ import numpy as np
 from adaptive_sdr.desktop.services.cognitive_radio import CognitiveRadioService
 from adaptive_sdr.spectrum import (
     CognitiveDecisionService, PrimaryUserObservation, PrimaryUserProtectionPolicy,
-    SpectrumScanService, TransmissionFeedback, TransmissionLimits,
+    SpectrumScanService, LiveReceiverFeedback, TransmissionFeedback, TransmissionLimits,
 )
 
 
@@ -42,7 +42,7 @@ def test_cognitive_desktop_service_does_not_retune_without_receiver_feedback():
 
 
 def test_cognitive_desktop_service_switches_only_to_policy_selected_allowlisted_channel():
-    scanner, decision = _services(TransmissionFeedback(15.0, 0.001))
+    scanner, decision = _services(LiveReceiverFeedback(TransmissionFeedback(15.0, 0.001), __import__("time").time()))
     retunes = []
     service = CognitiveRadioService(scanner, decision, retune=retunes.append)
 
