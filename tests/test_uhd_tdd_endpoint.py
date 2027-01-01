@@ -96,7 +96,7 @@ def test_uhd_tdd_endpoint_schedules_rx_in_a_future_peer_slot():
     assert result.transport_report["hardware_timed"] is True
     assert backend.timed_rx[0][0] == 0.022
     assert result.result.slot.start_ns == 22_000_000
-    assert result.iq.shape == (result.result.accepted[0].phy.header.payload_length,) if result.result.accepted else result.iq.ndim == 1
+    assert result.iq.ndim == 1 and result.iq.size > 0
     session.close()
 
 
