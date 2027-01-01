@@ -124,3 +124,20 @@ remains pending:** both radios must be connected to a common external 10 MHz
 and PPS reference, reset on the same PPS edge, and tested over RF. Host-side
 timing methods are best-effort only; use the `*_at` hardware-time methods for
 TDD operation.
+
+
+## Matched internal ACM comparison — 2027-01-01
+
+Added `run_adaptive_baseline_comparison` and
+`scripts/phase17_19_comparison.py`. The harness runs the same two-node
+software OFDM/TDD workload twice with identical seed, SNR, CFO, erasure
+pattern, MAC/ARQ settings and messages:
+
+- Baseline: fixed robust BPSK/repetition profile.
+- Candidate: trained compact adaptive modulation/coding profile.
+
+It reports exact delivery, software goodput, p95 application latency,
+retransmissions and selected modulation counts. This closes the missing
+**matched in-repository software baseline**. It does not constitute a
+comparison against an external SDR platform; that still requires comparable,
+source-backed measurements. No RF is used.
