@@ -897,7 +897,10 @@ class UnifiedDesktopApplication:
             else:
                 if self.services.mac is None or not self.services.mac.snapshot().active:
                     raise RuntimeError("Start the bidirectional MAC link before starting video.")
-                service.start(source_background=True, playback_background=False)
+                service.start(
+                    source_background=True, playback_background=False,
+                    transmit_background=True,
+                )
                 self._video_active = True
             self._record(f"{label} service started", subsystem=label.lower())
         except Exception as exc:
@@ -1241,7 +1244,8 @@ class UnifiedDesktopApplication:
                 self._record("Audio processing failed", "ERROR", "audio", exc)
         if self._video_active and self.services.video is not None:
             try:
-                self.services.video.transmit_once()
+                if not getattr(self.services.video, "background_transmit_active", False):
+                    self.services.video.transmit_once()
                 self.services.video.service_playout()
                 frame = self.services.video.read_display_frame()
                 if frame is not None and self._video_preview_label is not None:
