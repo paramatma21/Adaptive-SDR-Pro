@@ -682,6 +682,13 @@ class UnifiedDesktopApplication:
             card, background="#101820", height=260, highlightthickness=0
         )
         self._waterfall_canvas.pack(fill="both", expand=True, pady=(4, 0))
+        self._waterfall_canvas.bind(
+            "<Configure>",
+            lambda _event: (
+                self._draw_waterfall(self._spectrum_scanner.snapshot())
+                if self._spectrum_scanner is not None else None
+            ),
+        )
         if self._spectrum_scanner is not None:
             self._draw_waterfall(self._spectrum_scanner.snapshot())
 
