@@ -179,6 +179,8 @@ class UnifiedDesktopApplication:
         self._devices = {}
         self._audio_active = False
         self._video_active = False
+        self._video_photo = None
+        self._video_preview_label = None
         self._closed = False
         self._device_status = tk.StringVar(value="Not scanned")
         self._session_status = tk.StringVar(value="Disconnected")
@@ -394,6 +396,13 @@ class UnifiedDesktopApplication:
             ).pack(side="left", padx=5)
         self._media_controls(media, "Audio", self.services.audio)
         self._media_controls(media, "Video", self.services.video)
+        if self.services.mac is not None and self.services.video is None:
+            ttk.Button(
+                media, text="Choose video file…", command=self._enable_video
+            ).pack(side="left", padx=5)
+        if self.services.video is not None:
+            self._video_preview_label = ttk.Label(media, text="Video preview will appear here")
+            self._video_preview_label.pack(side="bottom", anchor="w", pady=(8, 0))
         if self.services.voice is not None:
             ptt = ttk.Button(media, text="Hold to talk")
             ptt.pack(side="left", padx=6)
@@ -436,6 +445,63 @@ class UnifiedDesktopApplication:
             self._record("PTT voice setup failed", "ERROR", "audio", exc)
             messagebox.showerror("PTT voice", str(exc), parent=self.root)
 
+    def _enable_video(self):
+        if self.services.mac is None:
+            messagebox.showerror("Video", "Establish the MAC peer link first.", parent=self.root)
+            return
+        selected = filedialog.askopenfilename(
+            parent=self.root,
+            title="Select a local video file to transmit",
+            filetypes=(("Video files", "*.mp4 *.m4v *.mov *.avi *.mkv *.webm *.mpg *.mpeg *.ts *.y4m"),
+                       ("All files", "*.*")),
+        )
+        if not selected:
+            return
+        source = encoder = worker = pipeline = sink = None
+        transport = None
+        try:
+            from adaptive_sdr.multimedia.architecture import VideoConfig
+            from adaptive_sdr.multimedia.h264_codec import H264Encoder
+            from adaptive_sdr.multimedia.video_sources import PrerecordedVideoSource
+            from adaptive_sdr.multimedia.video_receive import VideoReceivePipeline
+            from adaptive_sdr.multimedia.video_playback import LatestFrameVideoSink, VideoPlaybackWorker
+
+            config = VideoConfig(width=320, height=240, fps_num=15, fps_den=1,
+                                 bitrate_bps=200_000)
+            source = PrerecordedVideoSource(selected, config)
+            encoder = H264Encoder(config)
+            session_id = bytes.fromhex(
+                self.services.mac.runtime.node.connection.session.session_id
+            )
+            radio_clock = self.services.mac.runtime.radio_endpoint.session.hardware_time_ns
+            pipeline = VideoReceivePipeline(session_id, config)
+            sink = LatestFrameVideoSink()
+            worker = VideoPlaybackWorker(pipeline, sink, clock=radio_clock)
+            service, transport = DesktopRuntimeBundle.create_video_service(
+                self.services.mac,
+                source=source,
+                encoder=encoder,
+                playback_worker=worker,
+                max_sdu_bytes=4096,
+                max_chunks_per_frame=128,
+            )
+            self.services.video = service
+            self.services.video_transport = transport
+            self._record(
+                f"H.264 video source attached: {Path(selected).name}",
+                subsystem="video",
+            )
+            self.show_page("communication")
+        except Exception as exc:
+            for resource in (transport, worker, source, encoder):
+                try:
+                    if resource is not None:
+                        resource.close()
+                except Exception:
+                    pass
+            self._record("Video pipeline setup failed", "ERROR", "video", exc)
+            messagebox.showerror("Video setup failed", str(exc), parent=self.root)
+
     def _ptt_press(self):
         if self.services.voice is None:
             return
@@ -477,6 +543,13 @@ class UnifiedDesktopApplication:
                 self.services.voice = None
                 self.services.audio = None
                 self._audio_active = False
+            if self.services.video_transport is not None:
+                self.services.video_transport.close()
+                self.services.video_transport = None
+            if self.services.video is not None:
+                self.services.video.close()
+                self.services.video = None
+                self._video_active = False
             self.services.mac.close()
             self.services.mac = None
             self.services.transfer = None
@@ -683,6 +756,13 @@ class UnifiedDesktopApplication:
     def _disconnect(self):
         try:
             self.services.sessions.disconnect()
+            if self.services.video_transport is not None:
+                self.services.video_transport.close()
+                self.services.video_transport = None
+            if self.services.video is not None:
+                self.services.video.close()
+                self.services.video = None
+                self._video_active = False
             self.services.mac = None
             self.services.transfer = None
             self.services.voice = None
@@ -944,7 +1024,17 @@ class UnifiedDesktopApplication:
             try:
                 self.services.video.transmit_once()
                 self.services.video.service_playout()
-                self.services.video.read_display_frame()
+                frame = self.services.video.read_display_frame()
+                if frame is not None and self._video_preview_label is not None:
+                    try:
+                        from PIL import Image, ImageTk
+                        image = Image.frombytes(
+                            "RGB", (frame.config.width, frame.config.height), frame.rgb
+                        )
+                        self._video_photo = ImageTk.PhotoImage(image=image)
+                        self._video_preview_label.configure(image=self._video_photo, text="")
+                    except Exception as exc:
+                        self._record("Video preview rendering failed", "WARNING", "video", exc)
             except Exception as exc:
                 self._record("Video processing failed", "ERROR", "video", exc)
         if self._log_text is not None:
