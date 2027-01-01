@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.4 software validation **PASS**; Phase 17.5 real-time video playout optimization implemented; validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.5 software validation **PASS**; Phase 17.6 CPU/memory optimization implemented; validation pending; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -144,4 +144,8 @@ Added configurable deterministic burst-erasure injection to the shared-clock OFD
 
 ## Phase 17.5 — Real-time processing optimization
 
-Implemented a cached PTS/sequence ordering for the bounded decoded-video playout queue. Queue mutations invalidate the cache, and polling now scans only the due prefix, stopping at the first future frame while preserving newest-due-frame selection and catch-up drop accounting. Focused validation is pending; no numeric performance speedup is claimed until benchmarked. See [Phase 17.5 real-time processing optimization](docs/phase17_milestone17_5_realtime_processing.md).
+Implemented a cached PTS/sequence ordering for the bounded decoded-video playout queue. Queue mutations invalidate the cache, and polling now scans only the due prefix, stopping at the first future frame while preserving newest-due-frame selection and catch-up drop accounting. **Validation PASS: 13 tests passed** across video playout and real-time processing regression tests. See [Phase 17.5 real-time processing optimization](docs/phase17_milestone17_5_realtime_processing.md).
+
+## Phase 17.6 — CPU and memory optimization
+
+The shared-clock MAC/OFDM simulation now checks delivery state directly in its hot loop instead of repeatedly building report dictionaries and SHA-256 digests on every iteration. Final report contents and integrity hashes are still generated after simulation completion. Focused validation and updated profiling measurements are pending; no numeric CPU or memory improvement is claimed yet. See [Phase 17.6 CPU and memory optimization](docs/phase17_milestone17_6_cpu_memory_optimization.md).
