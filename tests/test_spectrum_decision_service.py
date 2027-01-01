@@ -4,7 +4,7 @@ import time
 from adaptive_sdr.spectrum import (
     CognitiveDecisionService, PrimaryUserObservation, PrimaryUserProtectionPolicy,
     LiveReceiverFeedback, TransmissionFeedback, TransmissionLimits, SpectrumScanService,
-    MacArqMetricsProvider, MacReceiverFeedbackProvider,
+    JsonPrimaryUserObservationProvider, MacArqMetricsProvider, MacReceiverFeedbackProvider,
 )
 
 
@@ -108,3 +108,35 @@ def test_mac_receiver_feedback_provider_does_not_require_fabricated_ber():
 
     # No accepted peer quality report means no decision, even with PER counters.
     assert provider() is None
+
+
+
+def test_json_primary_user_provider_accepts_fresh_external_observations_and_fails_closed(tmp_path):
+    import json
+
+    path = tmp_path / "primary_users.json"
+    path.write_text(json.dumps({
+        "version": 1,
+        "observed_ns": 900,
+        "observations": [
+            {"frequency_hz": 915000000.0, "detected": False, "confidence": 0.98},
+            {"frequency_hz": 920000000.0, "detected": True, "confidence": 0.99},
+        ],
+    }), encoding="utf-8")
+    provider = JsonPrimaryUserObservationProvider(
+        path, clock_ns=lambda: 950, maximum_age_ns=100
+    )
+
+    observations = provider()
+    assert len(observations) == 2
+    assert observations[0].detected is False
+    assert observations[1].detected is True
+    assert observations[0].age_s == 0.00000005
+
+    stale = JsonPrimaryUserObservationProvider(
+        path, clock_ns=lambda: 2000, maximum_age_ns=100
+    )
+    assert stale() == ()
+
+    path.write_text("{invalid", encoding="utf-8")
+    assert provider() == ()
