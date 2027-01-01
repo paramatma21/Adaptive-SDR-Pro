@@ -197,7 +197,7 @@ def check_simulation(r,model):
             and (r['seed'],r['snr_db'],r['cfo_hz'])==(c.seed,c.snr_db,c.cfo_hz)
             and r['session_id']==session.session_id
             and _int(r['elapsed_ns'],1,c.max_duration_ns),'invalid simulation identity/configuration')
-    trace=r['trace']; msgs=default_messages(); plan=TddPlan()
+    trace=r['trace']; msgs=default_messages(); plan=TddPlan(TddConfig(c.tdd_slot_ns,c.tdd_slot_ns,c.tdd_guard_ns))
     require(isinstance(trace,list) and 4<len(trace)<=c.max_bursts,'invalid simulation trace count')
     require(r['messages_requested']==r['messages_exact']==len(msgs),'incomplete synthetic workload')
     require(Counter(t['status'] for t in trace)==r['burst_counts']
