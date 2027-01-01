@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.3 burst-loss recovery stress test **PASS** (6 focused tests); hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.3 burst-loss recovery **PASS** (6 tests); Phase 17.4 simulated TDD slot latency optimization implemented, validation pending; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -128,3 +128,8 @@ Do not mark RF or hardware-dependent requirements complete based only on softwar
 Development and repository updates are performed on the primary laptop. The second laptop is used when two-device over-the-air hardware testing is required.
 
 Experimental extensions, including semantic communication, JSCC, digital twins, ISAC and FPGA acceleration, remain research options and are not counted as completed roadmap phases.
+
+
+### 17.4 Latency optimization
+
+The integrated simulation now uses configurable symmetric 5 ms TDD slots (previously 10 ms), retaining 1 ms guards, to reduce the wait for a transmit opportunity. Added a 5 ms versus 10 ms p95 application-latency regression with exact-delivery checks. Validation pending; review guard overhead and throughput alongside latency. Simulation only; no RF latency claim. See [Phase 17.4 latency optimization](docs/phase17_milestone17_4_latency_optimization.md).
