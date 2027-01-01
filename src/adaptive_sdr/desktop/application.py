@@ -324,12 +324,20 @@ class UnifiedDesktopApplication:
         self._media_controls(media, "Video", self.services.video)
         transfer = self._card(self.content, "File/data transfer")
         transfer.grid(row=5, column=0, sticky="ew", padx=6, pady=6)
-        enabled = self.services.transfer is not None and self.services.submit_transfer_packets is not None
+        mac_transfer = bool(getattr(self.services.transfer, "submits_via_mac", False))
+        enabled = self.services.transfer is not None and (
+            mac_transfer or self.services.submit_transfer_packets is not None
+        )
         ttk.Button(transfer, text="Send file…", command=self._send_file,
                    state="normal" if enabled else "disabled").pack(side="left")
-        ttk.Label(transfer, text=("MAC transfer submitter attached" if enabled else
-                                  "Unavailable until a live MAC transfer endpoint and packet submitter are attached."),
-                  wraplength=650).pack(side="left", padx=10)
+        transfer_label = (
+            "File transfer submits through the live MAC queue."
+            if mac_transfer else
+            "MAC transfer submitter attached."
+            if enabled else
+            "Unavailable until a live MAC transfer endpoint and packet submitter are attached."
+        )
+        ttk.Label(transfer, text=transfer_label, wraplength=650).pack(side="left", padx=10)
 
     def _start_mac(self):
         if self.services.mac is None:
@@ -498,10 +506,14 @@ class UnifiedDesktopApplication:
         try:
             from pathlib import Path
             source = Path(path)
-            batch = self.services.transfer.send_file(
-                source.name, source.read_bytes(), stream_id=1,
-                now_ns=time.monotonic_ns())
-            self.services.submit_transfer_packets(batch.packets)
+            if getattr(self.services.transfer, "submits_via_mac", False):
+                batch = self.services.transfer.send_file(
+                    source.name, source.read_bytes(), now_ns=time.monotonic_ns())
+            else:
+                batch = self.services.transfer.send_file(
+                    source.name, source.read_bytes(), stream_id=1,
+                    now_ns=time.monotonic_ns())
+                self.services.submit_transfer_packets(batch.packets)
             self._record(f"File queued to MAC: {source.name} ({batch.size_bytes} bytes)",
                          subsystem="transfer")
         except Exception as exc:
