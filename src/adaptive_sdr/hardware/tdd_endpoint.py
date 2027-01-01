@@ -49,6 +49,12 @@ class UhdTddRadioEndpoint:
             raise ValueError("transport must use the same RadioSession")
         if len(session.config.channels) != 1:
             raise ValueError("the reference TDD PHY currently supports one RF channel")
+        backend = session.backend
+        if getattr(backend, "allow_tx", True) is False:
+            raise PermissionError("UHD backend must be explicitly configured with allow_tx=True")
+        for method in ("get_time_now_ns", "send_at", "receive_at"):
+            if not callable(getattr(backend, method, None)):
+                raise NotImplementedError(f"radio backend does not support {method}")
         if not math.isfinite(noise_variance) or noise_variance <= 0:
             raise ValueError("noise_variance must be positive and finite")
         if type(minimum_lead_ns) is not int or minimum_lead_ns < 1:
