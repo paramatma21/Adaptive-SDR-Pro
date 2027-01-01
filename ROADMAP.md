@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.6 software validation **PASS**; Phase 17.7 SDR TX buffer-pool optimization implemented; validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.7 software validation **PASS**; Phase 17.8 AI inference optimization implemented; validation pending; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -71,7 +71,7 @@ Implemented and validated a receive-synchronization optimization in `adaptive_sd
 
 Added configurable deterministic consecutive erasures for the same reliable DATA packet in the shared-clock OFDM/TDD simulation. The new regression scenario drops the first three attempts, then checks robust retry, exact delivery of all application messages, reliable acknowledgement and no pending/failed reliable messages. The default simulation's existing one-erasure scenario is unchanged. **Validation PASS: 6 focused tests passed.** This is software recovery stress evidence, not a measured RF packet-loss reduction. See [Phase 17.3 packet-loss reduction](docs/phase17_milestone17_3_packet_loss_reduction.md).
 
-The remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
+Phase 17.7 SDR TX buffer-pool optimization is implemented and software-validated: **9 focused tests passed in 4.85s**. The simulated stream-pump benchmark verified 2,621,440 samples and measured 18.17 MSamples/s TX, 1.03 MSamples/s RX and 0.98 MSamples/s TDD loopback. These simulated-backend figures are not sustained RF throughput. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
 
 ## Phase 16 — Unified Desktop Application
 
@@ -146,3 +146,7 @@ The shared-clock MAC/OFDM simulation now checks exact delivery state directly in
 ### 17.7 SDR buffer optimization
 
 The TX StreamPump now uses a fixed pool of channel-major complex64 blocks instead of allocating a new array for every submitted block. Caller data is copied into a reusable slot, and the slot is returned after transmission; bounded queue backpressure and copy-on-submit ownership are preserved. Focused validation and the simulated stream-pump benchmark are pending. This does not change UHD device buffer settings or claim RF performance gains. See [Phase 17.7 SDR buffer optimization](docs/phase17_milestone17_7_sdr_buffer_optimization.md).
+
+### 17.8 AI inference optimization
+
+Optimized the existing `AdvancedAIController` hot decision path to reduce temporary allocations during SNR prediction, weighted packet-loss prediction, confidence calculation and modulation candidate selection. The implementation preserves receiver-feedback freshness and sequence checks, existing prediction thresholds, confidence gating, modulation/coding policy, and robust BPSK fallback. **Validation pending:** run the Phase 17.8 regression suite and the reproducible 16,000-decision fresh-feedback benchmark. This is software-only optimization, not RF/USRP performance validation. See [Phase 17.8 AI inference optimization](docs/phase17_milestone17_8_ai_inference_optimization.md).
