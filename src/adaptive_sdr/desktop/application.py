@@ -595,8 +595,13 @@ class UnifiedDesktopApplication:
         self.root.destroy()
 
 
-def run(services: DesktopServices | None = None) -> None:
-    """Launch the unified GUI with an optional fully composed runtime bundle."""
+def run(services: DesktopServices | object | None = None) -> None:
+    """Launch the unified GUI with a DesktopServices object or runtime bundle."""
+    if services is not None and not isinstance(services, DesktopServices):
+        build = getattr(services, "build_services", None)
+        if not callable(build):
+            raise TypeError("services must be DesktopServices or expose build_services()")
+        services = build()
     root = tk.Tk()
     UnifiedDesktopApplication(root, services)
     root.mainloop()
