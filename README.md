@@ -19,7 +19,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 16 | Unified desktop application | ✅ Single GUI dynamically composes selected UHD device, bidirectional MAC/TDD, feedback-gated ACM, secure sessions, PTT voice, H.264 file video, reliable file transfer and cognitive-radio controls; physical validation pending |
 | 17 | Performance optimization, hardware and research validation | ✅ Software milestones implemented through 17.21, including matched internal ACM baseline; latest CI: **2,368 passed, 197 subtests, 43 skipped**; external platform comparison and physical RF experiments remain pending |
 
-See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
+See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries. See [Phase 17.19 existing SDR platform comparison](docs/phase17_19_existing_sdr_platform_comparison.md) for the source-backed comparison and fair-benchmark protocol.
 
 ## Phase 14 — Cognitive Radio
 
