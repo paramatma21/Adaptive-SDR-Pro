@@ -274,7 +274,7 @@ class UhdMacRuntime:
         if connection.role.value == "initiator":
             outbound = connection.start(radio_endpoint.session.hardware_time_ns())
         while time.monotonic() < deadline:
-            if connection.session is not None:
+            if connection.session is not None and outbound is None:
                 return cls(
                     MacNodeRuntime(connection, radio_endpoint.port, model),
                     radio_endpoint,
