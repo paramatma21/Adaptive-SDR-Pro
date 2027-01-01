@@ -17,7 +17,7 @@ wire format or runtime retry policy is changed.
 
 ## Validation
 
-Validation is pending. Run the focused stress test and the existing integrated
+**Validation PASS:** the developer ran the focused stress test and existing integrated
 simulation regression on Laptop 1:
 
 ```powershell
@@ -25,7 +25,7 @@ git pull origin develop
 & "$env:USERPROFILE\radioconda\Scripts\conda.exe" run -n asdr-sdr python -m pytest -v tests/test_phase17_packet_loss.py tests/test_mac_integrated_simulation.py
 ```
 
-This is software-only loss-injection evidence. It does not measure packet loss
+The combined command completed with **6 passed**. This is software-only loss-injection evidence. It does not measure packet loss
 over the air or establish RF performance. A test PASS will show that the
 existing reliable transport recovers from the tested deterministic burst-loss
 scenario; it must not be presented as a measured percentage reduction in
