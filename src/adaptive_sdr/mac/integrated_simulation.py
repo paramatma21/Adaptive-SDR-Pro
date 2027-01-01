@@ -24,7 +24,7 @@ from adaptive_sdr.mac.packet import PacketKind
 from adaptive_sdr.mac.qos import QoSConfig, PrioritizedTransmissionQueue, TrafficClass
 from adaptive_sdr.mac.sequencing import SEQUENCED_OVERHEAD_BYTES
 from adaptive_sdr.mac.sliding_window import SlidingWindowConfig
-from adaptive_sdr.mac.tdd import TddPlan, TddScheduledPort, sample_airtime_ns
+from adaptive_sdr.mac.tdd import TddConfig, TddPlan, TddScheduledPort, sample_airtime_ns
 from adaptive_sdr.mac.transmission_queue import TxItem
 from adaptive_sdr.phy.advanced_channel import WirelessChannel
 
@@ -67,6 +67,7 @@ class SimulationConfig:
     erase_first_reliable: tuple[int,...]=(11,22)
     erase_first_bitmap: tuple[int,...]=(22,)
     erase_first_reliable_attempts: int=1
+    tdd_slot_ns: int=5_000_000
 
     def __post_init__(self):
         _uint(self.seed,UINT64_MAX,'simulation seed')
@@ -86,6 +87,8 @@ class SimulationConfig:
         if (type(self.erase_first_reliable_attempts) is not int
                 or not 1 <= self.erase_first_reliable_attempts <= 4):
             raise ValueError('reliable erasure attempts must be in 1..4')
+        if type(self.tdd_slot_ns) is not int or not 2_000_000 <= self.tdd_slot_ns <= 20_000_000:
+            raise ValueError('TDD slot duration must be in 2..20 ms')
 
 
 def default_messages():
@@ -204,7 +207,8 @@ class _Node:
 
 class _Link:
     def __init__(self,config,model):
-        self.config=config; self.model=model; self.plan=TddPlan()
+        self.config=config; self.model=model
+        self.plan=TddPlan(TddConfig(config.tdd_slot_ns,config.tdd_slot_ns,1_000_000))
         self.connections={addr:ConnectionEndpoint(addr,other,role,MacLimits(max_pdu_bytes=MTU),
                                                     nonce_factory=lambda addr=addr:100+addr)
                           for addr,other,role in ((11,22,ConnectionRole.INITIATOR),(22,11,ConnectionRole.RESPONDER))}
@@ -377,6 +381,7 @@ def run_simulation(model,messages=None,config=None):
             'model_exercised':model_exercised,'default_workload_checks':default_checks,
             'erasures':sorted([list(x) for x in link.erased]),
             'reliable_erasure_attempts':c.erase_first_reliable_attempts,
+            'tdd_slot_ns':c.tdd_slot_ns,
             'burst_counts':dict(Counter(row['status'] for row in link.trace)),
             'traffic_counts':dict(Counter(row['kind'] for row in link.trace)),
             'nodes':stats,'deliveries':rows,'trace':link.trace}
