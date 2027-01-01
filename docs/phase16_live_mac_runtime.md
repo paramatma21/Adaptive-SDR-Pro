@@ -56,3 +56,34 @@ to this live runtime. Audio/video capture and playback adapters still need
 their concrete media devices and packet callbacks attached. Cognitive-radio
 decision inputs and safe active-session retuning also remain to be wired into
 the same runtime.
+
+
+## Subsequent software integration updates
+
+- The desktop radio page now exposes local/peer MAC addresses, initiator/responder
+  role, external-timebase confirmation and asynchronous peer-link establishment.
+  The default sample rate is 4 MS/s to match the bundled compact ACM model.
+- File transfers can use `MacFileDataTransferService`, which submits the
+  transfer envelope as a reliable application SDU. The live MAC runtime owns
+  fragmentation, sequencing, ARQ, acknowledgements and reassembly.
+- `UhdSecurePeerHandshake` performs signed mutual device authentication over
+  the established TDD control path and binds the signed exchange to the MAC
+  session ID. `UhdMacRuntime.establish(require_secure=True, identity=...,
+  trust_store=...)` then replaces the plain port with
+  `SecureTddScheduledPort`. Trust is explicit; unknown peer keys fail closed.
+  The desktop page does not yet provision/import encrypted identities and
+  pinned peer keys automatically, so secure mode must be supplied by the
+  runtime owner rather than silently enabled.
+- `RadioConnectionService.capture_spectrum` performs a temporary safe tune,
+  bounded IQ capture and restoration of the active link frequency.
+  `retune` rejects active streams and the UHD backend rolls back on tune
+  failure. `DesktopRuntimeBundle.create_cognitive_radio_service` binds this
+  to the active MAC using a transport pause guard. It requires an explicit
+  frequency allow-list, calibrated noise power, primary-user observations and
+  receiver-derived BER/PER; no synthetic defaults are accepted.
+
+Audio and video devices/codecs still require their concrete PTT/voice and
+H.264 packetization callbacks to be attached to the live MAC service. The
+cognitive-radio service also still needs real primary-user and receiver-metric
+providers before it can make any channel decision. These are remaining
+software integration items, not hardware validation results.
