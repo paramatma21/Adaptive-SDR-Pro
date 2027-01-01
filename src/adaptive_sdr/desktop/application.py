@@ -874,7 +874,7 @@ class UnifiedDesktopApplication:
     def _start_media(self, service, label):
         try:
             if label == "Audio":
-                service.start()
+                service.start(background=True)
                 self._audio_active = True
             else:
                 if self.services.mac is None or not self.services.mac.snapshot().active:
@@ -1146,7 +1146,8 @@ class UnifiedDesktopApplication:
                 f"TX SDUs: {snapshot.submitted_sdus} | RX SDUs: {snapshot.delivered_sdus} | "
                 f"Errors: {snapshot.errors}"
             )
-        if self._audio_active and self.services.audio is not None:
+        if (self._audio_active and self.services.audio is not None
+                and not getattr(self.services.audio, "background_active", False)):
             try:
                 self.services.audio.capture_once()
                 self.services.audio.receive_once()
