@@ -140,14 +140,14 @@ class DesktopServices:
                 self.voice.close()
             except Exception as exc:
                 errors.append(exc)
-        if self.video_transport is not None:
-            try:
-                self.video_transport.close()
-            except Exception as exc:
-                errors.append(exc)
         if self.video is not None:
             try:
                 self.video.close()
+            except Exception as exc:
+                errors.append(exc)
+        if self.video_transport is not None:
+            try:
+                self.video_transport.close()
             except Exception as exc:
                 errors.append(exc)
         for service in (self.transfer, self.mac):
@@ -577,27 +577,17 @@ class UnifiedDesktopApplication:
         if self.services.mac is None:
             return
         try:
-            if self.services.voice is not None:
-                self.services.voice.close()
-                self.services.voice = None
-                self.services.audio = None
-                self._audio_active = False
-            if self.services.cognitive_radio is not None:
-                self.services.cognitive_radio.close()
-                self.services.cognitive_radio = None
-            if self.services.video_transport is not None:
-                self.services.video_transport.close()
-                self.services.video_transport = None
-            if self.services.video is not None:
-                self.services.video.close()
-                self.services.video = None
-                self._video_active = False
-            if self.services.transfer is not None and getattr(
-                self.services.transfer, "submits_via_mac", False
-            ):
-                self.services.transfer.close()
-            self.services.mac.close()
+            # All attached services were registered with the session. Close
+            # them in reverse dependency order, retaining the connected radio.
+            self.services.sessions.close_resources()
             self.services.mac = None
+            self.services.voice = None
+            self.services.audio = None
+            self.services.video = None
+            self.services.video_transport = None
+            self.services.cognitive_radio = None
+            self._audio_active = False
+            self._video_active = False
             self.services.ai = None
             self.services.transfer = None
             self._mac_text.set("Stopped; re-establish the peer link to reconnect")
@@ -1010,25 +1000,22 @@ class UnifiedDesktopApplication:
 
     def _disconnect(self):
         try:
-            if self.services.voice is not None:
-                self.services.voice.close()
-            if self.services.cognitive_radio is not None:
-                self.services.cognitive_radio.close()
-                self.services.cognitive_radio = None
-            if self.services.video_transport is not None:
-                self.services.video_transport.close()
-                self.services.video_transport = None
-            if self.services.video is not None:
-                self.services.video.close()
-                self.services.video = None
-                self._video_active = False
+            # DesktopSessionService owns the dependency-ordered resource
+            # teardown. Do not close media adapters before their callbacks or
+            # close the MAC before voice/transfer handlers have detached.
             self.services.sessions.disconnect()
             self.services.mac = None
             self.services.ai = None
             self.services.transfer = None
             self.services.voice = None
             self.services.audio = None
+            self.services.video = None
+            self.services.video_transport = None
+            self.services.cognitive_radio = None
             self._audio_active = False
+            self._video_active = False
+            self._video_preview_label = None
+            self._video_photo = None
             self._mac_text.set("Disconnected")
             self._record("Radio disconnected", subsystem="session")
             self._refresh_status()
@@ -1080,10 +1067,12 @@ class UnifiedDesktopApplication:
         try:
             if label == "Audio" and self.services.voice is not None:
                 self.services.voice.release()
+            # Stop the source/encoder/playout worker while its MAC callback is
+            # still attached; then detach the transport handler.
+            service.close()
             if label == "Video" and self.services.video_transport is not None:
                 self.services.video_transport.close()
                 self.services.video_transport = None
-            service.close()
             if label == "Audio":
                 self._audio_active = False
             else:
