@@ -952,14 +952,14 @@ class UnifiedDesktopApplication:
         try:
             if label == "Audio" and self.services.voice is not None:
                 self.services.voice.release()
+            if label == "Video" and self.services.video_transport is not None:
+                self.services.video_transport.close()
+                self.services.video_transport = None
             service.close()
             if label == "Audio":
                 self._audio_active = False
             else:
                 self._video_active = False
-                if self.services.video_transport is not None:
-                    self.services.video_transport.close()
-                    self.services.video_transport = None
                 self.services.video = None
                 self._video_preview_label = None
                 self._video_photo = None
