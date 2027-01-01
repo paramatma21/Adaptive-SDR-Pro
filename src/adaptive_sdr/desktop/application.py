@@ -593,9 +593,9 @@ class UnifiedDesktopApplication:
                 self.services.ai = None
                 self.services.transfer = None
                 self.services.modulation.configure(selection_mode="manual")
+                self.show_page("communication")
             self._mac_text.set("Stopped; re-establish the peer link to reconnect")
             self._record("Bidirectional MAC packet pump stopped", subsystem="mac")
-            self.show_page("communication")
         except Exception as exc:
             self._record("MAC runtime shutdown failed", "ERROR", "mac", exc)
             messagebox.showerror("MAC runtime", str(exc), parent=self.root)
@@ -1024,10 +1024,10 @@ class UnifiedDesktopApplication:
                 self._video_active = False
                 self._video_preview_label = None
                 self._video_photo = None
+                self.show_page("communication")
             self._mac_text.set("Disconnected")
             self._record("Radio disconnected", subsystem="session")
             self._refresh_status()
-            self.show_page("communication")
         except Exception as exc:
             self._record("Disconnect failed", "ERROR", "session", exc)
             messagebox.showerror("Disconnect failed", str(exc), parent=self.root)
