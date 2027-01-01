@@ -5,6 +5,9 @@ class FakeRuntime:
     def update_receiver_feedback(self, received, **kwargs):
         return True
 
+    def update_latest_feedback(self, now_ns):
+        return None
+
     def prepare(self, packet, phy_sequence, now_ns, *, retry=False):
         return None
 
