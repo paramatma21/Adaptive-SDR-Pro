@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestone 17.1 profiling implementation added; focused test and baseline run pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestone 17.1 profiling **PASS**; 8 focused tests passed and software baseline captured; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -59,7 +59,7 @@ Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unif
 
 ## Phase 17.1 — End-to-end system performance profiling
 
-Added a reusable profiler and `scripts/profile_end_to_end.py` to measure wall time, process CPU time, Python-traced memory peak, and cumulative function costs around the existing bidirectional multimedia software benchmark. The benchmark includes simulated MAC/OFDM/TDD transport and independent in-memory Opus/H.264 checks. No capture devices or USRPs are opened. Focused tests and the first baseline run are pending. See [Phase 17.1 profiling](docs/phase17_milestone17_1_end_to_end_profiling.md).
+Added a reusable profiler and `scripts/profile_end_to_end.py` to measure wall time, process CPU time, Python-traced memory peak, and cumulative function costs around the existing bidirectional multimedia software benchmark. **Validation PASS: 8 focused tests passed in 0.78s; baseline benchmark passed** with 49.26 s wall time, 49.38 s process CPU time, 13.02 MB Python-traced peak memory, and 255.88 kbps aggregate simulated transport goodput. Simulated audio and video each delivered 8/8 units; the H.264 codec round-trip measured 249.79 fps and 32.87 dB PSNR. The benchmark includes simulated MAC/OFDM/TDD transport and independent in-memory Opus/H.264 checks. No capture devices or USRPs are opened. On Windows, run the benchmark through `conda run -n asdr-sdr` to activate native FFmpeg DLL paths. See [Phase 17.1 profiling](docs/phase17_milestone17_1_end_to_end_profiling.md).
 
 ## Phase 15 — Security and Networking
 
