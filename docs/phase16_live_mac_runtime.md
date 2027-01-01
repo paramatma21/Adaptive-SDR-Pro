@@ -91,7 +91,7 @@ primary-user observation provider and a calibrated channel allow-list.
   failure. `DesktopRuntimeBundle.create_cognitive_radio_service` binds this
   to the active MAC using a transport pause guard. It requires an explicit
   frequency allow-list, calibrated noise power, primary-user observations and
-  receiver-derived BER/PER; no synthetic defaults are accepted.
+  receiver-derived SNR/SINR and peer ACK/NACK packet-error rate (PER); no synthetic defaults are accepted.
 
 ## Current unified desktop integration
 
