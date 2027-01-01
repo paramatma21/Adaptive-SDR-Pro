@@ -704,7 +704,7 @@ class UnifiedDesktopApplication:
                     self.services.sessions.register_resource(self.services.transfer)
                     self.services.sessions.register_resource(mac_payload)
                     self._mac_text.set("Peer handshake established. Start the bidirectional link.")
-                    self._record("Authenticated MAC association handshake completed", subsystem="mac")
+                    self._record("MAC peer association handshake completed", subsystem="mac")
                 except Exception as exc:
                     try:
                         mac_payload.close()
