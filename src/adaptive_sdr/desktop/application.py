@@ -957,12 +957,14 @@ class UnifiedDesktopApplication:
 
     def _start_media(self, service, label):
         try:
+            if self.services.mac is None or not self.services.mac.snapshot().active:
+                raise RuntimeError(
+                    f"Start the bidirectional MAC link before starting {label.lower()}."
+                )
             if label == "Audio":
                 service.start(background=True)
                 self._audio_active = True
             else:
-                if self.services.mac is None or not self.services.mac.snapshot().active:
-                    raise RuntimeError("Start the bidirectional MAC link before starting video.")
                 service.start(
                     source_background=True, playback_background=False,
                     transmit_background=True,
