@@ -102,3 +102,57 @@ def test_ai_service_closes_owned_runtime_when_available():
     service = AIControllerService(runtime)
     service.close()
     assert runtime.closed
+
+def test_mac_adaptive_profile_service_reports_real_mac_feedback_and_tx_state():
+    from pathlib import Path
+    from adaptive_sdr.desktop.services.ai import MacAdaptiveProfileService
+    from adaptive_sdr.desktop.services.mac import MacCommunicationService
+    from adaptive_sdr.intelligence.compact_acm import CompactModel
+    from adaptive_sdr.mac.connection import ConnectionEndpoint, ConnectionRole
+    from adaptive_sdr.mac.runtime import MacNodeRuntime, UhdMacRuntime
+    from adaptive_sdr.mac.tdd import TddPlan, TddScheduledPort
+
+    initiator = ConnectionEndpoint(
+        11, 22, ConnectionRole.INITIATOR, nonce_factory=lambda: 111
+    )
+    responder = ConnectionEndpoint(
+        22, 11, ConnectionRole.RESPONDER, nonce_factory=lambda: 222
+    )
+    request = initiator.start(0)
+    response = responder.on_packet(request, 1)
+    confirm = initiator.on_packet(response, 2)
+    ready = responder.on_packet(confirm, 3)
+    initiator.on_packet(ready, 4)
+    port = TddScheduledPort(TddPlan(), ConnectionRole.INITIATOR, 11, 22, initiator.limits)
+    model = CompactModel.load(
+        Path(__file__).resolve().parents[1] / "configs" / "phase9_compact_acm_model.json"
+    )
+    node = MacNodeRuntime(initiator, port, model)
+
+    class Runtime(UhdMacRuntime):
+        def __init__(self):
+            self.node = node
+            self.radio_endpoint = SimpleNamespace(
+                session=SimpleNamespace(hardware_time_ns=lambda: 100)
+            )
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    runtime = Runtime()
+    mac = MacCommunicationService(runtime)
+    service = MacAdaptiveProfileService(mac)
+
+    snapshot = service.update_from_latest_feedback()
+
+    assert snapshot.active
+    assert not snapshot.feedback_fresh
+    assert snapshot.feedback_sequence is None
+    assert snapshot.selected_modulation is None
+    assert snapshot.robust_prepared == 0
+    service.close()
+    assert not runtime.closed
+    mac.close()
+    assert runtime.closed
+
