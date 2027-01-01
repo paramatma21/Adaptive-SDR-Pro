@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality metrics implemented; validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality software validation **PASS**; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -155,3 +155,8 @@ Optimized the existing `AdvancedAIController` hot decision path to reduce tempor
 ### 17.9 Multimedia quality optimization
 
 Added objective timestamp-aligned Opus PCM quality metrics to the native software self-test: SNR, MSE, peak absolute error and aligned correlation. Existing H.264 RGB24 round-trip PSNR, encoded bitrate, compression ratio and codec timing measurements are included in the quality review. No codec bitrate/preset defaults or live transport behavior were changed. **Validation pending:** run focused tests and native Opus/H.264 synthetic-media benchmarks. This does not establish wireless multimedia quality or B210 RF performance. See [Phase 17.9 multimedia quality optimization](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
+
+
+### 17.9 Multimedia quality optimization — PASS
+
+Focused tests: **36 passed, 53 subtests passed**. Opus native synthetic test: 0.9346 aligned correlation, 8.82 dB SNR. H.264 native synthetic test: 32.87 dB PSNR, 510.34 fps codec round-trip. These are software codec results, not wireless/RF hardware validation. [Validation report](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
