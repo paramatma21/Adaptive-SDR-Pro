@@ -9,6 +9,7 @@ from adaptive_sdr.research.validation import (
     analyze_samples,
     compare_metrics,
     run_mimo_software_check,
+    run_adaptive_baseline_comparison,
     run_stress_test,
     validate_bidirectional_payloads,
     validate_media_roundtrip,
@@ -213,3 +214,32 @@ def test_phase17_runner_reports_software_pass_and_hardware_pending():
     assert report["checks"]["17.17"]["status"] == "PASS"
     assert report["checks"]["17.19"]["comparison_status"].startswith("awaiting")
     assert report["checks"]["17.21"]["status"] == "PASS"
+
+
+
+def test_matched_fixed_robust_and_adaptive_acm_comparison_uses_same_software_workload():
+    from adaptive_sdr.mac.architecture import DeliveryPolicy
+    from adaptive_sdr.mac.integrated_simulation import (
+        SimulationConfig, SimulationMessage,
+    )
+
+    messages = (
+        SimulationMessage(11, 1, 4, b"baseline-a-to-b", DeliveryPolicy.RELIABLE),
+        SimulationMessage(22, 1, 4, b"baseline-b-to-a", DeliveryPolicy.RELIABLE),
+    )
+    report = run_adaptive_baseline_comparison(
+        config=SimulationConfig(
+            erase_first_reliable=(), erase_first_bitmap=(),
+        ),
+        messages=messages,
+    )
+
+    assert report["status"] == "PASS"
+    assert report["scope"] == "software_simulation"
+    assert report["same_workload_and_channel"] is True
+    assert report["baseline"]["messages_exact"] == 2
+    assert report["candidate_metrics"]["messages_exact"] == 2
+    assert report["baseline"]["rf_used"] is False
+    assert report["candidate_metrics"]["rf_used"] is False
+    assert report["external_sdr_comparison_performed"] is False
+    assert len(report["comparison"]) == 3
