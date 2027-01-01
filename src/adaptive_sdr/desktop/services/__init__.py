@@ -7,6 +7,7 @@ from .modulation import (
     SUPPORTED_MODULATIONS,
 )
 from .radio import RadioConnectionService, RadioConnectionSnapshot
+from .video import VideoCommunicationService, VideoCommunicationSnapshot
 
 __all__ = [
     "AIControllerService",
@@ -17,4 +18,6 @@ __all__ = [
     "RadioConnectionService",
     "RadioConnectionSnapshot",
     "SUPPORTED_MODULATIONS",
+    "VideoCommunicationService",
+    "VideoCommunicationSnapshot",
 ]
