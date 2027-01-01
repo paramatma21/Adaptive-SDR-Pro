@@ -1,4 +1,5 @@
 import pytest
+from types import SimpleNamespace
 
 from adaptive_sdr.desktop.services.ai import AIControllerService
 
@@ -54,9 +55,10 @@ def test_ai_service_delegates_burst_preparation_and_snapshot():
 
 def test_ai_service_polls_only_provider_supplied_receiver_measurements():
     runtime = FakeRuntime()
-    report = object()
+    report = SimpleNamespace(session_id=b"session-identifier", sequence=1)
+    received = SimpleNamespace(report=report)
     observations = iter([None, {
-        "received": report, "now_ns": 123, "ber": 0.001,
+        "received": received, "now_ns": 123, "ber": 0.001,
         "packet_loss": 0.02, "rtt_ms": 4.0,
     }])
     service = AIControllerService(runtime, receiver_feedback_provider=lambda: next(observations))
@@ -64,7 +66,7 @@ def test_ai_service_polls_only_provider_supplied_receiver_measurements():
     assert service.update_from_latest_feedback() is None
     assert service.update_from_latest_feedback() == "received-result"
     assert runtime.calls[-1] == (
-        "received", report,
+        "received", received,
         {"now_ns": 123, "ber": 0.001, "packet_loss": 0.02, "rtt_ms": 4.0},
     )
 
@@ -74,3 +76,18 @@ def test_ai_service_rejects_incomplete_feedback_provider_data():
     service = AIControllerService(runtime, receiver_feedback_provider=lambda: {"ber": 0.1})
     with pytest.raises(ValueError, match="missing required"):
         service.update_from_latest_feedback()
+
+
+def test_ai_service_ignores_repeated_latest_receiver_report():
+    runtime = FakeRuntime()
+    received = SimpleNamespace(
+        report=SimpleNamespace(session_id=b"session-identifier", sequence=2)
+    )
+    provider = lambda: {
+        "received": received, "now_ns": 200, "ber": 0.001, "packet_loss": 0.01,
+    }
+    service = AIControllerService(runtime, receiver_feedback_provider=provider)
+
+    assert service.update_from_latest_feedback() == "received-result"
+    assert service.update_from_latest_feedback() is None
+    assert len(runtime.calls) == 1
