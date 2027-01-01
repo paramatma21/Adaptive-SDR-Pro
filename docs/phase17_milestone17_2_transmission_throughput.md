@@ -40,3 +40,8 @@ git pull origin develop
 The profiling benchmark remains software-only simulated MAC/OFDM/TDD transport
 and separate in-memory native codec checks. It does not establish USRP RF
 throughput or hardware performance.
+
+
+### Synchronization timing refinement
+
+Initial validation exposed a timing error: the repeated-half correlation peak may sit on a short plateau, so its midpoint is not guaranteed to equal the OFDM frame boundary. The detector now searches a bounded local timing window around each coarse peak, estimates CFO from the exact repeated training halves at each candidate boundary, and selects the strongest verified full-training correlation. This keeps the one-pass coarse search while restoring exact frame-boundary verification. Validation remains pending until the focused tests and end-to-end benchmark pass.
