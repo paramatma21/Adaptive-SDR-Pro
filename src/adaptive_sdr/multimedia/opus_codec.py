@@ -335,6 +335,37 @@ class OpusDecoder(_Codec):
         return (self._decode(None, 0, stamp),)
 
 
+def _signal_quality_metrics(reference, decoded):
+    """Return aligned PCM distortion metrics for equal-length sample sequences."""
+    if len(reference) != len(decoded) or not reference:
+        raise ValueError("quality metrics require equal non-empty signals")
+    count = len(reference)
+    signal_energy = 0.0
+    error_energy = 0.0
+    peak_error = 0
+    dot = 0.0
+    decoded_energy = 0.0
+    for original, recovered in zip(reference, decoded):
+        error = original - recovered
+        signal_energy += original * original
+        decoded_energy += recovered * recovered
+        error_energy += error * error
+        dot += original * recovered
+        if abs(error) > peak_error:
+            peak_error = abs(error)
+    mse = error_energy / count
+    correlation_denominator = math.sqrt(signal_energy * decoded_energy)
+    correlation = dot / correlation_denominator if correlation_denominator else 0.0
+    snr_db = (float("inf") if error_energy == 0 else
+              10.0 * math.log10(signal_energy / error_energy) if signal_energy else float("-inf"))
+    return {
+        "aligned_signal_correlation": correlation,
+        "signal_to_noise_ratio_db": snr_db,
+        "mean_squared_error": mse,
+        "peak_absolute_error": peak_error,
+    }
+
+
 def self_test(frames=100):
     """Real native, in-memory synthetic test signal; no media device or file."""
     if type(frames) is not int or not 20 <= frames <= 2000:
@@ -372,9 +403,8 @@ def self_test(frames=100):
         raise OpusError("unexpected codec lookahead")
     a = source[warmup:len(source)-lookahead]
     b = decoded[warmup+lookahead:]
-    dot = sum(x*y for x, y in zip(a, b))
-    norm = math.sqrt(sum(x*x for x in a) * sum(y*y for y in b))
-    correlation = dot / norm if norm else 0.0
+    quality = _signal_quality_metrics(a, b)
+    correlation = quality["aligned_signal_correlation"]
     raw_bytes = frames * config.pcm_bytes
     if not correlation > 0.8 or not 0 < packet_bytes < raw_bytes:
         raise OpusError("native Opus compression/signal round-trip check failed")
@@ -384,7 +414,7 @@ def self_test(frames=100):
         "configured_bitrate_bps": config.bitrate_bps, "effective_bitrate_bps": effective_bitrate,
         "measured_payload_bitrate_bps": packet_bytes * 8 * 1000 / (frames * config.frame_ms),
         "lookahead_samples": lookahead, "lookahead_ms": lookahead * 1000 / config.sample_rate_hz,
-        "aligned_signal_correlation": correlation,
+        **quality,
         "mean_encode_ms": encode_ns / frames / 1_000_000,
         "mean_decode_ms": decode_ns / frames / 1_000_000,
         "physical_audio_io_tested": False,
