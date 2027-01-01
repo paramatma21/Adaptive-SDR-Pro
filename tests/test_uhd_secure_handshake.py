@@ -56,7 +56,8 @@ def test_mutual_device_authentication_over_tdd_control_packets():
     def responder():
         try:
             result["bob"] = UhdSecurePeerHandshake.establish(
-                b, endpoint_b, bob, bob_trust, timeout_s=2.0
+                b, endpoint_b, bob, bob_trust, timeout_s=2.0,
+                expected_peer_device_id="alice-radio"
             )
         except Exception as exc:
             failures.append(exc)
@@ -64,7 +65,8 @@ def test_mutual_device_authentication_over_tdd_control_packets():
     thread = Thread(target=responder)
     thread.start()
     result["alice"] = UhdSecurePeerHandshake.establish(
-        a, endpoint_a, alice, alice_trust, timeout_s=2.0
+        a, endpoint_a, alice, alice_trust, timeout_s=2.0,
+        expected_peer_device_id="bob-radio"
     )
     thread.join(timeout=2.0)
 
