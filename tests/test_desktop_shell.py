@@ -22,3 +22,24 @@ def test_desktop_shell_does_not_claim_radio_or_peer_is_connected():
     descriptions = " ".join(description.lower() for _, description in overview.sections)
     assert "not connected" in descriptions
     assert "only after fresh receiver feedback" in descriptions
+
+
+def test_desktop_service_composition_is_lazy_and_does_not_open_hardware():
+    from adaptive_sdr.desktop.application import DesktopServices
+
+    services = DesktopServices.create()
+
+    assert not services.sessions.snapshot.connected
+    assert not services.radio.snapshot.connected
+    assert services.ai is None
+    assert services.audio is None
+    assert services.video is None
+    assert services.transfer is None
+
+    services.close()
+
+    assert services.logging.closed
+    assert services.spectrum.closed
+    assert services.channel_quality.closed
+    assert services.packet_statistics.closed
+    assert not services.sessions.snapshot.connected
