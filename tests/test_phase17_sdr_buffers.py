@@ -34,7 +34,7 @@ class RecordingBackend:
 
 def test_tx_pump_reuses_fixed_buffer_pool_and_preserves_submit_ownership():
     backend = RecordingBackend()
-    session = RadioSession(backend, RadioConfig(2.45e9))
+    session = RadioSession(backend, RadioConfig(2.45e9)).open()
     pump = StreamPump(session, "tx", block=64, capacity=2).start()
     pool_ids = tuple(id(buffer) for buffer in pump._tx_buffers)
     source = np.full((1, 64), 0.25 + 0.5j, dtype=np.complex64)
@@ -53,6 +53,7 @@ def test_tx_pump_reuses_fixed_buffer_pool_and_preserves_submit_ownership():
             assert tuple(id(buffer) for buffer in pump._tx_buffers) == pool_ids
     finally:
         pump.close()
+        session.close()
 
     assert pump.tx_buffer_count == 3
     assert pump.tx_blocks_submitted == 20
