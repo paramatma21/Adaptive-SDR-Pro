@@ -99,7 +99,7 @@ class AddressedMacPort:
                 raise ValueError("expected decoded PHY indication")
             try:
                 packet = self.codec.decode(frame.payload)
-            except MacPacketError:
+            except ValueError:
                 malformed += 1
                 continue
             disposition = self.filter.classify(packet)
