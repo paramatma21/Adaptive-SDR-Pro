@@ -1264,6 +1264,11 @@ class UnifiedDesktopApplication:
                         "Peer session established without encryption. Start the link."
                     )
                     self._record("MAC peer association and security setup completed", subsystem="mac")
+                    # Rebuild the communication page now that MAC, AI and
+                    # transfer adapters exist; otherwise the first-render
+                    # placeholders hide the live Start/Stop, PTT and transfer
+                    # controls until the user manually navigates away and back.
+                    self.show_page("communication")
                 except Exception as exc:
                     try:
                         failed_service = mac_payload[0] if isinstance(mac_payload, tuple) else mac_payload
