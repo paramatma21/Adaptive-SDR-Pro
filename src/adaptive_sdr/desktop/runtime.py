@@ -32,13 +32,17 @@ class DesktopRuntimeBundle:
             raise ValueError("ai_feedback_provider must be callable")
         if self.submit_transfer_packets is not None and not callable(self.submit_transfer_packets):
             raise ValueError("submit_transfer_packets must be callable")
+        transfer_service = self.transfer_service
+        if transfer_service is None and self.mac_service is not None:
+            from adaptive_sdr.desktop.services.mac_transfer import MacFileDataTransferService
+            transfer_service = MacFileDataTransferService(self.mac_service)
         return DesktopServices.create(
             radio_service=self.radio_service,
             ai_runtime=self.ai_runtime,
             ai_feedback_provider=self.ai_feedback_provider,
             audio=self.audio_service,
             video=self.video_service,
-            transfer=self.transfer_service,
+            transfer=transfer_service,
             submit_transfer_packets=self.submit_transfer_packets,
             cognitive_radio=self.cognitive_radio_service,
             mac=self.mac_service,
