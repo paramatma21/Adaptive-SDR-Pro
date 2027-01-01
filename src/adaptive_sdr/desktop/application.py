@@ -585,6 +585,10 @@ class UnifiedDesktopApplication:
                 self.services.video.close()
                 self.services.video = None
                 self._video_active = False
+            if self.services.transfer is not None and getattr(
+                self.services.transfer, "submits_via_mac", False
+            ):
+                self.services.transfer.close()
             self.services.mac.close()
             self.services.mac = None
             self.services.ai = None
@@ -907,6 +911,7 @@ class UnifiedDesktopApplication:
             self._mac_text.set("Disconnected")
             self._record("Radio disconnected", subsystem="session")
             self._refresh_status()
+            self.show_page("communication")
         except Exception as exc:
             self._record("Disconnect failed", "ERROR", "session", exc)
             messagebox.showerror("Disconnect failed", str(exc), parent=self.root)
