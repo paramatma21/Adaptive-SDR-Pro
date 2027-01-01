@@ -58,3 +58,27 @@ def test_invalid_capture_window_is_rejected():
     )
     with pytest.raises(ValueError, match="capture"):
         service.scan_once()
+
+
+def test_failed_partial_sweep_does_not_replace_latest_complete_decision_data():
+    rng = np.random.default_rng(21)
+    state = {"fail": False, "calls": 0}
+
+    def capture(frequency):
+        state["calls"] += 1
+        if state["fail"] and frequency == 920e6:
+            raise RuntimeError("simulated tune failure")
+        return (rng.normal(size=128) + 1j * rng.normal(size=128)) / np.sqrt(2)
+
+    service = SpectrumScanService(
+        (915e6, 920e6), sample_rate_hz=1e6, noise_power=1.0,
+        capture=capture, fft_size=32,
+    )
+    service.scan_once()
+    before = service.available_channels()
+    state["fail"] = True
+
+    with pytest.raises(RuntimeError, match="simulated tune failure"):
+        service.scan_once()
+
+    assert service.available_channels() == before
