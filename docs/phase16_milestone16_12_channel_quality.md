@@ -31,5 +31,5 @@ Focused test command:
 python -m pytest -v tests/test_desktop_channel_quality.py
 ```
 
-**Status:** implementation committed; developer test run pending. This is
-software integration evidence only, not RF qualification.
+**Validation:** 8 focused tests passed (developer-reported). This is software
+integration evidence only, not RF qualification.
