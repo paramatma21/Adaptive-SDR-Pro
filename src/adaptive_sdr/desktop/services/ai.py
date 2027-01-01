@@ -11,17 +11,44 @@ class AIControllerService:
     receiver feedback or directly transmits IQ.
     """
 
-    def __init__(self, runtime) -> None:
+    def __init__(self, runtime, *, receiver_feedback_provider=None) -> None:
         required = ("update_latest_feedback", "update_receiver_feedback", "prepare", "snapshot")
         if runtime is None or any(not callable(getattr(runtime, name, None)) for name in required):
             raise ValueError("runtime must be an AdvancedAIMacRuntime-compatible instance")
+        if receiver_feedback_provider is not None and not callable(receiver_feedback_provider):
+            raise ValueError("receiver_feedback_provider must be callable")
         self._runtime = runtime
+        self._receiver_feedback_provider = receiver_feedback_provider
 
     def update_latest_feedback(self, **measurements):
         return self._runtime.update_latest_feedback(**measurements)
 
     def update_receiver_feedback(self, received, **measurements):
         return self._runtime.update_receiver_feedback(received, **measurements)
+
+    def update_from_latest_feedback(self):
+        """Forward only a real accepted MAC report and its measured counters.
+
+        The provider must return a mapping with received, now_ns, ber and
+        packet_loss; optional metrics are forwarded unchanged. No values are
+        synthesized when the provider has no fresh report.
+        """
+        if self._receiver_feedback_provider is None:
+            return None
+        observation = self._receiver_feedback_provider()
+        if observation is None:
+            return None
+        if not isinstance(observation, dict):
+            raise TypeError("receiver feedback provider must return a mapping or None")
+        required = {"received", "now_ns", "ber", "packet_loss"}
+        if not required.issubset(observation):
+            raise ValueError("receiver feedback mapping is missing required measured fields")
+        values = dict(observation)
+        received = values.pop("received")
+        now_ns = values.pop("now_ns")
+        return self._runtime.update_receiver_feedback(
+            received, now_ns=now_ns, **values
+        )
 
     def prepare(self, packet, phy_sequence: int, now_ns: int, *, retry: bool = False):
         return self._runtime.prepare(packet, phy_sequence, now_ns, retry=retry)
