@@ -1,5 +1,7 @@
 """Research validation and experiment-evidence utilities."""
 
+from .benchmark import BenchmarkDataset, compare_benchmark_datasets
+
 from .validation import (
     ExperimentRecord,
     InMemoryDuplexLink,
@@ -16,6 +18,8 @@ from .validation import (
 )
 
 __all__ = [
+    "BenchmarkDataset",
+    "compare_benchmark_datasets",
     "ExperimentRecord",
     "InMemoryDuplexLink",
     "MetricComparison",
