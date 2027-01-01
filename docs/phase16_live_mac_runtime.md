@@ -31,12 +31,16 @@ The reusable implementation is:
 3. Connect the radio. Use complementary MAC addresses and roles on the two
    peers (for example, local 11/peer 22 as initiator, and local 22/peer 11 as
    responder).
-4. Connect a physical shared 10 MHz/PPS reference to both radios and enable
+4. On each peer, export its public identity, exchange the files, and import
+   the other peer's public identity in the desktop page. Use distinct device
+   identity IDs and a strong password (at least 12 characters).
+5. Connect a physical shared 10 MHz/PPS reference to both radios and enable
    **Both radios share external 10 MHz/PPS**.
-5. Establish the peer link on both peers. The runtime checks external reference
-   lock, resets each USRP timebase on the next PPS edge, then performs the MAC
-   association handshake.
-6. Open Communication and start the bidirectional MAC link. File transfer is
+6. Establish the peer link on both peers. The runtime checks external reference
+   lock, resets each USRP timebase on the next PPS edge, performs the MAC
+   association handshake, then authenticates the expected peer and enables
+   encrypted TDD packets.
+7. Open Communication and start the bidirectional MAC link. File transfer is
    then enabled and uses reliable MAC SDUs.
 
 The desktop app does not expose a raw TX button. Application traffic is
@@ -70,10 +74,11 @@ the same runtime.
   the established TDD control path and binds the signed exchange to the MAC
   session ID. `UhdMacRuntime.establish(require_secure=True, identity=...,
   trust_store=...)` then replaces the plain port with
-  `SecureTddScheduledPort`. Trust is explicit; unknown peer keys fail closed.
-  The desktop page does not yet provision/import encrypted identities and
-  pinned peer keys automatically, so secure mode must be supplied by the
-  runtime owner rather than silently enabled.
+  `SecureTddScheduledPort`. Trust is explicit; unknown or unexpected peer
+  identities fail closed. The desktop page now creates/loads an encrypted
+  local identity, exports its public identity document, imports the expected
+  peer's public identity and enables authenticated encryption by default.
+  The private-key password is never persisted.
 - `RadioConnectionService.capture_spectrum` performs a temporary safe tune,
   bounded IQ capture and restoration of the active link frequency.
   `retune` rejects active streams and the UHD backend rolls back on tune
@@ -87,3 +92,9 @@ H.264 packetization callbacks to be attached to the live MAC service. The
 cognitive-radio service also still needs real primary-user and receiver-metric
 providers before it can make any channel decision. These are remaining
 software integration items, not hardware validation results.
+
+
+The credential store is `~/.adaptive_sdr/identity.json`. It contains the
+password-encrypted Ed25519 private key and explicitly pinned peer public keys.
+Back up this file securely. If the passphrase is lost, the private identity
+cannot be recovered; create a new identity and explicitly re-pin peers.
