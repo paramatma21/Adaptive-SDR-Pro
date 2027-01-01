@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.3 burst-loss recovery stress test implemented, validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.3 burst-loss recovery stress test **PASS** (6 focused tests); hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -69,7 +69,7 @@ Implemented and validated a receive-synchronization optimization in `adaptive_sd
 
 ### 17.3 Packet-loss reduction
 
-Added configurable deterministic consecutive erasures for the same reliable DATA packet in the shared-clock OFDM/TDD simulation. The new regression scenario drops the first three attempts, then checks robust retry, exact delivery of all application messages, reliable acknowledgement and no pending/failed reliable messages. The default simulation's existing one-erasure scenario is unchanged. Focused validation is pending. This is software recovery stress evidence, not a measured RF packet-loss reduction. See [Phase 17.3 packet-loss reduction](docs/phase17_milestone17_3_packet_loss_reduction.md).
+Added configurable deterministic consecutive erasures for the same reliable DATA packet in the shared-clock OFDM/TDD simulation. The new regression scenario drops the first three attempts, then checks robust retry, exact delivery of all application messages, reliable acknowledgement and no pending/failed reliable messages. The default simulation's existing one-erasure scenario is unchanged. **Validation PASS: 6 focused tests passed.** This is software recovery stress evidence, not a measured RF packet-loss reduction. See [Phase 17.3 packet-loss reduction](docs/phase17_milestone17_3_packet_loss_reduction.md).
 
 The remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
 
