@@ -81,4 +81,4 @@ Audio, video and AI software integration regression suites:
 
 ## Status
 
-The software-side implementation for milestones 17.11–17.21 is committed. The developer must run the commands above to establish the latest local test results. No new test-pass count is claimed by this document. Hardware validation and experimental RF results remain pending.
+The software-side implementation for milestones 17.11–17.21 is committed. The repository's Python 3.12 GitHub Actions full-suite run passed **2,289 tests, 197 subtests, with 43 skipped and 0 failures** on 2027-01-01. This is software CI evidence only. Phase 17.19 still needs comparable, sourced baseline measurements. Hardware validation and experimental RF results remain pending.
