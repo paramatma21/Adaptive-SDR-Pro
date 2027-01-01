@@ -16,7 +16,7 @@ The repository now contains software-side implementations and repeatable validat
 | 17.16 Cognitive radio hardware validation | Synthetic-IQ energy sensing, interference classification, available-channel selection and fail-closed primary-user policy scenario | Synthetic IQ only; live spectrum measurements and regulatory assessment pending |
 | 17.17 Full-system stress testing | Bounded stress runner with per-operation latency, p50/p95/max, CPU time, throughput, failure count and Python-traced peak memory | Software workload only; sustained RF stress pending |
 | 17.18 Experimental results collection | Timestamped JSONL experiment records with explicit scope, status, metrics and notes | Only actual measured values should be recorded; no inferred RF metrics |
-| 17.19 Comparison with existing SDR systems | Metric-pair comparison helper requiring explicit baseline/candidate values and higher/lower-is-better direction | Comparative claims pending comparable, sourced measurements |
+| 17.19 Comparison with existing SDR systems | Metric-pair comparison helper requiring explicit baseline/candidate values and higher/lower-is-better direction | Comparison tooling implemented; comparable, sourced measurements still required |
 | 17.20 Research performance analysis | Mean, median, nearest-rank p50/p95, min/max and population standard deviation | Analysis is limited to supplied or measured samples |
 | 17.21 Final system validation and documentation | Repeatable software audit runner and explicit software-vs-hardware status report | Software audit can pass while all hardware-dependent validation remains pending |
 
@@ -31,6 +31,11 @@ The repository now contains software-side implementations and repeatable validat
   - run_stress_test captures wall time, process CPU time, per-operation latency percentiles, throughput, failures and Python-traced peak memory.
   - analyze_samples summarizes distributions.
   - compare_metrics compares only common metrics with an explicitly declared direction; zero baselines do not receive fabricated percentage changes.
+- src/adaptive_sdr/research/benchmark.py
+  - BenchmarkDataset requires traceable source URLs, scenario labels, hardware/software metadata, timestamps, metric units and better-direction declarations.
+  - compare_benchmark_datasets rejects scenario, unit and direction mismatches and preserves both sources in its report.
+- scripts/compare_sdr_benchmarks.py
+  - CLI reads baseline/candidate JSON datasets and emits a provenance-preserving comparison report.
   - ExperimentRecord and write_experiment_record provide timestamped JSONL experiment logging with explicit scope.
 - scripts/phase17_research_validation.py
   - Runs the software-only duplex, MIMO, cognitive-radio and stress scenarios.
@@ -82,3 +87,20 @@ Audio, video and AI software integration regression suites:
 ## Status
 
 The software-side implementation for milestones 17.11–17.21 is committed. The repository's Python 3.12 GitHub Actions full-suite run passed **2,289 tests, 197 subtests, with 43 skipped and 0 failures** on 2027-01-01. This is software CI evidence only. Phase 17.19 still needs comparable, sourced baseline measurements. Hardware validation and experimental RF results remain pending.
+
+
+## Phase 17.19 comparison tooling addendum — 2027-01-01
+
+Added `BenchmarkDataset`, `compare_benchmark_datasets`, and
+`scripts/compare_sdr_benchmarks.py`. The tool refuses missing source URLs,
+unmatched scenarios, inconsistent units, and inconsistent metric directions.
+The report retains source URLs, hardware/software versions and measurement
+timestamps and warns that identical scenario labels do not prove identical
+test conditions.
+
+No competitor values have been inserted as if they were measured by this
+project. Published SDR latency studies use different radios, host systems,
+sample rates and test methods; those values cannot be fairly compared to the
+project's software-loopback timings. Phase 17.19's software comparison tooling
+is implemented; the evidence-based comparison remains pending comparable
+measurements collected under a documented common test protocol.
