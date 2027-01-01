@@ -59,10 +59,13 @@ exchange, pins the expected peer identity, derives directional keys and
 replaces the plain TDD codec with the fail-closed encrypted codec. Secure mode
 is enabled by default; disabling it explicitly permits an unencrypted session.
 Automated tests cover the signed exchange and encrypted packet codec, but
-physical RF validation remains pending. Audio/video capture and playback
-still need their concrete media devices and PTT/H.264 packet callbacks
-attached. Cognitive-radio decision making still requires real primary-user
-observations and receiver-derived BER/PER providers.
+physical RF validation remains pending. The desktop can attach the PTT/Opus
+voice pipeline (native libopus and working audio devices required) and a
+prerecorded H.264 video pipeline. Voice uses the live MAC voice QoS queue,
+PTT floor control, receiver jitter buffer and playout. Video uses H.264
+packetization, bounded MAC SDUs, playback reassembly and reliable keyframe
+recovery control. Cognitive-radio decision making still requires real
+primary-user observations and receiver-derived BER/PER providers.
 
 
 ## Subsequent software integration updates
