@@ -18,8 +18,8 @@ from adaptive_sdr.mac.architecture import (
 from adaptive_sdr.mac.bitmap_ack import BitmapAckConfig
 from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint, is_quality_feedback
 from adaptive_sdr.mac.connection import ConnectionEndpoint, ConnectionState
-from adaptive_sdr.mac.flow_control import FlowController
-from adaptive_sdr.mac.feedback import FeedbackDisposition, is_credit_feedback
+from adaptive_sdr.mac.flow_control import FlowController, is_credit_feedback
+from adaptive_sdr.mac.feedback import FeedbackDisposition
 from adaptive_sdr.mac.health import ConnectionHealthMonitor, HealthConfig
 from adaptive_sdr.mac.packet import MacPacket, PacketKind
 from adaptive_sdr.mac.qos import QoSConfig, PrioritizedTransmissionQueue, TrafficClass
