@@ -7,6 +7,7 @@ from .modulation import (
     SUPPORTED_MODULATIONS,
 )
 from .radio import RadioConnectionService, RadioConnectionSnapshot
+from .sessions import DesktopSessionService, DesktopSessionSnapshot, SessionState
 from .video import VideoCommunicationService, VideoCommunicationSnapshot
 from .spectrum import SpectrumDashboardService
 from .channel_quality import ChannelQualityDashboardService, ChannelQualityDashboardSnapshot, ChannelQualitySample
@@ -26,6 +27,9 @@ __all__ = [
     "ModulationConfigService",
     "RadioConnectionService",
     "RadioConnectionSnapshot",
+    "DesktopSessionService",
+    "DesktopSessionSnapshot",
+    "SessionState",
     "SUPPORTED_MODULATIONS",
     "SpectrumDashboardService",
     "ChannelQualityDashboardService",
