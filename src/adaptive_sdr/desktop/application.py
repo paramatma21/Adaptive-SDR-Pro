@@ -94,7 +94,7 @@ class DesktopServices:
     channel_quality: ChannelQualityDashboardService
     packet_statistics: PacketStatisticsService
     logging: ApplicationLoggingService
-    ai: AIControllerService | None = None
+    ai: object | None = None
     audio: AudioCommunicationService | None = None
     video: VideoCommunicationService | None = None
     transfer: FileDataTransferService | None = None
