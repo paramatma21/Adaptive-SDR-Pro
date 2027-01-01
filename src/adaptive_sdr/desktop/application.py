@@ -590,6 +590,8 @@ class UnifiedDesktopApplication:
                 self.services.cognitive_radio = None
                 self._audio_active = False
                 self._video_active = False
+                self._video_preview_label = None
+                self._video_photo = None
                 self.services.ai = None
                 self.services.transfer = None
                 self.services.modulation.configure(selection_mode="manual")
