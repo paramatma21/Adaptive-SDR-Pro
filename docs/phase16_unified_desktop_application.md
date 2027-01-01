@@ -119,4 +119,31 @@ The current repository's desktop GUI is implemented with Python's standard-libra
 - AI decisions are explicitly gated by fresh accepted receiver feedback.
 - The document maps each of the 16 Phase 16 milestones to a defined architectural responsibility.
 
-**Status:** architecture specification completed. This does not mark milestones 16.2–16.16 complete and does not claim that the unified desktop application is implemented.
+**Architecture status:** specification completed.
+
+## As-built implementation status — 2027-01-01
+
+The subsequent Phase 16 implementation now provides the unified Tkinter
+application and the live composition path described by this architecture.
+The default launcher discovers compatible UHD devices without opening them.
+After the user connects a selected device and establishes the authenticated
+peer session, the desktop constructs the UHD hardware-time TDD MAC runtime
+and attaches feedback-gated compact ACM, reliable file transfer, optional
+PTT/Opus voice, optional H.264 prerecorded-video transport/playback, spectrum
+monitoring, receiver-quality telemetry, packet statistics, session lifecycle
+and logging.
+
+The implementation uses dynamically selected UHD device serials; no serial
+is fixed in source. The secure peer handshake provisions directional session
+keys and secure MAC packet encoding. The cognitive-radio workflow requires
+fresh complete primary-user observations and actual peer ACK/NACK plus
+receiver SNR/SINR. Missing or stale inputs block switching. Active MAC traffic
+is paused around spectrum scans and retunes, with frequency rollback on
+failure.
+
+The live software composition is covered by fake-backend and software
+integration tests. Optional native media dependencies are installed through
+the `media` extra; the H.264 path also needs a working FFmpeg/PyAV runtime and
+the voice path needs native Opus support. These software tests do not prove
+physical RF timing, external 10 MHz/PPS synchronization, on-air encrypted
+delivery, or live media quality. Those remain hardware validation tasks.
