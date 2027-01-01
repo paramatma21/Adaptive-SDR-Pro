@@ -806,6 +806,11 @@ class UnifiedDesktopApplication:
         try:
             if not self.services.sessions.snapshot.connected:
                 raise RuntimeError("Connect the selected UHD device first")
+            if self.services.mac is not None:
+                raise RuntimeError(
+                    "A peer runtime is already attached. Stop the existing MAC link "
+                    "before establishing another peer session."
+                )
             local_address = int(self.local_mac_address.get())
             peer_address = int(self.peer_mac_address.get())
             if local_address == peer_address:
