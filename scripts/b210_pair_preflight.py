@@ -1,4 +1,4 @@
-"""Non-transmitting local B210 endpoint preflight for a two-USRP link."""
+"""Non-transmitting local UHD USRP endpoint preflight for a two-device link."""
 import argparse
 import json
 import sys
@@ -26,11 +26,19 @@ def _radio(rx_mhz, tx_mhz, sample_rate_msps, rx_gain_db, tx_gain_db, channels, s
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Open and read back one local B210 in a complementary two-USRP profile; never starts RF streams."
+        description=(
+            "Discover and configure one local UHD USRP in a complementary "
+            "two-device profile; never starts RF streams."
+        )
     )
-    parser.add_argument("--endpoint-a-serial", required=True)
-    parser.add_argument("--endpoint-b-serial", required=True)
-    parser.add_argument("--local-serial", required=True)
+    parser.add_argument("--endpoint", choices=("A", "B"), required=True,
+                        help="local endpoint role on this host")
+    parser.add_argument("--endpoint-a-serial",
+                        help="optional serial pin for endpoint A; otherwise discovered dynamically")
+    parser.add_argument("--endpoint-b-serial",
+                        help="optional serial pin for endpoint B; otherwise discovered dynamically")
+    parser.add_argument("--local-serial",
+                        help="optional local device selector; omit when exactly one USRP is discovered")
     parser.add_argument("--a-rx-mhz", type=float, required=True)
     parser.add_argument("--a-tx-mhz", type=float, required=True)
     parser.add_argument("--b-rx-mhz", type=float, required=True)
@@ -39,7 +47,7 @@ def main(argv=None):
     parser.add_argument("--rx-gain-db", type=float, default=0.0)
     parser.add_argument("--tx-gain-db", type=float, default=0.0)
     parser.add_argument("--channels", default="0,1",
-                        help="comma-separated B210 channel indices; default: 0,1")
+                        help="comma-separated channel indices supported by both USRPs; default: 0,1")
     args = parser.parse_args(argv)
 
     try:
@@ -57,16 +65,20 @@ def main(argv=None):
         profile = TwoB210LinkProfile(endpoint_a, endpoint_b)
         service = TwoB210LinkService(profile)
         try:
-            snapshot = service.open_local(args.local_serial)
+            snapshot = service.open_local(args.local_serial, endpoint=args.endpoint)
             report = {
                 "status": "PASS",
+                "local_endpoint": snapshot.local_label,
                 "local_serial": snapshot.local_serial,
                 "peer_serial": snapshot.peer_serial,
                 "channels": list(channels),
                 "readback": service.readback(),
                 "rf_streams_started": False,
                 "rf_samples_transmitted": 0,
-                "note": "Only the local B210 was opened/configured. No TX/RX stream or over-the-air test was run.",
+                "note": (
+                    "Only the selected local UHD USRP was opened/configured. "
+                    "No TX/RX stream or over-the-air test was run."
+                ),
             }
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
