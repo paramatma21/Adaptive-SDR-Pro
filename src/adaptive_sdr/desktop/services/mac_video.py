@@ -124,7 +124,7 @@ class MacVideoTransport:
         stream_id = getattr(indication, "stream_id", None)
         if stream_id == MediaRoute.CONTROL.stream_id:
             payload = getattr(indication, "payload", b"")
-            if not isinstance(payload, bytes) or not payload.startswith(b"AVKR\\x01"):
+            if not isinstance(payload, bytes) or not payload.startswith(b"AVKR\x01"):
                 return
             try:
                 request = KeyframeRequest.from_dict(json.loads(payload[5:].decode("utf-8")))
