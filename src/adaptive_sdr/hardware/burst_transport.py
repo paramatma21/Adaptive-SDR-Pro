@@ -2,8 +2,9 @@
 
 The scheduler and transport must use the same timebase. The default clock is
 the local monotonic clock; two separate hosts require an externally
-synchronized clock provider. This adapter never estimates or invents clock
-synchronization and rejects late/overrunning bursts.
+synchronized clock provider. This is host-side scheduling, not UHD hardware
+timed metadata: USB/driver/on-air latency is not deterministic. The adapter
+rejects late/overrunning host submissions and never claims RF slot precision.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import numpy as np
 class UhdBurstTransport:
     def __init__(self, session, *, clock_ns: Callable[[], int] = time.monotonic_ns,
                  wait_until_ns: Callable[[int], None] | None = None,
-                 maximum_lateness_ns: int = 100_000) -> None:
+                 maximum_lateness_ns: int = 250_000) -> None:
         if session is None or not callable(getattr(session, "send", None)) or not callable(
             getattr(session, "receive", None)
         ):
@@ -38,7 +39,12 @@ class UhdBurstTransport:
             remaining = target_ns - self.clock_ns()
             if remaining <= 0:
                 return
-            time.sleep(min(remaining / 1_000_000_000, 0.01))
+            if remaining > 1_000_000:
+                time.sleep((remaining - 500_000) / 1_000_000_000)
+            elif remaining > 50_000:
+                time.sleep(remaining / 2_000_000_000)
+            # Spin only for the final 50 microseconds to avoid coarse sleep
+            # overshoot. This remains best-effort host scheduling, not UHD timed TX.
 
     @staticmethod
     def _reservation(reservation):
@@ -99,6 +105,7 @@ class UhdBurstTransport:
                 "actual_end_ns": actual_end,
                 "start_lateness_ns": actual_start - start_ns,
                 "slot_overrun": False,
+                "hardware_timed": False,
             }
         finally:
             self.session.stop_tx()
