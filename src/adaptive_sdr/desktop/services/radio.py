@@ -151,7 +151,10 @@ class RadioConnectionService:
                     finally:
                         self._rx_active = False
                 try:
-                    if session.is_open and session.config.frequency_hz != original_frequency:
+                    if session.is_open and (
+                        session.config.frequency_hz != original_frequency
+                        or session.config.tx_settings().frequency_hz != original_tx_frequency
+                    ):
                         if original_tx_frequency == original_frequency:
                             self.retune(original_frequency)
                         else:
