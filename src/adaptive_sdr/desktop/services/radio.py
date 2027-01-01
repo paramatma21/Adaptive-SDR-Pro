@@ -106,11 +106,36 @@ class RadioConnectionService:
                 or not math.isfinite(tx_frequency_hz) or tx_frequency_hz <= 0
             ):
                 raise ValueError("tx_frequency_hz must be positive and finite")
-            actual = float(
-                retune(float(frequency_hz))
-                if tx_frequency_hz is None else
-                retune(float(frequency_hz), tx_frequency_hz=float(tx_frequency_hz))
-            )
+            original_rx = session.config.frequency_hz
+            original_tx = session.config.tx_settings().frequency_hz
+            try:
+                actual = float(
+                    retune(float(frequency_hz))
+                    if tx_frequency_hz is None else
+                    retune(float(frequency_hz), tx_frequency_hz=float(tx_frequency_hz))
+                )
+            except Exception as primary_error:
+                # A dual-channel tune can fail after the RX chain has already
+                # moved. Restore both original frequencies before reporting
+                # failure so the MAC never resumes on a half-switched radio.
+                try:
+                    restored_rx = float(
+                        retune(original_rx)
+                        if original_rx == original_tx else
+                        retune(original_rx, tx_frequency_hz=original_tx)
+                    )
+                    session.config = replace(
+                        session.config,
+                        frequency_hz=restored_rx,
+                        tx_frequency_hz=restored_rx if original_rx == original_tx else original_tx,
+                    )
+                except Exception as rollback_error:
+                    raise RuntimeError(
+                        "radio retune failed and restoring the original RX/TX frequencies also failed: "
+                        f"{type(primary_error).__name__}: {primary_error}; "
+                        f"rollback: {type(rollback_error).__name__}: {rollback_error}"
+                    ) from primary_error
+                raise
             selected_tx = actual if tx_frequency_hz is None else float(tx_frequency_hz)
             session.config = replace(
                 session.config, frequency_hz=actual, tx_frequency_hz=selected_tx
