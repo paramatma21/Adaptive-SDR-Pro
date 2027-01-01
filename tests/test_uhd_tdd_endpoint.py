@@ -96,6 +96,7 @@ def test_uhd_tdd_endpoint_schedules_rx_in_a_future_peer_slot():
     assert result.transport_report["hardware_timed"] is True
     assert backend.timed_rx[0][0] == 0.022
     assert result.result.slot.start_ns == 22_000_000
+    assert result.iq.shape == (result.result.accepted[0].phy.header.payload_length,) if result.result.accepted else result.iq.ndim == 1
     session.close()
 
 
@@ -191,3 +192,29 @@ def test_secure_ai_packet_uses_encrypted_mac_codec_before_timed_uhd_tx():
     assert result.adaptive_result.reason == "secure_ai_feedback_gated"
     assert result.transport_report["hardware_timed"] is True
     session.close()
+
+def test_uhd_endpoint_sends_exact_prepared_queue_burst_without_reserving_again():
+    from types import SimpleNamespace
+    from adaptive_sdr.mac.tdd import TddConfig
+
+    backend = FakeTimedBackend()
+    session = _radio_session(backend).open()
+    plan = TddPlan(TddConfig(epoch_ns=3_000_000))
+    port = TddScheduledPort(plan, ConnectionRole.INITIATOR, 11, 22)
+    endpoint = UhdTddRadioEndpoint(
+        port, session, UhdBurstTransport(session), noise_variance=1e-3
+    )
+    prepared_burst = port.prepare(
+        _packet(), 7, "BPSK", "repetition", 0
+    )
+    adaptive = SimpleNamespace(burst=prepared_burst, reason="queue_lease")
+    reservations_before = port.scheduler.snapshot(0).reservations
+
+    result = endpoint.send_prepared_packet(adaptive)
+
+    assert result.burst is prepared_burst
+    assert result.adaptive_result is adaptive
+    assert port.scheduler.snapshot(0).reservations == reservations_before
+    assert backend.timed_tx[0][0] == 0.003
+    session.close()
+
