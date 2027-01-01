@@ -55,6 +55,7 @@ class MacCommunicationService:
         self._deliveries = deque()
         self._handlers = [] if on_delivery is None else [on_delivery]
         self._lock = RLock()
+        self._runtime_lock = RLock()
         self._stop = Event()
         self._thread: Thread | None = None
         self._next_request_id = 1
@@ -76,7 +77,8 @@ class MacCommunicationService:
     def _run(self) -> None:
         while not self._stop.is_set():
             try:
-                result = self.runtime.service_once()
+                with self._runtime_lock:
+                    result = self.runtime.service_once()
                 for indication in result["delivered"]:
                     with self._lock:
                         if len(self._deliveries) >= self._limit:
@@ -139,7 +141,8 @@ class MacCommunicationService:
             self._next_request_id += 1
             now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
             request = ServiceRequest(request_id, stream_id, payload, policy, now_ns)
-            result = self.runtime.node.submit(request, now_ns)
+            with self._runtime_lock:
+                result = self.runtime.node.submit(request, now_ns)
             if result.accepted:
                 self._submitted += 1
             return result
