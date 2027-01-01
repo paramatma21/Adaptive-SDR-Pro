@@ -49,6 +49,8 @@ class DeviceCredentialStore:
                 identity = DeviceIdentity.from_encrypted_pem(device_id, pem, password)
                 return cls(destination, identity, trusted)
             except Exception as exc:
+                if isinstance(exc, ValueError) and str(exc) == "credential store identity does not match this device":
+                    raise
                 raise ValueError("unable to load encrypted device credential store") from exc
         if not create:
             raise FileNotFoundError(destination)
