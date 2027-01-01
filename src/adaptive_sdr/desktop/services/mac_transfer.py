@@ -96,8 +96,6 @@ class MacFileDataTransferService:
                   now_ns: int | None = None) -> MacTransferSubmission:
         # stream_id/now_ns are accepted for compatibility with the desktop
         # transfer button; this service owns its reserved stream and hardware clock.
-        if stream_id is not None and stream_id != self.stream_id:
-            raise ValueError("transfer stream is configured by the MAC adapter")
         name = FileDataTransferService._filename(filename)
         return self._send(_KIND_FILE, name, payload)
 
@@ -138,7 +136,7 @@ class MacFileDataTransferService:
     def snapshot(self) -> FileDataTransferSnapshot:
         with self._lock:
             return FileDataTransferSnapshot(
-                not self._closed, self._outgoing, self._outgoing_bytes,
+                not self._closed and self.mac.snapshot().active, self._outgoing, self._outgoing_bytes,
                 self._incoming, self._incoming_bytes, self._rejected,
                 self._last_error,
             )
