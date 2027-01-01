@@ -32,6 +32,8 @@ from adaptive_sdr.desktop.services import (
 )
 from adaptive_sdr.hardware.config import RadioConfig
 from adaptive_sdr.desktop.services.devices import DeviceDiscoveryService
+from adaptive_sdr.desktop.services.mac_transfer import MacFileDataTransferService
+from adaptive_sdr.desktop.runtime import DesktopRuntimeBundle
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +156,8 @@ class UnifiedDesktopApplication:
         self._nav_buttons: dict[str, ttk.Button] = {}
         self._device_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
         self._device_thread: threading.Thread | None = None
+        self._mac_build_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
+        self._mac_build_thread: threading.Thread | None = None
         self._devices = {}
         self._audio_active = False
         self._video_active = False
@@ -274,7 +278,7 @@ class UnifiedDesktopApplication:
         config = self._card(self.content, "Radio configuration")
         config.grid(row=2, column=0, sticky="ew", padx=6, pady=10)
         self.frequency = self._entry(config, "Center frequency (MHz)", "2450")
-        self.sample_rate = self._entry(config, "Sample rate (MS/s)", "1")
+        self.sample_rate = self._entry(config, "Sample rate (MS/s)", "4")
         self.gain = self._entry(config, "RX gain (dB)", "30")
         self.bandwidth = self._entry(config, "Bandwidth (MHz, optional)", "")
         controls = ttk.Frame(config)
@@ -285,6 +289,31 @@ class UnifiedDesktopApplication:
         ttk.Button(controls, text="Disconnect", command=self._disconnect).pack(side="left", padx=3)
         ttk.Label(self.content, text="TX is not exposed as a raw GUI action; it must be admitted by the existing MAC/PHY transmit pipeline.",
                   wraplength=850).grid(row=3, column=0, sticky="w", padx=8, pady=8)
+        peer = self._card(self.content, "Bidirectional peer session")
+        peer.grid(row=4, column=0, sticky="ew", padx=6, pady=8)
+        self.local_mac_address = self._entry(peer, "Local MAC address", "11")
+        self.peer_mac_address = self._entry(peer, "Peer MAC address", "22")
+        role_frame = ttk.Frame(peer)
+        role_frame.pack(side="left", padx=5, pady=4)
+        ttk.Label(role_frame, text="Endpoint role").pack(anchor="w")
+        self.peer_role = ttk.Combobox(
+            role_frame, state="readonly", values=("initiator", "responder"), width=14
+        )
+        self.peer_role.set("initiator")
+        self.peer_role.pack(anchor="w")
+        self.external_timebase = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            peer, text="Both radios share external 10 MHz/PPS",
+            variable=self.external_timebase,
+        ).pack(side="left", padx=8)
+        ttk.Button(
+            peer, text="Establish peer link", command=self._establish_peer_link
+        ).pack(side="left", padx=6)
+        ttk.Label(
+            self.content,
+            text="Both radios must be connected, use matching frequency/sample-rate/TDD settings, and share a physical 10 MHz/PPS reference before establishing the peer session.",
+            wraplength=850,
+        ).grid(row=5, column=0, sticky="w", padx=8, pady=6)
 
     def _entry(self, parent, label, default):
         frame = ttk.Frame(parent)
@@ -435,6 +464,45 @@ class UnifiedDesktopApplication:
             self._record("Radio connection failed", "ERROR", "radio", exc)
             messagebox.showerror("Radio connection failed", str(exc), parent=self.root)
 
+    def _establish_peer_link(self):
+        if self._mac_build_thread is not None and self._mac_build_thread.is_alive():
+            return
+        try:
+            if not self.services.sessions.snapshot.connected:
+                raise RuntimeError("Connect the selected UHD device first")
+            local_address = int(self.local_mac_address.get())
+            peer_address = int(self.peer_mac_address.get())
+            if local_address == peer_address:
+                raise ValueError("Local and peer MAC addresses must differ")
+            if not self.external_timebase.get():
+                raise RuntimeError(
+                    "A shared external 10 MHz/PPS reference is required for two-radio TDD"
+                )
+            role = self.peer_role.get()
+            self._mac_text.set("Synchronizing hardware timebase and establishing peer handshake…")
+            self._mac_build_thread = threading.Thread(
+                target=self._mac_build_worker,
+                args=(local_address, peer_address, role),
+                daemon=True,
+            )
+            self._mac_build_thread.start()
+        except Exception as exc:
+            self._record("Peer link setup rejected", "ERROR", "mac", exc)
+            messagebox.showerror("Peer link", str(exc), parent=self.root)
+
+    def _mac_build_worker(self, local_address, peer_address, role):
+        try:
+            service = DesktopRuntimeBundle.create_uhd_mac_service(
+                self.services.radio,
+                local_address=local_address,
+                peer_address=peer_address,
+                role=role,
+                use_external_timebase=True,
+            )
+            self._mac_build_updates.put((True, service))
+        except Exception as exc:
+            self._mac_build_updates.put((False, f"{type(exc).__name__}: {exc}"))
+
     def _start_rx(self):
         try:
             self.services.sessions.start_rx()
@@ -456,6 +524,9 @@ class UnifiedDesktopApplication:
     def _disconnect(self):
         try:
             self.services.sessions.disconnect()
+            self.services.mac = None
+            self.services.transfer = None
+            self._mac_text.set("Disconnected")
             self._record("Radio disconnected", subsystem="session")
             self._refresh_status()
         except Exception as exc:
@@ -615,6 +686,35 @@ class UnifiedDesktopApplication:
             else:
                 self._device_status.set(f"Discovery failed: {payload}")
                 self._record(f"Device discovery failed: {payload}", "ERROR", "devices")
+        try:
+            mac_ok, mac_payload = self._mac_build_updates.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            if mac_ok:
+                try:
+                    if self.services.mac is not None:
+                        self.services.mac.close()
+                    if self.services.transfer is not None and getattr(
+                        self.services.transfer, "submits_via_mac", False
+                    ):
+                        self.services.transfer.close()
+                    self.services.mac = mac_payload
+                    self.services.transfer = MacFileDataTransferService(mac_payload)
+                    self.services.sessions.register_resource(self.services.transfer)
+                    self.services.sessions.register_resource(mac_payload)
+                    self._mac_text.set("Peer handshake established. Start the bidirectional link.")
+                    self._record("Authenticated MAC association handshake completed", subsystem="mac")
+                except Exception as exc:
+                    try:
+                        mac_payload.close()
+                    except Exception:
+                        pass
+                    self._record("Peer runtime composition failed", "ERROR", "mac", exc)
+                    self._mac_text.set(f"Peer setup failed: {exc}")
+            else:
+                self._mac_text.set(f"Peer setup failed: {mac_payload}")
+                self._record(f"Peer link setup failed: {mac_payload}", "ERROR", "mac")
         self._refresh_status()
         if self.services.ai is not None:
             try:
