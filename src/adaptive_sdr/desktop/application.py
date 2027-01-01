@@ -100,10 +100,11 @@ class DesktopServices:
     submit_transfer_packets: Callable | None = None
     cognitive_radio: CognitiveRadioService | None = None
     mac: MacCommunicationService | None = None
+    voice: object | None = None
 
     @classmethod
     def create(cls, *, radio_service=None, ai_runtime=None, ai_feedback_provider=None, audio=None, video=None, transfer=None,
-               submit_transfer_packets=None, cognitive_radio=None, mac=None) -> "DesktopServices":
+               submit_transfer_packets=None, cognitive_radio=None, mac=None, voice=None) -> "DesktopServices":
         # The unified application permits TX only through its MAC/PHY runtime;
         # no raw transmitter control is exposed in the GUI.
         radio = radio_service or RadioConnectionService(allow_tx=True)
@@ -124,10 +125,16 @@ class DesktopServices:
             submit_transfer_packets=submit_transfer_packets,
             cognitive_radio=cognitive_radio,
             mac=mac,
+            voice=voice,
         )
 
     def close(self) -> None:
         errors = []
+        if self.voice is not None:
+            try:
+                self.voice.close()
+            except Exception as exc:
+                errors.append(exc)
         if self.mac is not None:
             try:
                 self.mac.close()
