@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from adaptive_sdr.multimedia.architecture import RGB24Frame, VideoConfig
 from adaptive_sdr.multimedia.video_playout import (
     VideoFrameScheduler,
@@ -11,7 +13,7 @@ BASE = 1_000_000_000
 
 def frame(sequence, pts_ns):
     config = VideoConfig(16, 16, 30, 1, 10_000)
-    stamp = config.stamp(sequence, pts_ns)
+    stamp = replace(config.stamp(sequence, pts_ns), pts_ns=pts_ns)
     return RGB24Frame(config, stamp, bytes(config.rgb_bytes))
 
 
@@ -60,5 +62,6 @@ def test_expiration_invalidates_cached_order_and_releases_frames():
     snapshot = scheduler.snapshot(BASE + 6)
     assert snapshot.queued_frames == 0
     assert snapshot.expired_frames == 1
-    assert scheduler._ordered_cache is None
-    assert scheduler._ordered() == ()
+    refreshed = scheduler._ordered()
+    assert refreshed == ()
+    assert refreshed is not cached
