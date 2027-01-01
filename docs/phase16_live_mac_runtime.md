@@ -93,11 +93,39 @@ primary-user observation provider and a calibrated channel allow-list.
   frequency allow-list, calibrated noise power, primary-user observations and
   receiver-derived BER/PER; no synthetic defaults are accepted.
 
-Audio and video devices/codecs still require their concrete PTT/voice and
-H.264 packetization callbacks to be attached to the live MAC service. The
-cognitive-radio service also still needs real primary-user and receiver-metric
-providers before it can make any channel decision. These are remaining
-software integration items, not hardware validation results.
+## Current unified desktop integration
+
+The default `apps/unified_desktop.py` launcher now opens the single Tkinter
+application. After the user discovers and selects a compatible UHD device,
+configures the radio, and establishes the peer link, the application composes
+the live `UhdMacRuntime` on that selected device. Device serials are discovered
+and selected dynamically; no specific serial is assumed.
+
+The same Communication page now exposes:
+- Feedback-gated compact-ACM modulation state from the live MAC transmitter.
+  The UI shows the selected modulation/coding when a fresh peer report is
+  accepted, and shows the robust BPSK fallback while feedback is unavailable.
+- PTT voice using the shared MAC voice queue, background 20 ms capture/playout,
+  Opus, jitter buffering and floor control.
+- Prerecorded H.264 video selection, frame-paced background encoding,
+  fragmentation/reassembly, playback and MAC keyframe-recovery control.
+- Reliable file transfer through the live MAC fragmentation, sequencing, ARQ,
+  acknowledgement and reassembly path.
+
+The Spectrum and Link page now provides multi-frequency IQ scanning and a
+bounded waterfall history. Cognitive switching can be enabled only after a
+live MAC link is running and an external primary-user observation JSON source
+is selected. The source must provide a fresh, complete observation for every
+candidate frequency. Receiver SNR/SINR and peer-reported ACK/NACK PER are read
+from the active MAC session. Missing, stale, incomplete or low-confidence
+observations prevent switching. Retune runs under a MAC transport pause guard
+and restores both original RX/TX frequencies if a tune fails. Policy power
+and rate recommendations remain advisory and do not change UHD TX gain.
+
+These are software integration paths exercised with fake backends and
+software-only tests. They do not establish physical RF operation or live
+media quality over the air. The desktop media extras (native Opus/audio
+devices and PyAV/FFmpeg for H.264) must be installed on the target machine.
 
 
 The credential store is `~/.adaptive_sdr/identity.json`. It contains the
@@ -112,5 +140,6 @@ External primary-user observations can be supplied with
 `frequency_hz`, `detected`, and `confidence` values. The provider rejects
 malformed, future-dated, duplicate-frequency or stale observations by
 returning an empty set; the decision service then makes no channel switch.
-The timestamp must use the same clock passed to the provider (the desktop
-factory uses the connected radio's hardware clock).
+The timestamp must use the same host monotonic clock as the desktop provider
+(`time.monotonic_ns()`). The MAC receiver-feedback provider separately uses
+the connected radio's hardware clock.
