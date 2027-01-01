@@ -1,6 +1,7 @@
 """PTT/Opus/jitter integration over the live shared MAC runtime."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from threading import RLock
 
@@ -107,7 +108,11 @@ class MacVoiceService:
 
     def press(self):
         """Request the half-duplex talk floor; no audio is sent before grant."""
-        with self.mac.suspend_transport(), self._lock:
+        try:
+            guard = self.mac.suspend_transport()
+        except RuntimeError:
+            guard = nullcontext()
+        with guard, self._lock:
             if self._closed:
                 raise RuntimeError("voice service is closed")
             now_ns = self._clock()
