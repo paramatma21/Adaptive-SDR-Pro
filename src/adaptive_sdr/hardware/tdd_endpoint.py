@@ -53,7 +53,9 @@ class UhdTddRadioEndpoint:
         if type(minimum_lead_ns) is not int or minimum_lead_ns < 1:
             raise ValueError("minimum_lead_ns must be positive")
         if not math.isclose(float(session.config.sample_rate), port.sample_rate_hz, rel_tol=1e-9):
-            raise ValueError("radio session sample rate must match the TDD PHY")
+            raise ValueError("radio RX sample rate must match the TDD PHY")
+        if not math.isclose(float(session.config.tx_settings().sample_rate), port.sample_rate_hz, rel_tol=1e-9):
+            raise ValueError("radio TX sample rate must match the TDD PHY")
         self.port = port
         self.session = session
         self.transport = transport
