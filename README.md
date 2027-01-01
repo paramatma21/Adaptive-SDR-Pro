@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation **PASS**; Phase 17.3 burst-loss recovery **PASS** (6 tests); Phase 17.4 retains 10 ms TDD slots and tests reducing guard time from 1 ms to 0.5 ms; validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation **PASS**; Phase 17.3 burst-loss recovery **PASS** (6 tests); Phase 17.4 retains 10 ms TDD slots and tests reducing guard time from 1 ms to 0.5 ms; validation PASS — 12 focused tests passed in 13.76s; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
