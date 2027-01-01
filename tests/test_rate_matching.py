@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 from adaptive_sdr.phy.rate_matching import RateMatcher,RateMatchedFEC
+from adaptive_sdr.phy.common_fec import FEC
+from adaptive_sdr.phy.bit_pipeline import BitPipeline
 from adaptive_sdr.phy.transceiver_config import CODINGS
 
 @pytest.mark.parametrize("name",sorted(CODINGS))
@@ -42,6 +44,14 @@ def test_invalid_blocks():
     with pytest.raises(ValueError): m.match([0,1])
     with pytest.raises(ValueError): m.recover([0]*5)
     with pytest.raises(ValueError): m.recover([float("nan")]*6)
+
+@pytest.mark.parametrize("bad_value",[2,-1,float("nan"),"1"])
+def test_binary_input_validation_rejects_non_bits(bad_value):
+    bad=[0,1,0,1,0,1,0,1]
+    bad[3]=bad_value
+    with pytest.raises(ValueError): RateMatcher(8,8).match(bad)
+    with pytest.raises(ValueError): FEC("none").encode(bad)
+    with pytest.raises(ValueError): BitPipeline("none").encode(bad)
 
 def test_invalid_lengths():
     with pytest.raises(ValueError): RateMatcher(0,4)
