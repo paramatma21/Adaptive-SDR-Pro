@@ -68,3 +68,28 @@ def test_desktop_services_closes_voice_and_video_transport_before_mac():
     assert voice.closed
     assert video_transport.closed
     assert mac.closed
+
+
+def test_desktop_services_closes_media_callbacks_before_the_mac_runtime():
+    calls = []
+
+    class OrderedService:
+        def __init__(self, name):
+            self.name = name
+
+        def close(self):
+            calls.append(self.name)
+
+    services = DesktopServices.create(
+        voice=OrderedService("voice"),
+        video=OrderedService("video-service"),
+        video_transport=OrderedService("video-transport"),
+        transfer=OrderedService("transfer"),
+        mac=OrderedService("mac"),
+    )
+
+    services.close()
+
+    assert calls == [
+        "voice", "video-service", "video-transport", "transfer", "mac"
+    ]
