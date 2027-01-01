@@ -157,10 +157,7 @@ class VideoCommunicationService:
         with self._lock:
             self._require_active()
             try:
-                result = self.playback.service()
-                if result is True:
-                    self._displayed += 1
-                return result
+                return self.playback.service()
             except Exception as exc:
                 self._record_error(exc)
                 raise
