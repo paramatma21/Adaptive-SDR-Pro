@@ -132,7 +132,9 @@ class VideoCommunicationService:
                     raise RuntimeError("H.264 encoder returned invalid access units")
                 self._encoded += len(units)
                 for unit in units:
-                    self._transmit(unit)
+                    accepted = self._transmit(unit)
+                    if accepted is False:
+                        raise BufferError("H.264 access unit was rejected by the MAC video transport")
                     self._transmitted += 1
                 return len(units)
             except Exception as exc:
