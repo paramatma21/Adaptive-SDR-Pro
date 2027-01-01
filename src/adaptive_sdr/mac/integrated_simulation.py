@@ -66,6 +66,7 @@ class SimulationConfig:
     max_bursts: int=512
     erase_first_reliable: tuple[int,...]=(11,22)
     erase_first_bitmap: tuple[int,...]=(22,)
+    erase_first_reliable_attempts: int=1
 
     def __post_init__(self):
         _uint(self.seed,UINT64_MAX,'simulation seed')
@@ -82,6 +83,9 @@ class SimulationConfig:
         for values in (self.erase_first_reliable,self.erase_first_bitmap):
             if not isinstance(values,tuple) or any(type(v) is not int or v not in NODES for v in values) or len(set(values))!=len(values):
                 raise ValueError('invalid erasure list')
+        if (type(self.erase_first_reliable_attempts) is not int
+                or not 1 <= self.erase_first_reliable_attempts <= 4):
+            raise ValueError('reliable erasure attempts must be in 1..4')
 
 
 def default_messages():
@@ -207,6 +211,7 @@ class _Link:
         self.ports={addr:TddScheduledPort(self.plan,c.role,addr,c.peer_address,c.limits)
                     for addr,c in self.connections.items()}
         self.now=0; self.seq=0; self.trace=[]; self.erased=set()
+        self._first_reliable_packet={}; self._reliable_attempts={}
         self.nodes={}
         self.noise_variance=10**(-config.snr_db/10)
 
@@ -218,9 +223,17 @@ class _Link:
             raise RuntimeError('burst exceeds simulation deadline')
         k=_kind(p)
         key=(p.source,k)
-        erase=(transmit and key not in self.erased and (
-            (k=='data' and p.policy==DeliveryPolicy.RELIABLE and p.source in self.config.erase_first_reliable)
-            or (k=='bitmap' and p.source in self.config.erase_first_bitmap)))
+        reliable_target=False
+        reliable_attempt=None
+        if k=='data' and p.policy==DeliveryPolicy.RELIABLE and p.source in self.config.erase_first_reliable:
+            target=self._first_reliable_packet.setdefault(p.source,p.packet_id)
+            if p.packet_id==target:
+                reliable_attempt=self._reliable_attempts.get((p.source,p.packet_id),0)+1
+                self._reliable_attempts[(p.source,p.packet_id)]=reliable_attempt
+                reliable_target=True
+        erase=(transmit and (
+            (reliable_target and reliable_attempt<=self.config.erase_first_reliable_attempts)
+            or (k=='bitmap' and key not in self.erased and p.source in self.config.erase_first_bitmap)))
         got=iq=None
         if erase: self.erased.add(key)
         if transmit and not erase:
@@ -236,7 +249,7 @@ class _Link:
                            'kind':k,'stream_id':p.stream_id,'policy':p.policy.value,
                            'phy_sequence':self.seq,'start_ns':rr.start_ns,'end_ns':rr.end_ns,
                            'modulation':burst.modulation,'coding':burst.coding,
-                           'reason':reason,'status':status,
+                           'reason':reason,'status':status,'reliable_attempt':reliable_attempt,
                            'feedback_sequence':decision.report_sequence if decision else None,
                            'feedback_age_at_finish_ns':decision.feedback_age_at_finish_ns if decision else None})
         self.seq+=1
@@ -363,6 +376,7 @@ def run_simulation(model,messages=None,config=None):
             'heartbeat_healthy':healthy,'credit_feedback_received':credits,'quality_feedback_received':quality,
             'model_exercised':model_exercised,'default_workload_checks':default_checks,
             'erasures':sorted([list(x) for x in link.erased]),
+            'reliable_erasure_attempts':c.erase_first_reliable_attempts,
             'burst_counts':dict(Counter(row['status'] for row in link.trace)),
             'traffic_counts':dict(Counter(row['kind'] for row in link.trace)),
             'nodes':stats,'deliveries':rows,'trace':link.trace}
