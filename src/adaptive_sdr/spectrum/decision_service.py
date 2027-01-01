@@ -39,9 +39,10 @@ class LiveReceiverFeedback:
 class MacReceiverFeedbackProvider:
     """Build fresh link feedback from a session-bound MAC report and RX counters.
 
-    The metrics callback must return BER, packet_error_rate and measured_ns
-    from the receiver's actual counters. If either source is missing or stale,
-    this provider returns None and cognitive decisions remain disabled.
+    The metrics callback must return packet_error_rate and measured_ns from
+    peer-reported MAC ARQ ACK/NACK counters. BER is not fabricated: the
+    cognitive policy currently consumes measured SNR and packet error rate.
+    If either source is missing or stale, this provider returns None.
     """
 
     def __init__(self, feedback_endpoint, metrics_provider: Callable[[], dict | None],
