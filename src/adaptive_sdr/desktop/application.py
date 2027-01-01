@@ -21,7 +21,6 @@ from adaptive_sdr.desktop.services import (
     AudioCommunicationService,
     ChannelQualityDashboardService,
     DesktopSessionService,
-    DeviceDiscoveryService,
     FileDataTransferService,
     ModulationConfigService,
     PacketStatisticsService,
@@ -30,6 +29,7 @@ from adaptive_sdr.desktop.services import (
     VideoCommunicationService,
 )
 from adaptive_sdr.hardware.config import RadioConfig
+from adaptive_sdr.desktop.services.devices import DeviceDiscoveryService
 
 
 @dataclass(frozen=True, slots=True)
