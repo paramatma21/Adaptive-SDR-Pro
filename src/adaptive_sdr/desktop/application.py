@@ -909,6 +909,8 @@ class UnifiedDesktopApplication:
 
     def _stop_media(self, service, label):
         try:
+            if label == "Audio" and self.services.voice is not None:
+                self.services.voice.release()
             service.close()
             if label == "Audio":
                 self._audio_active = False
