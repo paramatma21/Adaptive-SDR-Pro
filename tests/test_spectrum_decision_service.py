@@ -60,9 +60,7 @@ def test_cognitive_decision_blocks_missing_primary_user_observation():
     )
     snapshot = service.decide()
 
-    assert snapshot is not None
-    assert snapshot.decision.selected_frequency_hz is None
-    assert snapshot.decision.blocked_frequencies_hz == (915e6,)
+    assert snapshot is None
 
 
 
@@ -140,3 +138,31 @@ def test_json_primary_user_provider_accepts_fresh_external_observations_and_fail
 
     path.write_text("{invalid", encoding="utf-8")
     assert provider() == ()
+
+def test_cognitive_decision_requires_complete_fresh_observation_coverage():
+    rng = np.random.default_rng(21)
+    scanner = SpectrumScanService(
+        (915e6, 920e6), sample_rate_hz=1e6, noise_power=1.0,
+        capture=lambda _: (rng.normal(size=4096) + 1j * rng.normal(size=4096)) / np.sqrt(2),
+        fft_size=256,
+    )
+    scanner.scan_once()
+    feedback = LiveReceiverFeedback(TransmissionFeedback(15.0, 0.005), time.time())
+    observations = [
+        PrimaryUserObservation(915e6, False, 0.99),
+    ]
+    service = CognitiveDecisionService(
+        scanner,
+        observations=lambda: tuple(observations),
+        receiver_feedback=lambda: feedback,
+        protection_policy=PrimaryUserProtectionPolicy(),
+        requests=(),
+        current_power_dbm=-10.0,
+        transmission_limits=TransmissionLimits(-20.0, 0.0, 1000, 100000),
+        maximum_measurement_age_s=60.0,
+    )
+
+    assert service.decide() is None
+    observations.append(PrimaryUserObservation(920e6, False, 0.5))
+    assert service.decide() is None
+
