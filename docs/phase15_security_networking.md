@@ -9,7 +9,7 @@
 - **15.5 Key generation/management:** cryptographically generated identity and ephemeral keys; encrypted PKCS#8 PEM export/import; explicit trust pinning and fingerprint.
 - **15.6 Message integrity:** AES-GCM authentication tag covers ciphertext and associated packet metadata.
 - **15.7 Replay protection:** bounded sliding sequence window; duplicates and stale packets are rejected after authentication.
-- **15.8 Secure packet handling:** `SecurePacketHandler` protects MAC payloads while retaining MAC addressing, packet kind, stream, delivery policy and the existing MAC CRC layer.
+- **15.8 Secure packet handling:** `SecurePacketHandler` protects MAC payloads while retaining MAC addressing, packet kind, stream, delivery policy and the existing MAC CRC layer. `SecureMacPacketCodec` now applies authenticated encryption before MAC serialization and decrypts only after MAC header/CRC validation; it is fail-closed and has no plaintext fallback.
 - **15.9 Network discovery:** bounded versioned UDP multicast advertisements.
 - **15.10 Device-to-device communication:** UDP secure peer transport for explicitly authenticated sessions.
 - **15.11 Multi-node support:** one transport can maintain independent secure channels for multiple named peers; node registry tracks multiple discovered nodes.
@@ -23,7 +23,7 @@
 - The handshake is an API-level protocol. The caller is responsible for transporting the encoded offer and response over a bounded control path and for storing provisioned identity keys securely.
 - Encrypted private-key PEM export requires a password of at least 12 bytes. Production deployments should use a dedicated secret store or hardware-backed key protection and a stronger credential policy.
 - The UDP peer transport is a software networking path. It is not an RF/USRP transport adapter and does not by itself encrypt the existing B210 PHY stream.
-- The MAC secure wrapper must be used at both endpoints with matching established directional session channels. The outer MAC CRC remains an error-detection mechanism; AES-GCM supplies cryptographic integrity and authenticity.
+- Use `SecureMacPacketCodec` at both MAC endpoints with matching established directional session channels to encrypt/decrypt complete serialized MAC packets. The lower-level `SecurePacketHandler` remains available for direct packet protection. The outer MAC CRC remains an error-detection mechanism; AES-GCM supplies cryptographic integrity and authenticity.
 - Rekey by establishing a new authenticated session before the 64-bit send sequence is exhausted. A session must not reuse its directional AES-GCM key/nonce sequence after process restart; establish fresh ephemeral keys.
 - No key recovery, certificate authority, automated trust-on-first-use, NAT traversal, reliable UDP, congestion control, or RF integration is claimed.
 
@@ -44,7 +44,7 @@ python -m pytest -q -ra -W error
 
 ## Recorded software validation — 2026-12-31
 
-- Phase 15 focused tests: **14 passed**.
+- Phase 15 focused tests: **16 expected after secure wire-codec coverage; CI verification pending**.
 - Complete repository suite: **2,140 passed, 237 subtests passed, 0 skipped, 0 failed**.
 - The complete suite was run on Windows with Python 3.12 in the `asdr-sdr` environment after installing the optional AI test dependencies and CUDA-enabled PyTorch.
 - Command: `python -m pytest -q -ra -W error`.
