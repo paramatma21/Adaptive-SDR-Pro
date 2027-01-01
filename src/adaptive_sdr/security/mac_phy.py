@@ -7,7 +7,7 @@ by the authenticated handshake. It has no plaintext fallback.
 from __future__ import annotations
 
 from adaptive_sdr.mac.architecture import PhyRxIndication, PhyTxRequest
-from adaptive_sdr.mac.packet import MacPacket, MacPacketCodec
+from adaptive_sdr.mac.packet import MacPacket
 from adaptive_sdr.security.packet import SecureMacPacketCodec
 
 
