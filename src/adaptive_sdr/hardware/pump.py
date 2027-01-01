@@ -13,6 +13,18 @@ class StreamPump:
         self.block = block
         self.timeout = timeout
         self.queue = Queue(capacity)
+        # One slot may be in flight while up to capacity slots wait.
+        # Reuse these fixed-size arrays instead of allocating on every submit.
+        self._tx_buffers = (
+            [np.empty((len(session.config.channels), block), dtype=np.complex64)
+             for _ in range(capacity + 1)]
+            if direction == "tx" else []
+        )
+        self._free_tx_buffers = Queue(capacity + 1)
+        for buffer in self._tx_buffers:
+            self._free_tx_buffers.put_nowait(buffer)
+        self.tx_buffer_count = len(self._tx_buffers)
+        self.tx_blocks_submitted = 0
         self.stop_event = Event()
         self.draining = Event()
         self.submit_lock = Lock()
@@ -40,13 +52,16 @@ class StreamPump:
                         if self.draining.is_set():
                             break
                         continue
-                    offset = 0
-                    while offset < x.shape[1] and not self.stop_event.is_set():
-                        n = self.session.send(x[:, offset:], timeout=self.timeout)
-                        if n <= 0 or n > x.shape[1] - offset:
-                            raise RuntimeError("invalid or stalled TX write")
-                        offset += n
-                        self.samples += n
+                    try:
+                        offset = 0
+                        while offset < x.shape[1] and not self.stop_event.is_set():
+                            n = self.session.send(x[:, offset:], timeout=self.timeout)
+                            if n <= 0 or n > x.shape[1] - offset:
+                                raise RuntimeError("invalid or stalled TX write")
+                            offset += n
+                            self.samples += n
+                    finally:
+                        self._free_tx_buffers.put_nowait(x)
                 else:
                     x = self.session.receive(self.block, timeout=self.timeout)
                     if not x.shape[1]:
@@ -84,7 +99,17 @@ class StreamPump:
             self._check('tx')
             if self.draining.is_set():
                 raise RuntimeError('TX queue is draining')
-            self.queue.put_nowait(x.copy())
+            try:
+                slot = self._free_tx_buffers.get_nowait()
+            except Empty:
+                raise Full
+            try:
+                np.copyto(slot, x, casting="no")
+                self.queue.put_nowait(slot)
+            except Exception:
+                self._free_tx_buffers.put_nowait(slot)
+                raise
+            self.tx_blocks_submitted += 1
 
     def read(self):
         self._check("rx")
