@@ -1,3 +1,5 @@
+from threading import Event
+
 import pytest
 
 from adaptive_sdr.desktop.services.video import VideoCommunicationService
@@ -195,3 +197,33 @@ def test_mac_video_admission_failure_is_not_counted_as_transmitted():
     snapshot = service.snapshot()
     assert snapshot.transmitted_access_units == 0
     assert snapshot.errors == 1
+
+
+
+def test_background_video_transmitter_runs_at_configured_frame_period_and_stops():
+    ready = Event()
+    source = FakeSource((raw_frame(0), raw_frame(1), raw_frame(2)))
+    encoder = FakeEncoder((encoded_frame(),))
+    playback = FakePlayback()
+    sent = []
+
+    def transmit(unit):
+        sent.append(unit)
+        if len(sent) >= 3:
+            ready.set()
+        return True
+
+    service = VideoCommunicationService(source, encoder, transmit, playback)
+    service.start(
+        source_background=True,
+        playback_background=False,
+        transmit_background=True,
+    )
+
+    assert ready.wait(2.0)
+    assert service.background_transmit_active
+    service.close()
+
+    assert len(sent) == 3
+    assert not service.background_transmit_active
+    assert source.closed == encoder.closed == playback.closed == 1
