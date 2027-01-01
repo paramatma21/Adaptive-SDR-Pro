@@ -17,9 +17,9 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Multi-frequency scanning, waterfall, external primary-user observations, live MAC SNR/PER feedback, fail-closed decisions and guarded retune/rollback implemented; RF validation pending |
 | 15 | Security and networking | ✅ Signed mutual device authentication, directional keys, secure MAC/PHY, replay protection and secure TDD runtime implemented; shared-clock RF validation pending |
 | 16 | Unified desktop application | ✅ Single GUI dynamically composes selected UHD device, bidirectional MAC/TDD, feedback-gated ACM, secure sessions, PTT voice, H.264 file video, reliable file transfer and cognitive-radio controls; physical validation pending |
-| 17 | Performance optimization, hardware and research validation | ✅ Software milestones implemented through 17.21, including matched internal ACM baseline; latest CI: **2,368 passed, 197 subtests, 43 skipped**; external platform comparison and physical RF experiments remain pending |
+| 17 | Performance optimization, hardware and research validation | ✅ Software milestones implemented through 17.21, including matched internal ACM baseline; latest CI: **2,369 passed, 197 subtests, 43 skipped**; external platform comparison and physical RF experiments remain pending |
 
-See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries. See [Phase 17.19 existing SDR platform comparison](docs/phase17_19_existing_sdr_platform_comparison.md) for the source-backed comparison and fair-benchmark protocol.
+See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries. See [Phase 17.19 existing SDR platform comparison](docs/phase17_19_existing_sdr_platform_comparison.md) for the feature-level review and fair-benchmark protocol, and [Phase 17.19 external SDR literature comparison](docs/phase17_19_external_sdr_literature_comparison.md) for published benchmark context.
 
 ## Phase 14 — Cognitive Radio
 
