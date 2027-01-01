@@ -267,6 +267,7 @@ class UnifiedDesktopApplication:
         for child in self.content.winfo_children():
             child.destroy()
         self._log_text = None
+        self._video_preview_label = None
         {"overview": self._build_overview, "radio": self._build_radio,
          "communication": self._build_communication, "monitoring": self._build_monitoring,
          "logs": self._build_logs}[key]()
@@ -795,7 +796,9 @@ class UnifiedDesktopApplication:
                 service.start()
                 self._audio_active = True
             else:
-                service.start(source_background=True, playback_background=True)
+                if self.services.mac is None or not self.services.mac.snapshot().active:
+                    raise RuntimeError("Start the bidirectional MAC link before starting video.")
+                service.start(source_background=True, playback_background=False)
                 self._video_active = True
             self._record(f"{label} service started", subsystem=label.lower())
         except Exception as exc:
