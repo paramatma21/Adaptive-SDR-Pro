@@ -46,7 +46,7 @@ class MacReceiverFeedbackProvider:
 
     def __init__(self, feedback_endpoint, metrics_provider: Callable[[], dict | None],
                  *, maximum_age_ns: int = 1_000_000_000) -> None:
-        from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint
+        from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint, ReceivedQuality
         if not isinstance(feedback_endpoint, ChannelFeedbackEndpoint):
             raise ValueError("feedback_endpoint must be a session-bound ChannelFeedbackEndpoint")
         if not callable(metrics_provider):
@@ -62,6 +62,8 @@ class MacReceiverFeedbackProvider:
         received = self.endpoint.latest(now_ns)
         if received is None:
             return None
+        if not isinstance(received, ReceivedQuality):
+            raise TypeError("feedback endpoint returned an invalid receiver report")
         report_age_ns = received.age_ns(now_ns)
         if report_age_ns < 0 or report_age_ns > self.maximum_age_ns:
             return None
@@ -76,11 +78,17 @@ class MacReceiverFeedbackProvider:
         metrics_age_ns = now_ns - measured_ns
         if metrics_age_ns > self.maximum_age_ns:
             return None
+        ber = metrics["ber"]
+        packet_error_rate = metrics["packet_error_rate"]
+        if any(isinstance(value, bool) or not isinstance(value, (int, float))
+               or not math.isfinite(value) or not 0 <= value <= 1
+               for value in (ber, packet_error_rate)):
+            return None
         quality = received.report.quality
         snr_db = quality.snr_db if quality.snr_db is not None else quality.sinr_db
         feedback = TransmissionFeedback(
             snr_db=float(snr_db),
-            packet_error_rate=float(metrics["packet_error_rate"]),
+            packet_error_rate=float(packet_error_rate),
         )
         measured_at_s = time.time() - max(report_age_ns, metrics_age_ns) / 1_000_000_000
         return LiveReceiverFeedback(feedback, measured_at_s)
