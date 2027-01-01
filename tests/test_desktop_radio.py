@@ -28,7 +28,7 @@ class FakeBackend:
         self.rx_started = True
 
 
-def device(serial="36C3FB3"):
+def device(serial="TEST-SERIAL-A"):
     return DiscoveredDevice(serial, "B210", f"type=b200,serial={serial}")
 
 
@@ -43,7 +43,7 @@ def test_connect_binds_selected_serial_and_configures_without_starting_streams()
     state = service.connect(device(), config())
 
     assert state.connected is True
-    assert state.serial == "36C3FB3"
+    assert state.serial == "TEST-SERIAL-A"
     assert state.config.frequency_hz == 2.45e9
     assert backend.opened_config.serial == "36C3FB3"
     assert backend.tx_started is False
@@ -54,7 +54,7 @@ def test_connect_rejects_configuration_for_different_device():
     service = RadioConnectionService(backend_factory=FakeBackend)
 
     with pytest.raises(ValueError, match="does not match"):
-        service.connect(device("36C3FB3"), config("36C3FE5"))
+        service.connect(device("TEST-SERIAL-A"), config("TEST-SERIAL-B"))
 
     assert service.snapshot.connected is False
 
@@ -64,7 +64,7 @@ def test_connect_rejects_second_active_session():
     service.connect(device(), config())
 
     with pytest.raises(RuntimeError, match="already connected"):
-        service.connect(device("36C3FE5"), config())
+        service.connect(device("TEST-SERIAL-B"), config())
 
     service.disconnect()
 
@@ -90,3 +90,36 @@ def test_failed_open_does_not_publish_connected_state():
         service.connect(device(), config())
 
     assert service.snapshot.connected is False
+
+def test_partial_dual_channel_retune_failure_restores_both_original_frequencies():
+    class RetuneBackend(FakeBackend):
+        def __init__(self):
+            super().__init__()
+            self.rx_frequency = None
+            self.tx_frequency = None
+
+        def open(self, radio_config):
+            super().open(radio_config)
+            self.rx_frequency = radio_config.frequency_hz
+            self.tx_frequency = radio_config.tx_settings().frequency_hz
+
+        def retune(self, frequency_hz, *, tx_frequency_hz=None):
+            self.rx_frequency = frequency_hz
+            if tx_frequency_hz == 2.47e9:
+                raise RuntimeError("TX tune failed after RX moved")
+            self.tx_frequency = frequency_hz if tx_frequency_hz is None else tx_frequency_hz
+            return frequency_hz
+
+    backend = RetuneBackend()
+    service = RadioConnectionService(backend_factory=lambda: backend)
+    service.connect(device(), config())
+
+    with pytest.raises(RuntimeError, match="TX tune failed"):
+        service.retune(2.46e9, tx_frequency_hz=2.47e9)
+
+    assert backend.rx_frequency == 2.45e9
+    assert backend.tx_frequency == 2.45e9
+    assert service.snapshot.config.frequency_hz == 2.45e9
+    assert service.snapshot.config.tx_settings().frequency_hz == 2.45e9
+    service.disconnect()
+
