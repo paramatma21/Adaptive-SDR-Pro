@@ -227,6 +227,7 @@ class UnifiedDesktopApplication:
             button.configure(style="ActiveNav.TButton" if page_key == key else "Nav.TButton")
         for child in self.content.winfo_children():
             child.destroy()
+        self._log_text = None
         {"overview": self._build_overview, "radio": self._build_radio,
          "communication": self._build_communication, "monitoring": self._build_monitoring,
          "logs": self._build_logs}[key]()
@@ -474,7 +475,7 @@ class UnifiedDesktopApplication:
         )
 
     def _refresh_logs(self):
-        if self._log_text is None:
+        if self._log_text is None or not self._log_text.winfo_exists():
             return
         snapshot = self.services.logging.snapshot(limit=250)
         lines = [f"{r.timestamp.isoformat()}  {r.level.value:<8} [{r.subsystem}] {r.message}"
@@ -505,9 +506,10 @@ class UnifiedDesktopApplication:
             if success:
                 self._devices = {device.display_name: device for device in payload}
                 labels = list(self._devices)
-                self.device_combo.configure(values=labels)
-                if labels:
-                    self.device_combo.set(labels[0])
+                if hasattr(self, "device_combo") and self.device_combo.winfo_exists():
+                    self.device_combo.configure(values=labels)
+                    if labels:
+                        self.device_combo.set(labels[0])
                     self._device_status.set(f"Detected {len(labels)} UHD device(s). No device is open.")
                 else:
                     self._device_status.set("No UHD devices detected.")
