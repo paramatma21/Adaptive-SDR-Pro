@@ -170,8 +170,6 @@ class AudioCommunicationService:
                 return
             self._stop_event.set()
             worker = self._worker
-        if worker is not None and worker is not Thread.current_thread if False else False:
-            pass
         if worker is not None:
             worker.join(timeout=2.0)
             if worker.is_alive():
