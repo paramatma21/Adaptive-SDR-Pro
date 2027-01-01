@@ -127,3 +127,33 @@ def test_external_timebase_setup_requires_reference_lock_before_pps_reset():
     locked = ReferenceBackend(True)
     UhdTddRadioEndpoint.prepare_external_timebase(RadioSession(locked, config))
     assert locked.configured and locked.reset
+
+
+def test_uhd_tdd_endpoint_uses_ai_prepared_burst_and_preserves_decision():
+    from types import SimpleNamespace
+
+    backend = FakeTimedBackend()
+    session = _radio_session(backend).open()
+    port = TddScheduledPort(TddPlan(), ConnectionRole.INITIATOR, 11, 22)
+    endpoint = UhdTddRadioEndpoint(
+        port, session, UhdBurstTransport(session), noise_variance=1e-3
+    )
+    calls = []
+
+    class FakeAIController:
+        def prepare(self, packet, phy_sequence, now_ns, *, retry=False):
+            calls.append((packet, phy_sequence, now_ns, retry))
+            burst = port.prepare(packet, phy_sequence, "BPSK", "repetition", now_ns)
+            return SimpleNamespace(
+                burst=burst, modulation="BPSK", coding="repetition",
+                reason="feedback_gated_decision",
+            )
+
+    result = endpoint.send_ai_packet(
+        FakeAIController(), _packet(), phy_sequence=4, retry=False
+    )
+
+    assert calls == [(_packet(), 4, 0, False)]
+    assert result.adaptive_result.reason == "feedback_gated_decision"
+    assert result.transport_report["hardware_timed"] is True
+    session.close()
