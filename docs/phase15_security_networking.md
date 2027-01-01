@@ -24,7 +24,7 @@
 - Encrypted private-key PEM export requires a password of at least 12 bytes. Production deployments should use a dedicated secret store or hardware-backed key protection and a stronger credential policy.
 - The UDP peer transport is a software networking path. It is not an RF/USRP transport adapter and does not by itself encrypt the existing B210 PHY stream.
 - Use `SecureMacPacketCodec` or `SecureTddScheduledPort` at both MAC endpoints with matching established directional session channels to encrypt/decrypt complete serialized MAC packets. The lower-level `SecurePacketHandler` remains available for direct packet protection. The outer MAC CRC remains an error-detection mechanism; AES-GCM supplies cryptographic integrity and authenticity.
-- `SecureTddScheduledPort` currently binds encryption into the repository reference TDD/OFDM software endpoint. The reference TDD PHY is simulation-oriented; a physical UHD timed transport adapter is still required before claiming that RF multimedia traffic is encrypted.
+- `SecureTddScheduledPort` currently binds encryption into the repository reference TDD/OFDM software endpoint. The secure TDD codec can now be used with `UhdTddRadioEndpoint`, which provides UHD hardware-time TX/RX using timed metadata and finite timed RX commands. Both radios must share an external 10 MHz/PPS reference and reset their hardware clocks on the same PPS edge. Physical RF validation is still required before claiming on-air encrypted multimedia delivery.
 - Rekey by establishing a new authenticated session before the 64-bit send sequence is exhausted. A session must not reuse its directional AES-GCM key/nonce sequence after process restart; establish fresh ephemeral keys.
 - No key recovery, certificate authority, automated trust-on-first-use, NAT traversal, reliable UDP, congestion control, or RF integration is claimed.
 
@@ -50,7 +50,7 @@ python -m pytest -q -ra -W error
 - The complete suite was run on Windows with Python 3.12 in the `asdr-sdr` environment after installing the optional AI test dependencies and CUDA-enabled PyTorch.
 - Command: `python -m pytest -q -ra -W error`.
 
-These results establish software test coverage only. The UDP peer transport and secure MAC wrapper are software components; the secure TDD wrapper now exercises encryption/decryption at both software MAC/PHY endpoints. A physical UHD/TDD transport integration and two-radio test remain necessary before claiming that on-air multimedia traffic is encrypted.
+These results establish software test coverage only. The UDP peer transport and secure MAC wrapper are software components; the secure TDD wrapper now exercises encryption/decryption at both software MAC/PHY endpoints. The UHD hardware-time TDD transport adapter is now implemented. Two-radio external-reference setup and over-the-air secure packet validation remain pending.
 
 
 ## Secure MAC/PHY endpoint binding addendum — 2027-01-01
@@ -59,3 +59,18 @@ These results establish software test coverage only. The UDP peer transport and 
 - Added `tests/test_secure_tdd_mac_phy.py` for encrypted TDD MAC/PHY round-trip and wrong-key rejection.
 - `AddressedMacPort.admit` now counts authentication/decryption `ValueError` as malformed input rather than allowing it to escape or deliver a packet.
 - This closes the software TDD MAC/PHY endpoint binding gap. It does not convert the reference TDD scheduler into a physical UHD timed transport.
+
+
+## UHD hardware-time transport binding — 2027-01-01
+
+- `UHDBackend` now exposes hardware time, external 10 MHz/PPS source selection,
+  reference-lock polling, next-PPS time reset, timed TX metadata and finite
+  timed RX commands.
+- `RadioSession` exposes hardware time and timed TX/RX calls.
+- `UhdBurstTransport` provides timed hardware TX/RX with explicit device-time
+  timestamps.
+- `UhdTddRadioEndpoint` connects the secure-capable TDD MAC/PHY port to that
+  transport. It uses the USRP hardware clock for scheduling and fails closed
+  if external reference lock is absent.
+- Software fake-backend tests cover the scheduled endpoint and external
+  reference-lock gate. No RF hardware was used in those tests.
