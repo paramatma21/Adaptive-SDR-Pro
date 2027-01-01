@@ -29,7 +29,8 @@ class FEC:
 
     def encode(self,bits):
         x=np.asarray(bits)
-        if x.shape!=(self.k,) or not np.isin(x,[0,1]).all():
+        # FEC blocks are small; avoid np.isin's general-purpose setup cost.
+        if x.shape!=(self.k,) or not ((x==0)|(x==1)).all():
             raise ValueError("invalid information block")
         x=x.astype(np.uint8)
         name=self.name
