@@ -16,6 +16,11 @@ class RadioSession:
         self.rx_samples = 0
         self.short_writes = 0
 
+    @property
+    def is_open(self):
+        with self._lock:
+            return self._open
+
     def open(self):
         with self._lock:
             if self._open:
