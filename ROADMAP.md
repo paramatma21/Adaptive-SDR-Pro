@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestone 17.1 profiling PASS; 17.2 OFDM synchronization throughput optimization implemented; focused validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation PASS; Phase 17.2: 55 focused tests passed and profiled runtime 20.53 s; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -63,7 +63,9 @@ until the software roadmap is complete. See
 
 Implemented `adaptive_sdr.multimedia.profiling.profile_callable` and `scripts/profile_end_to_end.py`. **Validation PASS: 8 focused tests passed in 0.78s; baseline captured** with 49.26 s wall time, 49.38 s process CPU time, 13.02 MB Python-traced peak memory and 255.88 kbps aggregate simulated transport goodput. Audio and video each delivered 8/8 units; H.264 codec round-trip measured 249.79 fps and 32.87 dB PSNR. The benchmark covers simulated bidirectional MAC/OFDM/TDD transport and separate in-memory native Opus/H.264 checks. It does not open media capture devices or USRPs. On Windows, use `conda run -n asdr-sdr` for the benchmark so native FFmpeg DLL paths are activated. See [Phase 17.1 profiling](docs/phase17_milestone17_1_end_to_end_profiling.md).
 
-### 17.2 Transmission throughput optimization\n\nImplemented a receive-synchronization optimization in `adaptive_sdr.phy.automatic_sync`: replace the 17-hypothesis full-buffer CFO sweep with vectorized repeated-half training correlation, CFO estimation, and matched-correlation candidate verification. Existing frame format, modulation, FEC and MAC behaviour are unchanged. Added regression tests for multiple frames with different CFO values and near-limit CFO. Focused tests and benchmark comparison are pending; no throughput gain is claimed yet. See [Phase 17.2 transmission throughput optimization](docs/phase17_milestone17_2_transmission_throughput.md).\n\nThe remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
+### 17.2 Transmission throughput optimization
+
+Implemented and validated a receive-synchronization optimization in `adaptive_sdr.phy.automatic_sync`: replaced the 17-hypothesis full-buffer CFO sweep with vectorized repeated-half training correlation, local frame-boundary refinement, CFO estimation and matched-correlation verification. Existing frame format, modulation, FEC and MAC behaviour are unchanged. **Validation PASS: 55 focused tests passed in 2.69s.** End-to-end software profiling wall time fell from 23.07 s to 20.53 s (about 11.0%); CPU time was 21.03 s and Python-traced peak memory 13.03 MB. Simulated transport goodput remained 255.88 kbps, with audio and video each delivering 8/8 synthetic units exactly. This is software profiling evidence, not RF throughput validation. See [Phase 17.2 transmission throughput optimization](docs/phase17_milestone17_2_transmission_throughput.md).\n\nThe remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
 
 ## Phase 16 — Unified Desktop Application
 
