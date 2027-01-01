@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality software validation **PASS**; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality software validation **PASS**; Phase 17.10 two-B210 endpoint integration implemented; validation pending |
 
 ## Latest cumulative software validation
 
@@ -160,3 +160,8 @@ Added objective timestamp-aligned Opus PCM quality metrics to the native softwar
 ### 17.9 Multimedia quality optimization — PASS
 
 Focused tests: **36 passed, 53 subtests passed**. Opus native synthetic test: 0.9346 aligned correlation, 8.82 dB SNR. H.264 native synthetic test: 32.87 dB PSNR, 510.34 fps codec round-trip. These are software codec results, not wireless/RF hardware validation. [Validation report](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
+
+
+### 17.10 Two-USRP B210 hardware integration — implementation complete; validation pending
+
+Added paired endpoint profiles and a per-host `TwoB210LinkService`: each laptop selects and opens only its own B210, while validating unique serials, complementary TX/RX frequency and sample-rate pairs, and channel mapping. Added a non-transmitting local UHD readback preflight. The service supports explicit TDD TX/RX lifecycle but does not establish external clock/PPS synchronization or RF phase coherence. **Pending:** focused software tests and physical local preflight on both B210 endpoints. No over-the-air or RF performance result is claimed. See [Phase 17.10 two-USRP B210 integration](docs/phase17_milestone17_10_two_usrp_b210_integration.md).
