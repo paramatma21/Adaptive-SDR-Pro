@@ -62,3 +62,12 @@ def test_sync_cfo_at_ambiguity_boundary():
         detection = AutomaticSync(sample_rate=fs).detect(samples)
         assert [item.index for item in detection] == [0]
         assert detection[0].cfo_hz == pytest.approx(cfo, abs=1e-6)
+
+
+def test_sync_known_channel_sounding_probe():
+    from adaptive_sdr.intelligence.channel_features import probe_waveform
+
+    detections = AutomaticSync().detect(probe_waveform())
+    assert [item.index for item in detections] == [0]
+    assert detections[0].cfo_hz == pytest.approx(0.0, abs=1e-9)
+    assert detections[0].score == pytest.approx(1.0, abs=1e-12)
