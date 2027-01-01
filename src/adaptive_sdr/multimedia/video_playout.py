@@ -202,7 +202,7 @@ class VideoFrameScheduler:
         self._catchup += dropped
         lateness = now_ns - self._due(selected.frame)
         if lateness > self.config.max_lateness_ns:
-            self._late += len(due)
+            self._late += due_count
             return None
 
         frame = selected.frame
