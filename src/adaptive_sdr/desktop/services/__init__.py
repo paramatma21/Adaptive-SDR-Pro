@@ -1,5 +1,6 @@
 """Desktop application service adapters."""
 from .ai import AIControllerService
+from .mac import MacCommunicationService, MacCommunicationSnapshot
 from .cognitive_radio import CognitiveRadioService, CognitiveRadioSnapshot
 from .audio import AudioCommunicationService, AudioCommunicationSnapshot
 from .modulation import (
@@ -28,6 +29,8 @@ from .transfer import (
 
 __all__ = [
     "AIControllerService",
+    "MacCommunicationService",
+    "MacCommunicationSnapshot",
     "CognitiveRadioService",
     "CognitiveRadioSnapshot",
     "ApplicationLogRecord",
