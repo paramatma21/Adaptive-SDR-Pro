@@ -37,7 +37,17 @@ Run the video quality benchmark:
 & "$env:USERPROFILE\radioconda\Scripts\conda.exe" run -n asdr-sdr python -m adaptive_sdr.multimedia.h264_codec --frames 60 --width 320 --height 240 --fps 15 --bitrate 200000 --gop 30 --preset veryfast
 ```
 
-Validation is pending until the test suite and both codec benchmarks complete.
+
+## Validation results — PASS
+
+User-run validation on the `asdr-sdr` environment:
+
+- Focused codec and quality suite: **36 passed, 53 subtests passed in 5.45s**.
+- Opus 1.5.2, 100-frame native in-memory self-test: 32.23:1 raw-to-packet compression; 23.832 kbit/s measured payload rate against 24 kbit/s configured; aligned correlation 0.9346; SNR 8.82 dB; MSE 6,564,296.95; peak absolute error 4,105; mean encode/decode 0.287/0.101 ms per frame.
+- H.264, 60 synthetic 320×240 frames at 15 fps: PASS; PSNR 32.87 dB; 246.23:1 raw-to-encoded compression; measured encoded bitrate 112.29 kbit/s against 200 kbit/s target; encode/decode 1.580/0.380 ms per frame; codec round-trip 510.34 fps.
+
+These results validate native software codec behavior and quality metrics for the stated synthetic inputs. They do not establish quality over a live wireless link or B210 RF hardware.
+
 These are native in-memory codec tests over synthetic media. They do not
 measure camera/microphone capture, wireless transport visual/audio quality,
 RF packet loss, or B210 over-the-air performance.
