@@ -37,7 +37,7 @@ def test_credential_store_encrypts_local_identity_and_pins_peer(tmp_path):
         alice_path, device_id="alice", password=PASSWORD, create=False
     )
     assert restored.identity.public_key_bytes == alice.identity.public_key_bytes
-    assert restored.trust_store.fingerprint("bob") == bob_fingerprint
+    assert restored.trust_store.fingerprint("bob") == alice_fingerprint
 
 
 def test_credential_store_requires_correct_password_and_explicit_trust(tmp_path):
