@@ -76,13 +76,22 @@ cognitive channel switching. Device serials are selected dynamically.
 The application rebuilds the Communication page after peer setup so controls
 for the newly attached MAC, AI and transfer services become available. Audio
 and video cannot start until the MAC worker is active. Standalone continuous
-radio streams are mutually exclusive with timed MAC/TDD operation. Stopping
-the MAC closes its media/transfer callbacks before releasing the runtime.
+radio streams are mutually exclusive with timed MAC/TDD operation.
+
+Session resources now close in reverse dependency order: cognitive service,
+video source/encoder/playout, video transport, voice, transfer handler, and
+finally MAC runtime. Stopping the peer link releases those resources while
+retaining the connected radio; disconnect releases them before radio shutdown.
+The GUI clears stale service references even when cleanup reports an error.
+Stopping audio or video also removes its closed adapter and rebuilds the page,
+so the user can enable PTT or select another video source without reconnecting.
+Focused tests cover ordered cleanup, failure cleanup, and media re-enable
+controls.
 
 Added tests:
 - `tests/test_desktop_cognitive_radio.py`
 - `tests/test_mac_receiver_feedback_provider.py`
-- `tests/test_secure_bidirectional_mac_runtime.py`.py`
+- `tests/test_secure_bidirectional_mac_runtime.py``
 - expanded `tests/test_desktop_ai.py`, `tests/test_desktop_radio.py`,
   and `tests/test_desktop_integration.py`
 
