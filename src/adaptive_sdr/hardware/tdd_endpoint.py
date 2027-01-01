@@ -27,6 +27,7 @@ class UhdTddTransmission:
 class UhdTddReception:
     result: object
     transport_report: dict
+    iq: object | None = None
 
 
 class UhdTddRadioEndpoint:
@@ -151,4 +152,4 @@ class UhdTddRadioEndpoint:
         result = self.port.receive(
             iq[0], self.noise_variance, slot.start_ns, received_end_ns
         )
-        return UhdTddReception(result, report)
+        return UhdTddReception(result, report, iq[0])
