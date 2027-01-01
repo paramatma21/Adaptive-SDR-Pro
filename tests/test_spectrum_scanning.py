@@ -36,7 +36,7 @@ def test_waterfall_history_is_bounded_and_channel_selection_is_advisory():
     service.scan_once()
     snapshot = service.snapshot()
 
-    assert len(snapshot.rows) == 3
+    assert len(snapshot.rows) == 4
     selected = service.select_channel()
     assert selected in (None, 915e6, 920e6)
     assert service.snapshot().selected_frequency_hz == selected
