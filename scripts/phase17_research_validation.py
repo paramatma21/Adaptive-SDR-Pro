@@ -18,6 +18,7 @@ from adaptive_sdr.research.validation import (
     run_cognitive_software_check,
     run_mimo_software_check,
     run_stress_test,
+    run_adaptive_baseline_comparison,
     validate_bidirectional_payloads,
     write_experiment_record,
 )
@@ -33,6 +34,7 @@ def run_phase17_software_checks(*, iterations=100):
     duplex = validate_bidirectional_payloads(payloads)
     mimo = run_mimo_software_check()
     cognitive = run_cognitive_software_check()
+    adaptive_comparison = run_adaptive_baseline_comparison()
 
     stress = run_stress_test(
         lambda: validate_bidirectional_payloads(payloads),
@@ -95,9 +97,11 @@ def run_phase17_software_checks(*, iterations=100):
             "scope": "software_simulation_or_software_codec_or_explicit_hardware_measurement",
         },
         "17.19": {
-            "implementation": "paired_metric_comparison_with_explicit_better_direction",
-            "status": "implemented",
-            "comparison_status": "awaiting_comparable_baseline_and_candidate_measurements",
+            "implementation": "matched_fixed_robust_vs_adaptive_acm_mac_phy_software_benchmark",
+            "status": adaptive_comparison["status"],
+            "comparison_status": "matched_internal_software_comparison_complete",
+            "evidence": adaptive_comparison,
+            "external_sdr_comparison_status": "pending_comparable_published_or_hardware_measurements",
         },
         "17.20": {
             "implementation": "distribution_statistics_and_percentile_analysis",
@@ -131,7 +135,7 @@ def run_phase17_software_checks(*, iterations=100):
             "AI modulation remains gated by actual receiver feedback; this runner does not synthesize or authorize RF feedback.",
             "MIMO validation is deterministic baseband simulation without clock synchronization or RF calibration.",
             "Cognitive-radio validation uses synthetic IQ and does not establish regulatory clearance or live spectrum occupancy.",
-            "Comparative research claims require matched, sourced baseline and candidate measurements.",
+            "The matched in-repository robust-vs-adaptive ACM comparison is software simulation; comparisons with external SDR platforms still require genuinely comparable sourced measurements.",
         ],
     }
 
