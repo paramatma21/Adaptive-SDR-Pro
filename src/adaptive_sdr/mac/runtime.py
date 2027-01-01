@@ -18,7 +18,8 @@ from adaptive_sdr.mac.architecture import (
 from adaptive_sdr.mac.bitmap_ack import BitmapAckConfig
 from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint, is_quality_feedback
 from adaptive_sdr.mac.connection import ConnectionEndpoint, ConnectionState
-from adaptive_sdr.mac.flow_control import FlowController, is_credit_feedback
+from adaptive_sdr.mac.flow_control import FlowController
+from adaptive_sdr.mac.feedback import FeedbackDisposition, is_credit_feedback
 from adaptive_sdr.mac.health import ConnectionHealthMonitor, HealthConfig
 from adaptive_sdr.mac.packet import MacPacket, PacketKind
 from adaptive_sdr.mac.qos import QoSConfig, PrioritizedTransmissionQueue, TrafficClass
@@ -177,10 +178,14 @@ class MacNodeRuntime:
                 else:
                     self._rejected_packets += 1
             else:
-                update = self.arq.on_feedback(packet, now_ns).update
-                if update is not None:
+                feedback_result = self.arq.on_feedback(packet, now_ns)
+                if feedback_result.event.disposition in (
+                    FeedbackDisposition.ACKNOWLEDGED, FeedbackDisposition.NEGATIVE
+                ):
                     self._last_arq_feedback_ns = now_ns
-                self._enqueue_result(self.queue.enqueue_update(update, now_ns))
+                self._enqueue_result(
+                    self.queue.enqueue_update(feedback_result.update, now_ns)
+                )
         return tuple(delivered)
 
     def receiver_metrics(self, now_ns: int) -> dict | None:
