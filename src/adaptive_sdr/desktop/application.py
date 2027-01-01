@@ -8,6 +8,8 @@ existing PHY/MAC runtime adapters are available.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+from pathlib import Path
 import queue
 import threading
 import time
@@ -32,6 +34,7 @@ from adaptive_sdr.desktop.services import (
 )
 from adaptive_sdr.hardware.config import RadioConfig
 from adaptive_sdr.desktop.services.devices import DeviceDiscoveryService
+from adaptive_sdr.security import DeviceCredentialStore
 from adaptive_sdr.desktop.services.mac_transfer import MacFileDataTransferService
 from adaptive_sdr.desktop.runtime import DesktopRuntimeBundle
 
@@ -306,14 +309,33 @@ class UnifiedDesktopApplication:
             peer, text="Both radios share external 10 MHz/PPS",
             variable=self.external_timebase,
         ).pack(side="left", padx=8)
+        self.require_secure = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            peer, text="Require authenticated encryption",
+            variable=self.require_secure,
+        ).pack(side="left", padx=6)
         ttk.Button(
             peer, text="Establish peer link", command=self._establish_peer_link
         ).pack(side="left", padx=6)
+        security = self._card(self.content, "Device identity and peer trust")
+        security.grid(row=5, column=0, sticky="ew", padx=6, pady=6)
+        self.identity_id = self._entry(security, "Local device identity ID", "sdr-node-11")
+        self.peer_identity_id = self._entry(security, "Expected peer identity ID", "sdr-node-22")
+        self.identity_password = self._entry(security, "Identity password (12+ characters)", "")
+        self.identity_password.configure(show="*")
+        self.peer_identity_path = self._entry(security, "Peer public identity file", "")
+        ttk.Button(
+            security, text="Browse…", command=self._browse_peer_identity
+        ).pack(side="left", padx=4)
+        ttk.Button(
+            security, text="Export my public identity…",
+            command=self._export_public_identity,
+        ).pack(side="left", padx=4)
         ttk.Label(
             self.content,
-            text="Both radios must be connected, use matching frequency/sample-rate/TDD settings, and share a physical 10 MHz/PPS reference before establishing the peer session.",
+            text="Exchange public identity files between peers and import the expected peer. The private key is stored encrypted locally; the password is never saved. Both radios must share a physical 10 MHz/PPS reference.",
             wraplength=850,
-        ).grid(row=5, column=0, sticky="w", padx=8, pady=6)
+        ).grid(row=6, column=0, sticky="w", padx=8, pady=6)
 
     def _entry(self, parent, label, default):
         frame = ttk.Frame(parent)
@@ -464,6 +486,42 @@ class UnifiedDesktopApplication:
             self._record("Radio connection failed", "ERROR", "radio", exc)
             messagebox.showerror("Radio connection failed", str(exc), parent=self.root)
 
+    def _browse_peer_identity(self):
+        selected = filedialog.askopenfilename(
+            parent=self.root,
+            title="Select peer public identity",
+            filetypes=(("SDR public identity", "*.json"), ("All files", "*.*")),
+        )
+        if selected:
+            self.peer_identity_path.delete(0, "end")
+            self.peer_identity_path.insert(0, selected)
+
+    def _export_public_identity(self):
+        try:
+            device_id = self.identity_id.get().strip()
+            password = self.identity_password.get().encode("utf-8")
+            store_path = Path.home() / ".adaptive_sdr" / "identity.json"
+            store = DeviceCredentialStore.open(
+                store_path, device_id=device_id, password=password
+            )
+            destination = filedialog.asksaveasfilename(
+                parent=self.root,
+                title="Export public device identity",
+                defaultextension=".json",
+                filetypes=(("SDR public identity", "*.json"),),
+            )
+            if not destination:
+                return
+            Path(destination).write_bytes(store.export_public_identity())
+            self._record(f"Public identity exported: {destination}", subsystem="security")
+            messagebox.showinfo(
+                "Device identity", "Public identity exported. Transfer this file to the peer securely.",
+                parent=self.root,
+            )
+        except Exception as exc:
+            self._record("Public identity export failed", "ERROR", "security", exc)
+            messagebox.showerror("Device identity", str(exc), parent=self.root)
+
     def _establish_peer_link(self):
         if self._mac_build_thread is not None and self._mac_build_thread.is_alive():
             return
@@ -478,11 +536,22 @@ class UnifiedDesktopApplication:
                 raise RuntimeError(
                     "A shared external 10 MHz/PPS reference is required for two-radio TDD"
                 )
+            secure = bool(self.require_secure.get())
+            identity_id = self.identity_id.get().strip()
+            peer_identity_id = self.peer_identity_id.get().strip()
+            password = self.identity_password.get().encode("utf-8")
+            peer_identity_path = self.peer_identity_path.get().strip()
+            if secure:
+                if not identity_id or not peer_identity_id or not peer_identity_path:
+                    raise ValueError("secure mode requires local/peer identity IDs and a peer public identity file")
+                if len(password) < 12:
+                    raise ValueError("identity password must contain at least 12 characters")
             role = self.peer_role.get()
-            self._mac_text.set("Synchronizing hardware timebase and establishing peer handshake…")
+            self._mac_text.set("Synchronizing timebase and establishing peer session…")
             self._mac_build_thread = threading.Thread(
                 target=self._mac_build_worker,
-                args=(local_address, peer_address, role),
+                args=(local_address, peer_address, role, secure, identity_id,
+                      peer_identity_id, password, peer_identity_path),
                 daemon=True,
             )
             self._mac_build_thread.start()
@@ -490,16 +559,35 @@ class UnifiedDesktopApplication:
             self._record("Peer link setup rejected", "ERROR", "mac", exc)
             messagebox.showerror("Peer link", str(exc), parent=self.root)
 
-    def _mac_build_worker(self, local_address, peer_address, role):
+    def _mac_build_worker(self, local_address, peer_address, role, secure,
+                          identity_id, peer_identity_id, password, peer_identity_path):
         try:
+            credential_store = None
+            identity = trust_store = None
+            if secure:
+                credential_store = DeviceCredentialStore.open(
+                    Path.home() / ".adaptive_sdr" / "identity.json",
+                    device_id=identity_id, password=password,
+                )
+                peer_document = Path(peer_identity_path).read_bytes()
+                peer_data = json.loads(peer_document)
+                if peer_data.get("device_id") != peer_identity_id:
+                    raise ValueError("selected peer identity file does not match the expected peer ID")
+                credential_store.import_peer_identity(peer_document, password=password)
+                identity = credential_store.identity
+                trust_store = credential_store.trust_store
             service = DesktopRuntimeBundle.create_uhd_mac_service(
                 self.services.radio,
                 local_address=local_address,
                 peer_address=peer_address,
                 role=role,
                 use_external_timebase=True,
+                identity=identity,
+                trust_store=trust_store,
+                require_secure=secure,
+                expected_peer_device_id=peer_identity_id if secure else None,
             )
-            self._mac_build_updates.put((True, service))
+            self._mac_build_updates.put((True, (service, credential_store)))
         except Exception as exc:
             self._mac_build_updates.put((False, f"{type(exc).__name__}: {exc}"))
 
@@ -693,18 +781,24 @@ class UnifiedDesktopApplication:
         else:
             if mac_ok:
                 try:
+                    mac_service, credential_store = mac_payload
                     if self.services.mac is not None:
                         self.services.mac.close()
                     if self.services.transfer is not None and getattr(
                         self.services.transfer, "submits_via_mac", False
                     ):
                         self.services.transfer.close()
-                    self.services.mac = mac_payload
-                    self.services.transfer = MacFileDataTransferService(mac_payload)
+                    self.services.mac = mac_service
+                    self.services.transfer = MacFileDataTransferService(mac_service)
+                    self._credential_store = credential_store
                     self.services.sessions.register_resource(self.services.transfer)
-                    self.services.sessions.register_resource(mac_payload)
-                    self._mac_text.set("Peer handshake established. Start the bidirectional link.")
-                    self._record("MAC peer association handshake completed", subsystem="mac")
+                    self.services.sessions.register_resource(mac_service)
+                    self._mac_text.set(
+                        "Secure peer session established. Start the bidirectional link."
+                        if credential_store is not None else
+                        "Peer session established without encryption. Start the link."
+                    )
+                    self._record("MAC peer association and security setup completed", subsystem="mac")
                 except Exception as exc:
                     try:
                         mac_payload.close()
