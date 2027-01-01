@@ -225,7 +225,7 @@ class _Link:
         key=(p.source,k)
         reliable_target=False
         reliable_attempt=None
-        if k=='data' and p.policy==DeliveryPolicy.RELIABLE and p.source in self.config.erase_first_reliable:
+        if transmit and k=='data' and p.policy==DeliveryPolicy.RELIABLE and p.source in self.config.erase_first_reliable:
             target=self._first_reliable_packet.setdefault(p.source,p.packet_id)
             if p.packet_id==target:
                 reliable_attempt=self._reliable_attempts.get((p.source,p.packet_id),0)+1
