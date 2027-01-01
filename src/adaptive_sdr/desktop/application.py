@@ -480,12 +480,12 @@ class UnifiedDesktopApplication:
 
             config = VideoConfig(width=320, height=240, fps_num=15, fps_den=1,
                                  bitrate_bps=200_000)
-            source = PrerecordedVideoSource(selected, config)
+            radio_clock = self.services.mac.runtime.radio_endpoint.session.hardware_time_ns
+            source = PrerecordedVideoSource(selected, config, clock=radio_clock)
             encoder = H264Encoder(config)
             session_id = bytes.fromhex(
                 self.services.mac.runtime.node.connection.session.session_id
             )
-            radio_clock = self.services.mac.runtime.radio_endpoint.session.hardware_time_ns
             pipeline = VideoReceivePipeline(session_id, config)
             sink = LatestFrameVideoSink()
             worker = VideoPlaybackWorker(pipeline, sink, clock=radio_clock)
