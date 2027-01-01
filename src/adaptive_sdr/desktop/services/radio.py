@@ -46,6 +46,12 @@ class RadioConnectionService:
         self._lock = RLock()
 
     @property
+    def session(self) -> RadioSession | None:
+        """Read-only handle to the selected open session for MAC composition."""
+        with self._lock:
+            return self._session
+
+    @property
     def snapshot(self) -> RadioConnectionSnapshot:
         with self._lock:
             if self._session is None:
