@@ -161,6 +161,7 @@ class UnifiedDesktopApplication:
         self._modulation_status = tk.StringVar(value="QPSK · manual")
         self._monitor_text = tk.StringVar(value="No receiver or spectrum observations yet.")
         self._ai_text = tk.StringVar(value="AI runtime not attached")
+        self._mac_text = tk.StringVar(value="MAC runtime not attached")
         self._log_text = None
 
         root.title("Adaptive SDR Pro — Unified Desktop Application")
@@ -309,18 +310,50 @@ class UnifiedDesktopApplication:
         ai = self._card(self.content, "AI feedback controller")
         ai.grid(row=2, column=0, sticky="ew", padx=6, pady=6)
         ttk.Label(ai, textvariable=self._ai_text, wraplength=850).pack(anchor="w")
+        mac = self._card(self.content, "Bidirectional MAC link")
+        mac.grid(row=3, column=0, sticky="ew", padx=6, pady=6)
+        if self.services.mac is None:
+            ttk.Label(mac, text="Live MAC runtime not attached").pack(side="left")
+        else:
+            ttk.Button(mac, text="Start link", command=self._start_mac).pack(side="left", padx=4)
+            ttk.Button(mac, text="Stop link", command=self._stop_mac).pack(side="left", padx=4)
+            ttk.Label(mac, textvariable=self._mac_text, wraplength=650).pack(side="left", padx=8)
         media = self._card(self.content, "Live multimedia adapters")
-        media.grid(row=3, column=0, sticky="ew", padx=6, pady=6)
+        media.grid(row=4, column=0, sticky="ew", padx=6, pady=6)
         self._media_controls(media, "Audio", self.services.audio)
         self._media_controls(media, "Video", self.services.video)
         transfer = self._card(self.content, "File/data transfer")
-        transfer.grid(row=4, column=0, sticky="ew", padx=6, pady=6)
+        transfer.grid(row=5, column=0, sticky="ew", padx=6, pady=6)
         enabled = self.services.transfer is not None and self.services.submit_transfer_packets is not None
         ttk.Button(transfer, text="Send file…", command=self._send_file,
                    state="normal" if enabled else "disabled").pack(side="left")
         ttk.Label(transfer, text=("MAC transfer submitter attached" if enabled else
                                   "Unavailable until a live MAC transfer endpoint and packet submitter are attached."),
                   wraplength=650).pack(side="left", padx=10)
+
+    def _start_mac(self):
+        if self.services.mac is None:
+            return
+        try:
+            snapshot = self.services.mac.start()
+            self._mac_text.set(
+                f"Running: {snapshot.worker_alive} | queued deliveries: {snapshot.queued_deliveries}"
+            )
+            self._record("Bidirectional MAC packet pump started", subsystem="mac")
+        except Exception as exc:
+            self._record("MAC runtime startup failed", "ERROR", "mac", exc)
+            messagebox.showerror("MAC runtime", str(exc), parent=self.root)
+
+    def _stop_mac(self):
+        if self.services.mac is None:
+            return
+        try:
+            self.services.mac.close()
+            self._mac_text.set("Stopped")
+            self._record("Bidirectional MAC packet pump stopped", subsystem="mac")
+        except Exception as exc:
+            self._record("MAC runtime shutdown failed", "ERROR", "mac", exc)
+            messagebox.showerror("MAC runtime", str(exc), parent=self.root)
 
     def _media_controls(self, parent, label, service):
         ttk.Label(parent, text=f"{label}: ").pack(side="left", padx=(4, 0))
@@ -575,6 +608,13 @@ class UnifiedDesktopApplication:
             except Exception as exc:
                 self._record("AI receiver-feedback update failed", "WARNING", "ai", exc)
         self._refresh_ai()
+        if self.services.mac is not None:
+            snapshot = self.services.mac.snapshot()
+            self._mac_text.set(
+                f"{'Running' if snapshot.active else 'Stopped'} | "
+                f"TX SDUs: {snapshot.submitted_sdus} | RX SDUs: {snapshot.delivered_sdus} | "
+                f"Errors: {snapshot.errors}"
+            )
         if self._audio_active and self.services.audio is not None:
             try:
                 self.services.audio.capture_once()
