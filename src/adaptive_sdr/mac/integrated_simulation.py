@@ -311,6 +311,25 @@ class _Link:
         if got is not None: self.nodes[b.packet.destination].receive(got,iq,self.now)
 
 
+def _all_delivered_exact(messages, nodes):
+    """Check delivery state without constructing report rows or hashing payloads."""
+    for message in messages:
+        node = nodes[message.source]
+        message_id = node.sent.get(message.request_id)
+        if message_id is None:
+            return False
+        remote = nodes[node.connection.peer_address]
+        received = remote.received.get(message_id)
+        if received is None:
+            return False
+        indication, policy = received
+        if (indication.payload != message.payload
+                or indication.stream_id != message.stream_id
+                or policy != message.policy):
+            return False
+    return True
+
+
 def run_simulation(model,messages=None,config=None):
     """Return a deterministic bounded JSON-compatible report; no RF or file IO."""
     if not isinstance(model,CompactModel): raise ValueError('expected compact ACM model')
@@ -349,8 +368,10 @@ def run_simulation(model,messages=None,config=None):
             if link.now>=released and link.nodes[msg.source].submit(msg,link.now,released): pending.remove(msg)
         link.step()
         stats={addr:n.telemetry(link.now) for addr,n in link.nodes.items()}
-        rows=deliveries()
-        if (not pending and all(row['exact'] for row in rows)
+        # Keep the hot simulation loop allocation-light: report dictionaries,
+        # SHA-256 digests and sorted presentation data are built only once,
+        # after the simulation ends.
+        if (not pending and _all_delivered_exact(msgs, link.nodes)
                 and all(s['acknowledged_messages']==expected_acks[addr] and s['pending_packets']==0
                         and s['health']==HealthState.HEALTHY.value and s['credit_accepted']>0
                         for addr,s in stats.items())
