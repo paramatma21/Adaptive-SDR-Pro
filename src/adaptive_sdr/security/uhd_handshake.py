@@ -20,7 +20,7 @@ _OFFER = 1
 _RESPONSE = 2
 _HEADER = struct.Struct("!4sBBH")
 _SESSION_DOMAIN = b"Adaptive-SDR-Pro/secure-mac-binding/v1"
-_SESSION_ID_BYTES = 32
+_SESSION_ID_BYTES = 16
 
 
 def _control_packet(source: int, destination: int, kind: int, body: bytes) -> MacPacket:
