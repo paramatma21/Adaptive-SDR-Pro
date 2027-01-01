@@ -700,6 +700,7 @@ class UnifiedDesktopApplication:
         width = max(canvas.winfo_width(), 100)
         height = max(canvas.winfo_height(), 100)
         rows = snapshot.waterfall_rows[-60:]
+        history = snapshot.rows[-60:]
         if not rows:
             canvas.create_text(
                 12, 12, anchor="nw", fill="#e8edf2",
@@ -729,13 +730,29 @@ class UnifiedDesktopApplication:
                 canvas.create_rectangle(
                     x0, y0, x1 + 1, y1 + 1, fill=color, outline=""
                 )
+        label_stride = max(1, len(matrix) // 4)
+        for row_index in range(0, len(matrix), label_stride):
+            if row_index < len(history):
+                y = top + (bottom - top) * (row_index + 0.5) / len(matrix)
+                canvas.create_text(
+                    left - 6, y, anchor="e", fill="#c5d0d9",
+                    text=f"{history[row_index].frequency_hz / 1e6:.1f}",
+                )
+        sample_rate_hz = (
+            self._spectrum_scanner.sample_rate_hz
+            if self._spectrum_scanner is not None else 0.0
+        )
         canvas.create_text(
             left, bottom + 18, anchor="w", fill="#c5d0d9",
-            text=f"{snapshot.waterfall_frequencies_hz[0] / 1e6:.3f} MHz scan start",
+            text=f"−{sample_rate_hz / 2e6:.3f} MHz offset",
         )
         canvas.create_text(
             right, bottom + 18, anchor="e", fill="#c5d0d9",
-            text=f"{snapshot.waterfall_frequencies_hz[-1] / 1e6:.3f} MHz scan end",
+            text=f"+{sample_rate_hz / 2e6:.3f} MHz offset",
+        )
+        canvas.create_text(
+            (left + right) / 2, bottom + 18, fill="#c5d0d9",
+            text="Baseband frequency offset · row center labels at left (MHz)",
         )
         if snapshot.selected_frequency_hz is not None:
             canvas.create_text(
