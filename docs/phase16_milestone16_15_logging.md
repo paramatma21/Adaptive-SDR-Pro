@@ -15,7 +15,7 @@ The service does not swallow or retry subsystem exceptions and does not claim a 
 
 ## Validation
 
-Focused tests: pending developer execution.
+Focused tests: **12 passed** (developer-reported).
 
 ```powershell
 & "$env:USERPROFILE\radioconda\envs\asdr-sdr\python.exe" -m pytest -v tests/test_desktop_logging.py
