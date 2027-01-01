@@ -58,6 +58,10 @@ class MacReceiverFeedbackProvider:
         self.maximum_age_ns = maximum_age_ns
 
     def __call__(self) -> LiveReceiverFeedback | None:
+        from adaptive_sdr.mac.channel_feedback import ReceivedQuality
+        metrics = self.metrics_provider()
+        if not isinstance(metrics, dict):
+            return None
         now_ns = time.monotonic_ns()
         received = self.endpoint.latest(now_ns)
         if received is None:
@@ -66,9 +70,6 @@ class MacReceiverFeedbackProvider:
             raise TypeError("feedback endpoint returned an invalid receiver report")
         report_age_ns = received.age_ns(now_ns)
         if report_age_ns < 0 or report_age_ns > self.maximum_age_ns:
-            return None
-        metrics = self.metrics_provider()
-        if not isinstance(metrics, dict):
             return None
         if not {"ber", "packet_error_rate", "measured_ns"}.issubset(metrics):
             return None
