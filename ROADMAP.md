@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-device UHD USRP hard
 | 14 | Cognitive radio | ✅ Multi-frequency scan/waterfall, complete fresh primary-user observations, live MAC SNR/PER, fail-closed decisions, active-radio switching and retune rollback implemented; RF validation pending |
 | 15 | Security and networking | ✅ Signed mutual peer authentication, directional session keys, encrypted MAC/PHY packets, replay protection and secure TDD/UHD endpoint composition implemented; shared-clock RF validation pending |
 | 16 | Unified desktop application | ✅ Default launcher dynamically composes selected UHD radio, authenticated peer MAC/TDD, feedback-gated ACM, PTT voice, H.264 file video, reliable file transfer and cognitive-radio controls; software integration tests pass; RF validation pending |
-| 17 | Performance optimization, hardware and research validation | ✅ Software-side milestones implemented, including matched fixed-robust vs adaptive-ACM benchmark and stress/profile analysis; external SDR comparisons and physical RF experiments remain pending |
+| 17 | Performance optimization, hardware and research validation | ✅ Software-side milestones implemented, including matched fixed-robust vs adaptive-ACM benchmark and stress/profile analysis; source-backed external SDR literature review complete; direct matched RF comparison and physical RF experiments remain pending |
 
 ## Latest cumulative software validation
 
