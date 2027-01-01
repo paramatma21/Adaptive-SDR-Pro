@@ -13,7 +13,7 @@ Software development is completed phase-by-phase first. Two-device UHD USRP hard
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software integration validated — 13 focused tests passed; cumulative suite 2,088 passed, 237 subtests passed, 0 skipped; real B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | 🟡 Multi-frequency scan/waterfall GUI and fresh-feedback decision/retune services implemented; current full-suite validation pending; two-USRP validation pending |
-| 15 | Security and networking | 🟡 Secure TDD software MAC/PHY endpoint binding implemented with fail-closed authentication; physical UHD transport binding and RF validation pending |
+| 15 | Security and networking | 🟡 Secure TDD MAC/PHY plus UHD hardware-time TX/RX transport implemented; shared 10 MHz/PPS setup and RF validation pending |
 | 16 | Unified desktop application | 🟡 GUI now includes cognitive scan/switch and AI feedback-provider integration; media/transfer adapters poll when injected; default launcher still requires a live MAC/PHY runtime composition |
 | 17 | Performance optimization, hardware and research validation | 🟡 Software validation tooling and provenance-aware competitor comparison CLI implemented; matched competitor measurements and physical hardware validation remain pending |
 
