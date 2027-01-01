@@ -62,6 +62,10 @@ class DesktopRuntimeBundle:
         session = getattr(radio_service, "session", None)
         if session is None or not getattr(session, "is_open", False):
             raise RuntimeError("connect a UHD device before establishing the MAC peer")
+        if getattr(radio_service, "stream_active", False):
+            raise RuntimeError(
+                "stop the standalone continuous TX/RX stream before starting timed MAC/TDD"
+            )
         role_value = ConnectionRole(role)
         if type(local_address) is not int or type(peer_address) is not int:
             raise ValueError("local and peer MAC addresses must be integers")
