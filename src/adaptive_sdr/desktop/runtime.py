@@ -63,7 +63,7 @@ class DesktopRuntimeBundle:
         role_value = ConnectionRole(role)
         if type(local_address) is not int or type(peer_address) is not int:
             raise ValueError("local and peer MAC addresses must be integers")
-        limits = MacLimits(max_pdu_bytes=1024)
+        limits = MacLimits(max_sdu_bytes=4 * 1024 * 1024, max_pdu_bytes=1024)
         connection = ConnectionEndpoint(
             local_address, peer_address, role_value, limits
         )
