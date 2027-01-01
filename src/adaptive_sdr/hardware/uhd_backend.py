@@ -75,6 +75,77 @@ class UHDBackend:
             self._tx_started = True
         return n
 
+    def get_time_now(self):
+        """Return the USRP hardware time in seconds."""
+        if self.device is None:
+            raise RuntimeError("device not open")
+        return float(self.device.get_time_now().get_real_secs())
+
+    def set_time_next_pps(self, seconds=0.0):
+        """Schedule the USRP hardware time reset at the next external PPS edge."""
+        if self.device is None:
+            raise RuntimeError("device not open")
+        value = float(seconds)
+        if not np.isfinite(value) or value < 0:
+            raise ValueError("hardware time must be finite and non-negative")
+        import uhd
+        self.device.set_time_next_pps(uhd.types.TimeSpec(value))
+
+    def configure_external_timebase(self):
+        """Select external 10 MHz/PPS references; caller must provide and verify them."""
+        if self.device is None:
+            raise RuntimeError("device not open")
+        self.device.set_clock_source("external")
+        self.device.set_time_source("external")
+
+    def send_at(self, samples, device_time_s, timeout=0.1):
+        """Submit a TX block with UHD hardware-time metadata."""
+        import uhd
+        if not self.allow_tx or self.tx is None or not self._tx_active or self._rx_active:
+            raise PermissionError("timed TX requires an active TX-enabled stream")
+        when = float(device_time_s)
+        if not np.isfinite(when) or when < 0:
+            raise ValueError("device_time_s must be finite and non-negative")
+        md = uhd.types.TXMetadata()
+        md.start_of_burst = not self._tx_started
+        md.end_of_burst = False
+        md.has_time_spec = True
+        md.time_spec = uhd.types.TimeSpec(when)
+        n = self.tx.send(samples, md, timeout)
+        if n < samples.shape[1]:
+            self.tx_short_writes += 1
+        self.poll_tx_events()
+        if n:
+            self._tx_started = True
+        return n
+
+    def receive_at(self, count, device_time_s, timeout=0.1):
+        """Schedule a finite RX capture using the USRP hardware time register."""
+        import uhd
+        if self.rx is None or self._rx_active or self._tx_active:
+            raise RuntimeError("timed RX unavailable while another stream is active")
+        if type(count) is not int or count <= 0:
+            raise ValueError("count must be a positive integer")
+        when = float(device_time_s)
+        if not np.isfinite(when) or when < 0:
+            raise ValueError("device_time_s must be finite and non-negative")
+        cmd = uhd.types.StreamCMD(uhd.types.StreamMode.num_done)
+        cmd.num_samps = count
+        cmd.stream_now = False
+        cmd.time_spec = uhd.types.TimeSpec(when)
+        self.rx.issue_stream_cmd(cmd)
+        out = np.empty((len(self.config.channels), count), dtype=np.complex64)
+        md = uhd.types.RXMetadata()
+        n = self.rx.recv(out, md, timeout)
+        if md.error_code != uhd.types.RXMetadataErrorCode.none:
+            self.rx_errors += 1
+            if md.error_code == uhd.types.RXMetadataErrorCode.overflow:
+                self.rx_overflows += 1
+            if md.error_code == uhd.types.RXMetadataErrorCode.timeout:
+                self.rx_timeouts += 1
+            raise RuntimeError(str(md.strerror()))
+        return out[:, :n].copy()
+
     def poll_tx_events(self, limit=64):
         """Drain available asynchronous UHD events without waiting."""
         if limit < 1:
