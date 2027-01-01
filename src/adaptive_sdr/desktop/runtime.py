@@ -22,6 +22,7 @@ class DesktopRuntimeBundle:
     transfer_service: object | None = None
     submit_transfer_packets: Callable | None = None
     cognitive_radio_service: object | None = None
+    mac_service: object | None = None
 
     def build_services(self):
         """Create the single DesktopServices composition consumed by the GUI."""
