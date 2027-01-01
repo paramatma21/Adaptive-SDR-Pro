@@ -407,7 +407,7 @@ class UnifiedDesktopApplication:
             ).pack(side="left", padx=8)
         ttk.Label(self.content, textvariable=self._modulation_status).grid(
             row=1, column=0, sticky="w", padx=8, pady=5)
-        ai = self._card(self.content, "AI feedback controller")
+        ai = self._card(self.content, "Feedback-gated adaptive modulation (compact ACM)")
         ai.grid(row=2, column=0, sticky="ew", padx=6, pady=6)
         ttk.Label(ai, textvariable=self._ai_text, wraplength=850).pack(anchor="w")
         mac = self._card(self.content, "Bidirectional MAC link")
@@ -1164,9 +1164,12 @@ class UnifiedDesktopApplication:
             self._ai_text.set(str(snapshot))
             if hasattr(snapshot, "selected_modulation"):
                 if snapshot.selected_modulation is None:
-                    self._modulation_status.set(
-                        "AI: awaiting fresh receiver feedback · robust BPSK fallback"
+                    status = (
+                        "Feedback accepted; waiting for a DATA transmission · robust BPSK fallback"
+                        if snapshot.feedback_fresh else
+                        "Awaiting fresh receiver feedback · robust BPSK fallback"
                     )
+                    self._modulation_status.set(f"Adaptive ACM: {status}")
                     if hasattr(self, "modulation_choice"):
                         self.modulation_choice.set("BPSK")
                 else:
