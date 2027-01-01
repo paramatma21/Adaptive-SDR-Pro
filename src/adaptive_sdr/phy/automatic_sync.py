@@ -5,7 +5,7 @@ import numpy as np
 from scipy.signal import find_peaks
 
 from .frame_detection import FrameDetector
-from .ofdm_sync import correct_cfo
+from .ofdm_sync import correct_cfo, estimate_cfo
 
 
 @dataclass(frozen=True)
@@ -25,12 +25,10 @@ class AutomaticSync:
         self.sample_rate = sample_rate
 
     def _training_candidates(self, samples):
-        """Find repeated-half training symbols and estimate CFO in one pass."""
+        """Find CFO-insensitive repeated-half peaks without full-buffer CFO sweeps."""
         half = self.fft_size // 2
         if half < 1 or len(samples) < self.fft_size:
             return ()
-        # The first training symbol uses even FFT bins, so its two halves
-        # repeat. Sliding sums produce a normalized CFO-insensitive metric.
         left = samples[:-half]
         right = samples[half:]
         products = np.conjugate(left) * right
@@ -38,7 +36,10 @@ class AutomaticSync:
         energy_right = np.abs(right) ** 2
 
         def sliding_sum(values):
-            cumulative = np.empty(len(values) + 1, dtype=np.result_type(values.dtype, np.float64))
+            cumulative = np.empty(
+                len(values) + 1,
+                dtype=np.result_type(values.dtype, np.float64),
+            )
             cumulative[0] = 0
             np.cumsum(values, out=cumulative[1:])
             return cumulative[half:] - cumulative[:-half]
@@ -48,8 +49,10 @@ class AutomaticSync:
         power_right = sliding_sum(energy_right)
         denominator = np.sqrt(np.maximum(power_left, 0) * np.maximum(power_right, 0))
         metric = np.divide(
-            np.abs(correlation), denominator,
-            out=np.zeros_like(denominator, dtype=float), where=denominator > 0,
+            np.abs(correlation),
+            denominator,
+            out=np.zeros_like(denominator, dtype=float),
+            where=denominator > 0,
         )
         metric = np.clip(metric, 0, 1)
         peaks, _ = find_peaks(
@@ -57,16 +60,7 @@ class AutomaticSync:
             height=self.detector.threshold,
             distance=len(self.detector.reference),
         )
-        scale = self.sample_rate / (2 * np.pi * half)
-        candidates = []
-        for peak in peaks:
-            position = int(peak - 1)
-            frame_index = position - self.cp_length
-            if frame_index < 0:
-                continue
-            cfo = float(np.angle(correlation[position]) * scale)
-            candidates.append((frame_index, cfo))
-        return tuple(candidates)
+        return tuple(int(peak - 1) for peak in peaks)
 
     def detect(self, samples):
         x = np.asarray(samples, dtype=complex)
@@ -77,13 +71,40 @@ class AutomaticSync:
             return []
 
         selected = []
-        for index, cfo in self._training_candidates(x):
-            segment = correct_cfo(x[index:index + len(ref)], cfo, self.sample_rate)
-            denominator = np.linalg.norm(segment) * np.linalg.norm(ref)
-            score = float(abs(np.vdot(ref, segment)) / denominator) if denominator else 0.0
-            if score >= self.detector.threshold:
-                selected.append(Synchronization(index, cfo, min(score, 1.0)))
-        return sorted(selected, key=lambda item: item.index)
+        half = self.fft_size // 2
+        for peak_position in self._training_candidates(x):
+            # The repeated-half metric can form a short plateau. Refine timing
+            # locally against the actual training reference instead of assuming
+            # the plateau midpoint is the frame boundary.
+            approximate_index = peak_position - self.cp_length
+            first = max(0, approximate_index - half)
+            last = min(len(x) - len(ref), approximate_index + half)
+            best = None
+            for index in range(first, last + 1):
+                training_start = index + self.cp_length
+                repeated = x[training_start:training_start + self.fft_size]
+                if len(repeated) != self.fft_size:
+                    continue
+                try:
+                    cfo = estimate_cfo(repeated, half, self.sample_rate)
+                except ValueError:
+                    continue
+                segment = correct_cfo(x[index:index + len(ref)], cfo, self.sample_rate)
+                denominator = np.linalg.norm(segment) * np.linalg.norm(ref)
+                score = float(abs(np.vdot(ref, segment)) / denominator) if denominator else 0.0
+                if best is None or score > best[0]:
+                    best = (score, index, cfo)
+            if best is not None and best[0] >= self.detector.threshold:
+                score, index, cfo = best
+                selected.append(Synchronization(index, float(cfo), min(float(score), 1.0)))
+
+        # Keep one strongest result per frame when nearby correlation peaks
+        # describe the same training sequence.
+        unique = []
+        for detection in sorted(selected, key=lambda item: (-item.score, item.index)):
+            if all(abs(detection.index - prior.index) >= len(ref) for prior in unique):
+                unique.append(detection)
+        return sorted(unique, key=lambda item: item.index)
 
     def correct(self, samples, detection):
         x = np.asarray(samples, dtype=complex)
