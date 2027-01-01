@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from math import isfinite
 from threading import RLock
 
 from adaptive_sdr.mac.channel_feedback import ChannelFeedbackSnapshot
@@ -79,8 +78,11 @@ class ChannelQualityDashboardService:
                 self._stale += 1
                 return False
             key = (report.session_id, report.sequence)
-            if key == self._last_key:
-                return False
+            if self._last_key is not None:
+                if key[0] == self._last_key[0] and key[1] <= self._last_key[1]:
+                    return False
+                if key[0] != self._last_key[0]:
+                    self._samples.clear()
             q = report.quality
             sample = ChannelQualitySample(
                 session_id=report.session_id,
