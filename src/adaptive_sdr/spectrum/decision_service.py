@@ -45,24 +45,28 @@ class MacReceiverFeedbackProvider:
     """
 
     def __init__(self, feedback_endpoint, metrics_provider: Callable[[], dict | None],
-                 *, maximum_age_ns: int = 1_000_000_000) -> None:
+                 *, maximum_age_ns: int = 1_000_000_000,
+                 clock_ns: Callable[[], int] = time.monotonic_ns) -> None:
         from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint, ReceivedQuality
         if not isinstance(feedback_endpoint, ChannelFeedbackEndpoint):
             raise ValueError("feedback_endpoint must be a session-bound ChannelFeedbackEndpoint")
         if not callable(metrics_provider):
             raise ValueError("metrics_provider must be callable")
+        if not callable(clock_ns):
+            raise ValueError("clock_ns must be callable")
         if type(maximum_age_ns) is not int or maximum_age_ns <= 0:
             raise ValueError("maximum_age_ns must be positive")
         self.endpoint = feedback_endpoint
         self.metrics_provider = metrics_provider
         self.maximum_age_ns = maximum_age_ns
+        self.clock_ns = clock_ns
 
     def __call__(self) -> LiveReceiverFeedback | None:
         from adaptive_sdr.mac.channel_feedback import ReceivedQuality
         metrics = self.metrics_provider()
         if not isinstance(metrics, dict):
             return None
-        now_ns = time.monotonic_ns()
+        now_ns = self.clock_ns()
         received = self.endpoint.latest(now_ns)
         if received is None:
             return None
@@ -71,7 +75,7 @@ class MacReceiverFeedbackProvider:
         report_age_ns = received.age_ns(now_ns)
         if report_age_ns < 0 or report_age_ns > self.maximum_age_ns:
             return None
-        if not {"ber", "packet_error_rate", "measured_ns"}.issubset(metrics):
+        if not {"packet_error_rate", "measured_ns"}.issubset(metrics):
             return None
         measured_ns = metrics["measured_ns"]
         if type(measured_ns) is not int or measured_ns < 0 or measured_ns > now_ns:
@@ -79,11 +83,11 @@ class MacReceiverFeedbackProvider:
         metrics_age_ns = now_ns - measured_ns
         if metrics_age_ns > self.maximum_age_ns:
             return None
-        ber = metrics["ber"]
         packet_error_rate = metrics["packet_error_rate"]
-        if any(isinstance(value, bool) or not isinstance(value, (int, float))
-               or not math.isfinite(value) or not 0 <= value <= 1
-               for value in (ber, packet_error_rate)):
+        if (isinstance(packet_error_rate, bool)
+                or not isinstance(packet_error_rate, (int, float))
+                or not math.isfinite(packet_error_rate)
+                or not 0 <= packet_error_rate <= 1):
             return None
         quality = received.report.quality
         snr_db = quality.snr_db if quality.snr_db is not None else quality.sinr_db
@@ -93,6 +97,21 @@ class MacReceiverFeedbackProvider:
         )
         measured_at_s = time.time() - max(report_age_ns, metrics_age_ns) / 1_000_000_000
         return LiveReceiverFeedback(feedback, measured_at_s)
+
+
+class MacArqMetricsProvider:
+    """Read actual peer-reported ACK/NACK statistics from one live MAC node."""
+
+    def __init__(self, mac_node, clock_ns: Callable[[], int]) -> None:
+        if not callable(getattr(mac_node, "receiver_metrics", None)):
+            raise ValueError("mac_node must expose receiver_metrics()")
+        if not callable(clock_ns):
+            raise ValueError("clock_ns must be callable")
+        self.node = mac_node
+        self.clock_ns = clock_ns
+
+    def __call__(self) -> dict | None:
+        return self.node.receiver_metrics(self.clock_ns())
 
 
 @dataclass(frozen=True, slots=True)
