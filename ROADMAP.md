@@ -14,7 +14,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
-| 16 | Unified desktop application | 🟡 Milestones 16.1–16.9 implemented; 16.1–16.9 have 53 focused tests passed; 16.10–16.16 pending |
+| 16 | Unified desktop application | 🟡 Milestones 16.1–16.10 implemented; 16.1–16.9 have 53 focused tests passed; 16.10 tests awaiting local execution; 16.11–16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 ## Latest cumulative software validation
@@ -59,7 +59,7 @@ until the software roadmap is complete. See
 
 ## Phase 16 — Unified Desktop Application
 
-**Status: milestones 16.1–16.9 implemented; 16.1–16.9 focused tests passed (53); 16.10–16.16 pending.**
+**Status: milestones 16.1–16.10 implemented; 16.1–16.9 focused tests passed (53); 16.10 focused tests await local execution; 16.11–16.16 pending.**
 
 1. Unified desktop application architecture.
 2. Application interface design.
@@ -80,7 +80,7 @@ until the software roadmap is complete. See
 
 Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
 
-Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md). Milestone 16.3 adds asynchronous UHD device discovery; see [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md). Milestone 16.4 adds the reusable radio connection/configuration service; its 5 focused tests passed as part of the 16-test Phase 16.1–16.4 run. See [Phase 16.4 radio connection](docs/phase16_milestone16_4_radio_connection.md). Milestone 16.5 adds explicit TX/RX IQ stream operations with TX opt-in; the developer reported **9 focused tests passed in 2.05s**. See [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md). Milestone 16.6 adds validated manual/feedback-adaptive modulation configuration with receiver-feedback gating; milestone 16.7 adds an adapter for the existing feedback-gated AI runtime. Milestone 16.8 adds a backend live-audio coordinator over existing audio capture/playback and voice pipeline callbacks; its 7 tests passed in the developer-reported **19 passed in 2.08s** across milestones 16.6–16.8. Milestone 16.9 adds a live-video coordinator over existing RGB24 sources, H.264 encoding, video MAC transmit callback, and VideoPlaybackWorker receive/playout pipeline. Its 9 focused tests passed in **4.06s**. See [Phase 16.9 live video communication](docs/phase16_milestone16_9_live_video.md). See [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md) and [Phase 16.7 AI controller integration](docs/phase16_milestone16_7_ai_controller.md).
+Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md). Milestone 16.3 adds asynchronous UHD device discovery; see [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md). Milestone 16.4 adds the reusable radio connection/configuration service; its 5 focused tests passed as part of the 16-test Phase 16.1–16.4 run. See [Phase 16.4 radio connection](docs/phase16_milestone16_4_radio_connection.md). Milestone 16.5 adds explicit TX/RX IQ stream operations with TX opt-in; the developer reported **9 focused tests passed in 2.05s**. See [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md). Milestone 16.6 adds validated manual/feedback-adaptive modulation configuration with receiver-feedback gating; milestone 16.7 adds an adapter for the existing feedback-gated AI runtime. Milestone 16.8 adds a backend live-audio coordinator over existing audio capture/playback and voice pipeline callbacks; its 7 tests passed in the developer-reported **19 passed in 2.08s** across milestones 16.6–16.8. Milestone 16.9 adds a live-video coordinator over existing RGB24 sources, H.264 encoding, video MAC transmit callback, and VideoPlaybackWorker receive/playout pipeline. Its 9 focused tests passed in **4.06s**. Milestone 16.10 adds file and generic data transfer over the established MAC fragmentation/reassembly service, with SHA-256 verification and safe filename metadata; its focused tests await local execution. See [Phase 16.10 file/data transfer](docs/phase16_milestone16_10_file_data_transfer.md). See [Phase 16.9 live video communication](docs/phase16_milestone16_9_live_video.md). See [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md) and [Phase 16.7 AI controller integration](docs/phase16_milestone16_7_ai_controller.md).
 
 ## Phase 14 — Cognitive Radio
 
