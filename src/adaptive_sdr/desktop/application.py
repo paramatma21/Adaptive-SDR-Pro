@@ -959,15 +959,15 @@ class UnifiedDesktopApplication:
         try:
             snapshot = self.services.ai.snapshot()
             self._ai_text.set(str(snapshot))
-        if hasattr(snapshot, "selected_modulation"):
-            if snapshot.selected_modulation is None:
-                self._modulation_status.set(
-                    "AI: awaiting fresh receiver feedback · robust BPSK fallback"
-                )
-            else:
-                self._modulation_status.set(
-                    f"AI selected: {snapshot.selected_modulation}/{snapshot.selected_coding}"
-                )
+            if hasattr(snapshot, "selected_modulation"):
+                if snapshot.selected_modulation is None:
+                    self._modulation_status.set(
+                        "AI: awaiting fresh receiver feedback · robust BPSK fallback"
+                    )
+                else:
+                    self._modulation_status.set(
+                        f"AI selected: {snapshot.selected_modulation}/{snapshot.selected_coding}"
+                    )
         except Exception as exc:
             self._ai_text.set(f"AI status unavailable: {type(exc).__name__}: {exc}")
 
