@@ -1,10 +1,10 @@
 """Timed IQ burst transport over an already-open UHD RadioSession.
 
-The scheduler and transport must use the same timebase. The default clock is
-the local monotonic clock; two separate hosts require an externally
-synchronized clock provider. This is host-side scheduling, not UHD hardware
-timed metadata: USB/driver/on-air latency is not deterministic. The adapter
-rejects late/overrunning host submissions and never claims RF slot precision.
+The scheduler and transport must use the same timebase. The basic send_burst/
+receive_burst methods use best-effort host scheduling only. The send_burst_at/
+receive_burst_at methods use UHD hardware-time metadata and require both radios
+to share an externally synchronized 10 MHz/PPS reference and time register.
+The adapter does not silently synchronize radios or claim RF validation.
 """
 from __future__ import annotations
 
@@ -154,6 +154,8 @@ class UhdBurstTransport:
         when = float(device_time_s)
         if not math.isfinite(when) or when < 0:
             raise ValueError("device_time_s must be finite and non-negative")
+        if not math.isclose(when, start_ns / 1_000_000_000, rel_tol=0.0, abs_tol=1e-9):
+            raise ValueError("device_time_s must match the TDD reservation start")
         duration_ns = math.ceil(count * 1_000_000_000 / rate)
         if duration_ns > end_ns - start_ns:
             raise ValueError("RX burst cannot fit its reserved TDD interval")
