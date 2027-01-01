@@ -592,6 +592,7 @@ class UnifiedDesktopApplication:
                 self._video_active = False
                 self.services.ai = None
                 self.services.transfer = None
+                self.services.modulation.configure(selection_mode="manual")
             self._mac_text.set("Stopped; re-establish the peer link to reconnect")
             self._record("Bidirectional MAC packet pump stopped", subsystem="mac")
             self.show_page("communication")
@@ -1018,6 +1019,7 @@ class UnifiedDesktopApplication:
                 self.services.video = None
                 self.services.video_transport = None
                 self.services.cognitive_radio = None
+                self.services.modulation.configure(selection_mode="manual")
                 self._audio_active = False
                 self._video_active = False
                 self._video_preview_label = None
