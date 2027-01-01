@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 
 class AIControllerService:
     """Expose the established Phase 11 AI runtime to desktop orchestration.
