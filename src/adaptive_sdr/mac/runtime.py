@@ -233,7 +233,8 @@ class UhdMacRuntime:
         if self._closed:
             raise RuntimeError("UHD MAC runtime is closed")
         now_ns = self.radio_endpoint.session.hardware_time_ns()
-        lease = self.node.prepare_next(self._phy_sequence, now_ns)
+        schedule_ns = now_ns + self.radio_endpoint.minimum_lead_ns
+        lease = self.node.prepare_next(self._phy_sequence, schedule_ns)
         if lease is None:
             return None
         sequence = self._phy_sequence
