@@ -22,11 +22,7 @@ above the SDR PHY and radio-session interfaces. The processing chain is:
 12. Apply approved radio settings only through a separately validated
     hardware adapter.
 
-Sensing, policy, radio actuation and dashboard presentation are separate.
-The GUI monitor receives from one configured center frequency and displays
-the corresponding sampled bandwidth. It does not yet implement a multi-
-frequency spectrum sweep, automatic channel tuning, RF transmission, or
-regulatory-grade primary-user detection.
+Sensing, policy, radio actuation and dashboard presentation are separate. The GUI accepts a comma-separated frequency allow-list, sequentially tunes and captures each channel, displays a bounded waterfall history, and reports an advisory selected channel. The unified desktop monitoring page can invoke an injected cognitive-radio service that performs a complete scan, requires fresh spectrum observations and timestamped receiver feedback, and requests a retune only for a policy-approved frequency in the allow-list. The acquisition and retune callbacks must be bound to the active radio session by the application owner. This is not regulatory-grade primary-user detection.
 
 ## Milestones
 
@@ -42,8 +38,8 @@ regulatory-grade primary-user detection.
 | 14.8 | Spectrum allocation | Implemented — distinct channel assignment by request priority |
 | 14.9 | Adaptive transmission parameters | Implemented — bounded advisory power, modulation and rate recommendations |
 | 14.10 | Primary-user protection mechanisms | Implemented — protected ranges and fail-closed freshness/confidence checks |
-| 14.11 | Cognitive radio decision engine | Implemented — combines selection, protection, allocation and adaptation |
-| 14.12 | Real-time spectrum monitoring dashboard | Implemented — telemetry model and Tkinter live UHD spectrum monitor; hardware validation pending |
+| 14.11 | Cognitive radio decision engine | Software integration implemented — combines complete scan observations, fresh timestamped receiver feedback, primary-user observations, protection, allocation and adaptation; runtime providers must be bound to the active MAC/radio session |
+| 14.12 | Real-time spectrum monitoring dashboard | Implemented — multi-frequency scan allow-list, sequential frequency switching, bounded waterfall visualization, advisory channel selection and unified-GUI scan/switch action; RF validation pending |
 | 14.13 | Cognitive radio hardware validation | Pending — requires two-USRP RF testing |
 
 ## Software implementation
@@ -57,8 +53,11 @@ regulatory-grade primary-user detection.
   the combined cognitive-radio decision engine.
 - `dashboard.py`: thread-safe channel telemetry ingestion and immutable
   dashboard snapshots.
-- `gui/spectrum_monitor.py`: live UHD RX acquisition, IQ spectrum analysis,
-  and Tkinter dashboard presentation.
+- `scanning.py`: validated multi-frequency scan allow-list, complete-sweep tracking, per-frequency FFT rows and bounded waterfall history.
+- `decision_service.py`: fresh scan gating, timestamped `LiveReceiverFeedback`, and a `MacReceiverFeedbackProvider` that consumes a session-bound MAC quality report plus measured BER/PER counters.
+- `desktop/services/cognitive_radio.py`: scan/decision/retune orchestration that fails closed when feedback is missing or stale and constrains retuning to the configured allow-list.
+- `gui/spectrum_monitor.py`: live UHD RX acquisition, sequential multi-frequency tuning, IQ spectrum analysis and Tkinter waterfall presentation.
+- `desktop/application.py`: unified GUI action to scan, select and switch when a live cognitive-radio service is injected.
 - `apps/spectrum_monitor.py`: desktop application entry point.
 - Primary-user protection requires an observation for each candidate.
   Missing, stale, uncertain or detected primary-user state blocks that
@@ -77,10 +76,7 @@ installed:
     python apps/spectrum_monitor.py
 
 Select the B210 serial and enter center frequency, sample rate, RX gain, and
-the calibrated idle-noise power reference. The monitor displays the live
-spectrum across the configured receiver bandwidth and occupancy/interference
-indicators for the tuned center frequency. It does not scan multiple center
-frequencies or transmit.
+the calibrated idle-noise power reference. The monitor displays spectrum and occupancy/interference measurements for each configured scan frequency. Enter multiple center frequencies as comma-separated MHz values to scan sequentially. The automatic selection is advisory; the unified GUI retune callback must be bound to the active session and must obey the configured allow-list.
 
 ## Validation
 
