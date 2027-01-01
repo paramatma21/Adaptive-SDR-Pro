@@ -141,14 +141,14 @@ class CognitiveDecisionService:
         candidates: tuple[AvailableChannel, ...] = self.scanner.available_channels()
         if not candidates:
             return None
-        now = time.time()
-        if any(now - row.timestamp_s > self.maximum_measurement_age_s for row in self.scanner.snapshot().rows[-len(self.scanner.frequencies_hz):]):
-            return None
         feedback_observation = self.feedback_provider()
         if feedback_observation is None:
             return None
         if not isinstance(feedback_observation, LiveReceiverFeedback):
             raise TypeError("receiver-feedback provider must return timestamped LiveReceiverFeedback or None")
+        now = time.time()
+        if any(now - row.timestamp_s > self.maximum_measurement_age_s for row in self.scanner.snapshot().rows[-len(self.scanner.frequencies_hz):]):
+            return None
         feedback_age = now - feedback_observation.measured_at_s
         if feedback_age < 0 or feedback_age > self.maximum_measurement_age_s:
             return None
