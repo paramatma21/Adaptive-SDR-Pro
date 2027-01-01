@@ -20,7 +20,8 @@ class BitPipeline:
 
     def encode(self,bits):
         x=np.asarray(bits)
-        if x.ndim!=1 or not np.isin(x,[0,1]).all():
+        # Direct comparisons are cheaper than np.isin for repeated small blocks.
+        if x.ndim!=1 or not ((x==0)|(x==1)).all():
             raise ValueError("invalid bits")
         n=self.encoded_length(len(x))
         if not n:
