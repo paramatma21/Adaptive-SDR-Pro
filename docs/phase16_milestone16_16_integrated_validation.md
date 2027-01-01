@@ -64,22 +64,32 @@ report, its monotonic receive time, and measured BER/PER counters. The adapter
 deduplicates report sequence/session pairs before forwarding them to
 `AdvancedAIMacRuntime`. No synthetic feedback is generated.
 
-The GUI polling loop continues to service injected audio capture/playback,
-video capture/encode/playout and file-transfer packet submission services.
-Those adapters must be constructed with the active MAC/PHY pipeline by the
-application composition owner. The default launcher intentionally does not
-open devices or fabricate a communication runtime when no live MAC/PHY
-objects are supplied.
+The default `apps/unified_desktop.py` launcher opens the single Tkinter
+application. On explicit user actions, the GUI discovers/selects a compatible
+UHD device, connects its radio session, and constructs the live
+`UhdMacRuntime` and `MacCommunicationService` after the peer handshake.
+The same app provides start/stop for the bidirectional MAC pump, feedback-gated
+ACM status, PTT voice enablement, prerecorded H.264 video selection and
+playback, reliable file/data transfer, spectrum scanning, and guarded
+cognitive channel switching. Device serials are selected dynamically.
+
+The application rebuilds the Communication page after peer setup so controls
+for the newly attached MAC, AI and transfer services become available. Audio
+and video cannot start until the MAC worker is active. Standalone continuous
+radio streams are mutually exclusive with timed MAC/TDD operation. Stopping
+the MAC closes its media/transfer callbacks before releasing the runtime.
 
 Added tests:
 - `tests/test_desktop_cognitive_radio.py`
 - `tests/test_mac_receiver_feedback_provider.py`
-- expanded `tests/test_desktop_ai.py`
+- `tests/test_secure_bidirectional_mac_runtime.py`
+- expanded `tests/test_desktop_ai.py`, `tests/test_desktop_radio.py`,
+  and `tests/test_desktop_integration.py`
 
-Software integration contracts are implemented; end-to-end physical RF media
-validation remains pending. A real live MAC/PHY runtime must be supplied to
-the composition root before the default desktop launcher can operate as a
-complete two-radio communication endpoint.
+Software integration is covered with fake UHD/media backends and software
+packet paths. It does not prove physical RF transmission, shared-clock
+alignment, real wireless media quality, or legal spectrum availability.
+
 
 
 ## Hardware-time AI/MAC/PHY bridge addendum — 2027-01-01
