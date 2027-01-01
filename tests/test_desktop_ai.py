@@ -7,6 +7,7 @@ from adaptive_sdr.desktop.services.ai import AIControllerService
 class FakeRuntime:
     def __init__(self):
         self.calls = []
+        self.closed = False
 
     def update_latest_feedback(self, **measurements):
         self.calls.append(("latest", measurements))
@@ -22,6 +23,9 @@ class FakeRuntime:
 
     def snapshot(self):
         return {"accepted_receiver_reports": 1}
+
+    def close(self):
+        self.closed = True
 
 
 def test_ai_service_requires_runtime_contract():
@@ -91,3 +95,10 @@ def test_ai_service_ignores_repeated_latest_receiver_report():
     assert service.update_from_latest_feedback() == "received-result"
     assert service.update_from_latest_feedback() is None
     assert len(runtime.calls) == 1
+
+
+def test_ai_service_closes_owned_runtime_when_available():
+    runtime = FakeRuntime()
+    service = AIControllerService(runtime)
+    service.close()
+    assert runtime.closed
