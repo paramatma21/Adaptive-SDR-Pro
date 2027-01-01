@@ -71,6 +71,7 @@ class UhdSecurePeerHandshake:
         trust_store: TrustStore,
         *,
         timeout_s: float = 15.0,
+        expected_peer_device_id: str | None = None,
     ) -> SecureChannel:
         from math import isfinite
 
@@ -80,6 +81,10 @@ class UhdSecurePeerHandshake:
             raise ValueError("local identity and explicit peer TrustStore are required")
         if identity.device_id == "":
             raise ValueError("invalid local device identity")
+        if expected_peer_device_id is not None and (
+            not isinstance(expected_peer_device_id, str) or not expected_peer_device_id
+        ):
+            raise ValueError("expected_peer_device_id must be a nonempty string")
         if not callable(getattr(radio_endpoint, "send_packet", None)) or not callable(
             getattr(radio_endpoint, "receive_peer_slot", None)
         ):
@@ -137,6 +142,9 @@ class UhdSecurePeerHandshake:
                     ):
                         raise ValueError("peer did not authenticate this MAC session")
                     response = HandshakeResponse.decode(response_wire)
+                    if (expected_peer_device_id is not None
+                            and response.device_id != expected_peer_device_id):
+                        raise ValueError("authenticated responder identity does not match the selected peer")
                     return finish_handshake(offer, response, ephemeral, trust_store)
             raise TimeoutError("authenticated peer response was not received")
 
@@ -164,6 +172,9 @@ class UhdSecurePeerHandshake:
                 if bound_session != expected_session:
                     raise ValueError("secure offer belongs to another MAC session")
                 offer = HandshakeOffer.decode(offer_wire)
+                if (expected_peer_device_id is not None
+                        and offer.device_id != expected_peer_device_id):
+                    raise ValueError("authenticated initiator identity does not match the selected peer")
                 if not trust_store.verify(
                     offer.device_id,
                     _SESSION_DOMAIN + expected_session + offer_wire,
