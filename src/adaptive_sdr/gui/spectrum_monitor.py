@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from adaptive_sdr.spectrum import SpectrumMonitor, detect_interference, energy_detect
+from adaptive_sdr.spectrum import SpectrumMonitor, SpectrumScanService, detect_interference, energy_detect
 
 
 def analyze_iq_window(
@@ -87,6 +87,7 @@ def run():
             controls.pack(fill="x", padx=12, pady=10)
             self.serial = tk.StringVar()
             self.frequency = tk.StringVar(value="2450")
+            self.scan_frequencies = tk.StringVar(value="2450")
             self.rate = tk.StringVar(value="1")
             self.gain = tk.StringVar(value="35")
             self.noise = tk.StringVar(value="")
@@ -100,6 +101,8 @@ def run():
             ttk.Entry(controls, textvariable=self.frequency, width=12).grid(row=0, column=4, padx=5)
             ttk.Label(controls, text="Sample rate (MS/s)").grid(row=0, column=5, sticky="w")
             ttk.Entry(controls, textvariable=self.rate, width=10).grid(row=0, column=6, padx=5)
+            ttk.Label(controls, text="Scan frequencies (MHz, comma-separated)").grid(row=2, column=0, sticky="w")
+            ttk.Entry(controls, textvariable=self.scan_frequencies, width=48).grid(row=2, column=1, columnspan=4, sticky="w", padx=5)
             ttk.Label(controls, text="RX gain (dB)").grid(row=1, column=0, sticky="w")
             ttk.Entry(controls, textvariable=self.gain, width=10).grid(row=1, column=1, padx=5)
             ttk.Label(controls, text="Calibrated noise power").grid(row=1, column=3, sticky="w")
@@ -136,6 +139,11 @@ def run():
             try:
                 serial = self.serial.get().strip()
                 frequency = float(self.frequency.get()) * 1e6
+                frequencies = tuple(float(value.strip()) * 1e6 for value in self.scan_frequencies.get().split(",") if value.strip())
+                if not frequencies:
+                    frequencies = (frequency,)
+                if len(set(frequencies)) != len(frequencies) or any(not math.isfinite(value) or value <= 0 for value in frequencies):
+                    raise ValueError("Scan frequencies must be unique positive MHz values")
                 rate = float(self.rate.get()) * 1e6
                 gain = float(self.gain.get())
                 noise = float(self.noise.get())
@@ -149,48 +157,76 @@ def run():
             self.stop_event.clear()
             self.thread = threading.Thread(
                 target=self.acquire,
-                args=(serial, frequency, rate, gain, noise),
+                args=(serial, frequencies, rate, gain, noise),
                 daemon=True,
                 name="asdr-spectrum-rx",
             )
             self.thread.start()
             self.status.set("Opening USRP and starting receive stream…")
 
-        def acquire(self, serial, frequency, rate, gain, noise):
-            session = None
-            try:
+        def acquire(self, serial, frequencies, rate, gain, noise):
+            session_holder = {"session": None}
+
+            def capture(frequency_hz):
+                if self.stop_event.is_set():
+                    raise RuntimeError("spectrum scan stopped")
                 config = RadioConfig(
-                    frequency_hz=frequency,
+                    frequency_hz=frequency_hz,
                     sample_rate=rate,
                     gain_db=gain,
                     channels=(0,),
                     serial=serial,
                 )
                 session = RadioSession(UHDBackend(), config)
-                self.session = session
-                session.open()
-                session.start_rx()
-                self.publish({"status": f"Receiving live IQ from B210 {serial}"})
+                session_holder["session"] = session
+                try:
+                    session.open()
+                    session.start_rx()
+                    block = session.receive(4096, timeout=0.5)
+                    if block.shape[1] < 256:
+                        raise RuntimeError("insufficient IQ samples for spectrum scan")
+                    return block[0]
+                finally:
+                    try:
+                        session.close()
+                    finally:
+                        session_holder["session"] = None
+
+            try:
+                scanner = SpectrumScanService(
+                    frequencies,
+                    sample_rate_hz=rate,
+                    noise_power=noise,
+                    capture=capture,
+                    fft_size=256,
+                    waterfall_depth=120,
+                )
+                self.publish({"status": f"Scanning {len(frequencies)} frequency channel(s) on UHD device {serial}"})
                 while not self.stop_event.is_set():
-                    block = session.receive(4096, timeout=0.25)
-                    if block.shape[1] < 8:
-                        continue
-                    result = analyze_iq_window(
-                        block[0],
-                        center_frequency_hz=frequency,
-                        sample_rate=rate,
-                        noise_power=noise,
-                    )
-                    self.publish(result)
+                    snapshot = scanner.scan_once()
+                    selected = scanner.select_channel()
+                    latest = snapshot.rows[-1]
+                    self.publish({
+                        "status": (
+                            f"RF scan complete | {len(frequencies)} frequencies"
+                            f" | selected: {'none' if selected is None else f'{selected / 1e6:.3f} MHz'}"
+                            f" | latest: {latest.frequency_hz / 1e6:.3f} MHz"
+                            f" | SNR: {latest.snr_db:.1f} dB"
+                            f" | interference: {latest.interference_type}"
+                        ),
+                        "scan": snapshot,
+                    })
             except Exception as exc:
-                self.publish({"status": f"RX stopped: {type(exc).__name__}: {exc}"})
+                if not self.stop_event.is_set():
+                    self.publish({"status": f"RX scan stopped: {type(exc).__name__}: {exc}"})
             finally:
+                session = session_holder["session"]
                 if session is not None:
                     try:
                         session.close()
-                    except Exception as exc:
-                        self.publish({"status": f"Radio close error: {exc}"})
-                self.session = None
+                    except Exception:
+                        pass
+                session_holder["session"] = None
 
         def publish(self, value):
             try:
@@ -214,11 +250,12 @@ def run():
             if self.latest:
                 if "status" in self.latest:
                     self.status.set(self.latest["status"])
+                    if "scan" in self.latest:
+                        self.draw_waterfall(self.latest["scan"])
                 else:
                     result = self.latest
                     occ = result["occupancy"]
                     interference = result["interference"]
-                    state = result["snapshot"]
                     self.status.set(
                         f"RF live | Occupancy: {'OCCUPIED' if occ.occupied else 'AVAILABLE'}"
                         f" | SNR: {occ.snr_db:.1f} dB"
@@ -260,6 +297,42 @@ def run():
             canvas.create_text(left, bottom + 18, anchor="w", fill="#c5d0d9", text=f"{f0 / 1e6:.3f} MHz")
             canvas.create_text(right, bottom + 18, anchor="e", fill="#c5d0d9", text=f"{f1 / 1e6:.3f} MHz")
             canvas.create_text((left + right) / 2, bottom + 18, fill="#c5d0d9", text="Frequency")
+
+        def draw_waterfall(self, snapshot):
+            canvas = self.canvas
+            canvas.delete("all")
+            width = max(canvas.winfo_width(), 100)
+            height = max(canvas.winfo_height(), 100)
+            rows = snapshot.waterfall_rows[-120:]
+            if not rows:
+                return
+            matrix = np.asarray(rows, dtype=float)
+            low = float(np.percentile(matrix, 5))
+            high = float(np.percentile(matrix, 99))
+            if not math.isfinite(low + high) or high <= low:
+                return
+            left, right, top, bottom = 64, width - 20, 28, height - 42
+            canvas.create_text(12, 10, anchor="nw", fill="#e8edf2",
+                               text="MULTI-FREQUENCY WATERFALL — newer scans at bottom")
+            for row_index, row in enumerate(matrix):
+                y0 = top + (bottom - top) * row_index / max(1, len(matrix))
+                y1 = top + (bottom - top) * (row_index + 1) / max(1, len(matrix))
+                stride = max(1, len(row) // max(1, right - left))
+                for col in range(0, len(row), stride):
+                    value = min(1.0, max(0.0, (float(row[col]) - low) / (high - low)))
+                    # Monochrome intensity avoids implying calibrated absolute power.
+                    shade = int(24 + value * 190)
+                    color = f"#{shade:02x}{shade:02x}{shade:02x}"
+                    x0 = left + (right - left) * col / len(row)
+                    x1 = left + (right - left) * min(len(row), col + stride) / len(row)
+                    canvas.create_rectangle(x0, y0, x1 + 1, y1 + 1, fill=color, outline="")
+            canvas.create_text(left, bottom + 18, anchor="w", fill="#c5d0d9",
+                               text=f"{snapshot.waterfall_frequencies_hz[0] / 1e6:.3f} MHz scan start")
+            canvas.create_text(right, bottom + 18, anchor="e", fill="#c5d0d9",
+                               text=f"{snapshot.waterfall_frequencies_hz[-1] / 1e6:.3f} MHz scan end")
+            if snapshot.selected_frequency_hz is not None:
+                canvas.create_text((left + right) / 2, 10, fill="#42d6a4",
+                                   text=f"Advisory selected channel: {snapshot.selected_frequency_hz / 1e6:.3f} MHz")
 
         def stop(self):
             self.stop_event.set()
