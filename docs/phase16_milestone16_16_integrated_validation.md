@@ -89,3 +89,10 @@ transmission queue/ARQ submitter, AI runtime, audio/video adapters, transfer
 service, and cognitive-radio service. This keeps raw RF TX behind the
 application's explicit communication/runtime controls rather than exposing
 unmanaged sample writes in the GUI.
+
+
+A typed `DesktopRuntimeBundle` now provides the final composition entry point:
+it collects the configured radio service, AI runtime and feedback provider,
+audio/video services, file-transfer service and MAC packet submitter, plus
+the cognitive-radio service, then builds the single `DesktopServices` object
+consumed by `run(services)`. The bundle is lazy and does not open hardware.
