@@ -95,7 +95,7 @@ class DesktopServices:
     cognitive_radio: CognitiveRadioService | None = None
 
     @classmethod
-    def create(cls, *, ai_runtime=None, audio=None, video=None, transfer=None,
+    def create(cls, *, ai_runtime=None, ai_feedback_provider=None, audio=None, video=None, transfer=None,
                submit_transfer_packets=None, cognitive_radio=None) -> "DesktopServices":
         radio = RadioConnectionService()
         return cls(
@@ -107,7 +107,8 @@ class DesktopServices:
             channel_quality=ChannelQualityDashboardService(),
             packet_statistics=PacketStatisticsService(),
             logging=ApplicationLoggingService(),
-            ai=None if ai_runtime is None else AIControllerService(ai_runtime),
+            ai=None if ai_runtime is None else AIControllerService(
+                ai_runtime, receiver_feedback_provider=ai_feedback_provider),
             audio=audio,
             video=video,
             transfer=transfer,
@@ -560,6 +561,11 @@ class UnifiedDesktopApplication:
                 self._device_status.set(f"Discovery failed: {payload}")
                 self._record(f"Device discovery failed: {payload}", "ERROR", "devices")
         self._refresh_status()
+        if self.services.ai is not None:
+            try:
+                self.services.ai.update_from_latest_feedback()
+            except Exception as exc:
+                self._record("AI receiver-feedback update failed", "WARNING", "ai", exc)
         self._refresh_ai()
         if self._audio_active and self.services.audio is not None:
             try:
