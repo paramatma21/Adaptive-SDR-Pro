@@ -103,46 +103,6 @@ class DesktopRuntimeBundle:
         return MacCommunicationService(runtime)
 
     @staticmethod
-    def create_screen_video_service(mac_service, *, region, video_config=None):
-        """Create explicit user-region screen sharing over H.264 and MAC.
-
-        Screen capture starts only when the returned VideoCommunicationService
-        is explicitly started. The region is mandatory; this factory never
-        captures the full desktop by default.
-        """
-        from adaptive_sdr.multimedia.architecture import VideoConfig
-        from adaptive_sdr.multimedia.h264_codec import H264Encoder, H264Options
-        from adaptive_sdr.multimedia.video_playback import (
-            LatestFrameVideoSink, VideoPlaybackWorker,
-        )
-        from adaptive_sdr.multimedia.video_receive import VideoReceivePipeline
-        from adaptive_sdr.multimedia.video_sources import ScreenVideoSource
-
-        session = mac_service.runtime.radio_endpoint.session
-        config = VideoConfig() if video_config is None else video_config
-        if not isinstance(config, VideoConfig):
-            raise ValueError("expected VideoConfig")
-        options = H264Options()
-        source = ScreenVideoSource(region, config, clock=session.hardware_time_ns)
-        encoder = H264Encoder(config, options)
-        pipeline = VideoReceivePipeline(
-            bytes.fromhex(mac_service.runtime.node.connection.session.session_id),
-            config, options=options,
-        )
-        sink = LatestFrameVideoSink()
-        playback = VideoPlaybackWorker(
-            pipeline, sink, clock=session.hardware_time_ns
-        )
-        transport = DesktopRuntimeBundle.create_video_transport(
-            mac_service, playback_worker=playback
-        )
-        from adaptive_sdr.desktop.services.video import VideoCommunicationService
-        service = VideoCommunicationService(
-            source, encoder, transport.transmit_access_unit, playback
-        )
-        return service, transport, sink
-
-    @staticmethod
     def create_video_service(
         mac_service,
         *,
