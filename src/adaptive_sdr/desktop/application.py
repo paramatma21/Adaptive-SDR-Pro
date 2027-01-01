@@ -14,7 +14,7 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Callable
 
 from adaptive_sdr.desktop.services import (
@@ -411,14 +411,6 @@ class UnifiedDesktopApplication:
             ptt.pack(side="left", padx=6)
             ptt.bind("<ButtonPress-1>", lambda _event: self._ptt_press())
             ptt.bind("<ButtonRelease-1>", lambda _event: self._ptt_release())
-        if self.services.mac is not None and self.services.video is None:
-            ttk.Button(
-                media, text="Enable screen video…",
-                command=self._enable_screen_video,
-            ).pack(side="left", padx=5)
-        if self.services.video is not None:
-            self._video_preview_label = ttk.Label(media, text="Video preview")
-            self._video_preview_label.pack(side="left", padx=8)
         transfer = self._card(self.content, "File/data transfer")
         transfer.grid(row=5, column=0, sticky="ew", padx=6, pady=6)
         mac_transfer = bool(getattr(self.services.transfer, "submits_via_mac", False))
@@ -440,41 +432,6 @@ class UnifiedDesktopApplication:
             "Unavailable until a live MAC transfer endpoint and packet submitter are attached."
         )
         ttk.Label(transfer, text=transfer_label, wraplength=650).pack(side="left", padx=10)
-
-    def _enable_screen_video(self):
-        if self.services.mac is None:
-            messagebox.showerror("Screen video", "Establish the MAC peer link first.", parent=self.root)
-            return
-        region_text = simpledialog.askstring(
-            "Screen video region",
-            "Enter x,y,width,height for the screen region to share:",
-            initialvalue="0,0,640,480",
-            parent=self.root,
-        )
-        if not region_text:
-            return
-        try:
-            values = tuple(int(value.strip()) for value in region_text.split(","))
-            if len(values) != 4 or values[2] < 1 or values[3] < 1:
-                raise ValueError("enter four integers with positive width and height")
-            x, y, width, height = values
-            service, transport, sink = DesktopRuntimeBundle.create_screen_video_service(
-                self.services.mac,
-                region=(x, y, x + width, y + height),
-            )
-            self.services.video = service
-            self.services.video_transport = transport
-            self._video_sink = sink
-            self.services.sessions.register_resource(transport)
-            self.services.sessions.register_resource(service)
-            self._record(
-                f"Screen video transport prepared for region {x},{y},{width},{height}",
-                subsystem="video",
-            )
-            self.show_page("communication")
-        except Exception as exc:
-            self._record("Screen video setup failed", "ERROR", "video", exc)
-            messagebox.showerror("Screen video", str(exc), parent=self.root)
 
     def _enable_voice(self):
         if self.services.mac is None:
@@ -533,6 +490,8 @@ class UnifiedDesktopApplication:
             )
             self.services.video = service
             self.services.video_transport = transport
+            self.services.sessions.register_resource(transport)
+            self.services.sessions.register_resource(service)
             self._record(
                 f"H.264 video source attached: {Path(selected).name}",
                 subsystem="video",
