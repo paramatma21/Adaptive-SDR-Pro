@@ -143,13 +143,13 @@ def test_timed_tx_uses_uhd_device_time_for_every_partial_write():
     transport = UhdBurstTransport(session, clock_ns=lambda: clock["now"])
 
     report = transport.send_burst_at(
-        np.ones(8, dtype=np.complex64), _reservation(), device_time_s=12.5
+        np.ones(8, dtype=np.complex64), _reservation(), device_time_s=0.001
     )
 
     assert report["hardware_timed"] is True
     assert report["samples_sent"] == 8
     assert [round(item[0], 6) for item in session.timed_tx] == [
-        12.5, 12.500002, 12.500004, 12.500006
+        0.001, 0.001002, 0.001004, 0.001006
     ]
     assert not session.tx_active
 
@@ -160,12 +160,12 @@ def test_timed_rx_uses_uhd_device_time_and_collects_exact_sample_count():
     transport = UhdBurstTransport(session, clock_ns=lambda: clock["now"])
 
     samples, report = transport.receive_burst_at(
-        _reservation(), device_time_s=23.0
+        _reservation(), device_time_s=0.001
     )
 
     assert report["hardware_timed"] is True
     assert report["samples_received"] == 8
     assert samples.shape == (1, 8)
     assert [round(item[0], 6) for item in session.timed_rx] == [
-        23.0, 23.000002, 23.000004, 23.000006
+        0.001, 0.001002, 0.001004, 0.001006
     ]
