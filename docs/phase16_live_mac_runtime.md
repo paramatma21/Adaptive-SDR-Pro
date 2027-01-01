@@ -104,3 +104,13 @@ The credential store is `~/.adaptive_sdr/identity.json`. It contains the
 password-encrypted Ed25519 private key and explicitly pinned peer public keys.
 Back up this file securely. If the passphrase is lost, the private identity
 cannot be recovered; create a new identity and explicitly re-pin peers.
+
+
+External primary-user observations can be supplied with
+`JsonPrimaryUserObservationProvider`. Its version-1 JSON document contains
+`observed_ns` in the selected clock domain and an `observations` array of
+`frequency_hz`, `detected`, and `confidence` values. The provider rejects
+malformed, future-dated, duplicate-frequency or stale observations by
+returning an empty set; the decision service then makes no channel switch.
+The timestamp must use the same clock passed to the provider (the desktop
+factory uses the connected radio's hardware clock).
