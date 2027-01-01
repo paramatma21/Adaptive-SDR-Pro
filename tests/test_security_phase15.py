@@ -3,11 +3,11 @@ from dataclasses import replace
 import pytest
 
 from adaptive_sdr.mac.architecture import DeliveryPolicy
-from adaptive_sdr.mac.packet import MacPacket, PacketKind
+from adaptive_sdr.mac.packet import MacPacket, MacPacketCodec, PacketKind
 from adaptive_sdr.security import (
     DeviceIdentity, TrustStore, accept_offer, create_offer, finish_handshake)
 from adaptive_sdr.security.channel import SecureChannel
-from adaptive_sdr.security.packet import SecurePacketHandler
+from adaptive_sdr.security.packet import SecureMacPacketCodec, SecurePacketHandler
 from adaptive_sdr.security.replay import ReplayWindow
 
 
@@ -122,3 +122,35 @@ def test_secure_mac_packet_authenticates_header_identity():
     altered = replace(protected, packet_id=101)
     with pytest.raises(ValueError, match="authentication"):
         handler.unprotect(altered, b)
+
+
+
+def test_secure_mac_wire_codec_encrypts_and_roundtrips_complete_mac_packets():
+    _, _, alice_channel, bob_channel = paired_channels()
+    alice_codec = SecureMacPacketCodec(alice_channel, MacPacketCodec())
+    bob_codec = SecureMacPacketCodec(bob_channel, MacPacketCodec())
+    packet = MacPacket(11, 22, 101, 7, PacketKind.DATA,
+                       DeliveryPolicy.RELIABLE, b"multimedia payload")
+
+    wire = alice_codec.encode(packet)
+
+    assert b"multimedia payload" not in wire
+    assert bob_codec.decode(wire) == packet
+
+
+def test_secure_mac_wire_codec_rejects_replay_and_never_falls_back_to_plaintext():
+    _, _, alice_channel, bob_channel = paired_channels()
+    alice_codec = SecureMacPacketCodec(alice_channel)
+    bob_codec = SecureMacPacketCodec(bob_channel)
+    packet = MacPacket(11, 22, 102, 7, PacketKind.DATA,
+                       DeliveryPolicy.RELIABLE, b"one delivery")
+    wire = alice_codec.encode(packet)
+
+    assert bob_codec.decode(wire) == packet
+    with pytest.raises(ValueError, match="replayed"):
+        bob_codec.decode(wire)
+
+    plain_codec = MacPacketCodec()
+    plain_wire = plain_codec.encode(packet)
+    with pytest.raises(ValueError, match="authentication"):
+        bob_codec.decode(plain_wire)
