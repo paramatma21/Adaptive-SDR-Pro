@@ -9,7 +9,7 @@ from adaptive_sdr.mac.connection import ConnectionRole
 from adaptive_sdr.mac.integrated_simulation import (
     SimulationConfig, SimulationMessage, default_messages, run_simulation,
 )
-from adaptive_sdr.mac.tdd import TddPlan
+from adaptive_sdr.mac.tdd import TddConfig, TddPlan
 
 MODEL=CompactModel.load(Path(__file__).resolve().parents[1]/'configs'/'phase9_compact_acm_model.json')
 
@@ -57,7 +57,7 @@ class TestIntegratedSimulation(unittest.TestCase):
         self.assertEqual(len({(v['source'],v['message_id']) for v in r['deliveries']}),14)
 
     def test_all_bursts_timed_and_control_and_retries_robust(self):
-        trace=self.report['trace']; plan=TddPlan()
+        trace=self.report['trace']; plan=TddPlan(TddConfig(10_000_000,10_000_000,500_000))
         self.assertEqual([x['phy_sequence'] for x in trace],list(range(len(trace))))
         self.assertTrue(all(a['end_ns']<=b['start_ns'] for a,b in zip(trace,trace[1:])))
         self.assertEqual({t['source'] for t in trace if t['kind']=='data'},{11,22})
