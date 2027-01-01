@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.6 software validation **PASS**; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.6 software validation **PASS**; Phase 17.7 SDR TX buffer-pool optimization implemented; validation pending; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -141,3 +141,8 @@ Implemented cached PTS/sequence ordering for the bounded decoded-video playout q
 ### 17.6 CPU and memory optimization
 
 The shared-clock MAC/OFDM simulation now checks exact delivery state directly in its hot loop, avoiding repeated allocation of report dictionaries and repeated SHA-256 digest generation. **Validation PASS: 18 focused tests passed in 14.32s.** The updated software profile measured 18.93s wall time and 19.45s process CPU time, compared with 20.53s and 21.03s in the previous Phase 17.2 profile (about 7.8% and 7.5% lower, respectively). Python-traced peak memory was 13.02 MB versus 13.03 MB, effectively unchanged. Simulated aggregate goodput was 268.14 kbps, with exact delivery of 8/8 synthetic audio and 8/8 synthetic video units. No USRP hardware or physical media capture was used. See [Phase 17.6 CPU and memory optimization](docs/phase17_milestone17_6_cpu_memory_optimization.md).
+
+
+### 17.7 SDR buffer optimization
+
+The TX StreamPump now uses a fixed pool of channel-major complex64 blocks instead of allocating a new array for every submitted block. Caller data is copied into a reusable slot, and the slot is returned after transmission; bounded queue backpressure and copy-on-submit ownership are preserved. Focused validation and the simulated stream-pump benchmark are pending. This does not change UHD device buffer settings or claim RF performance gains. See [Phase 17.7 SDR buffer optimization](docs/phase17_milestone17_7_sdr_buffer_optimization.md).
