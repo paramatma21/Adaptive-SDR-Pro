@@ -21,7 +21,8 @@ from adaptive_sdr.mac.connection import ConnectionEndpoint, ConnectionState
 from adaptive_sdr.mac.flow_control import FlowController, is_credit_feedback
 from adaptive_sdr.mac.health import ConnectionHealthMonitor, HealthConfig
 from adaptive_sdr.mac.packet import MacPacket, PacketKind
-from adaptive_sdr.mac.qos import QoSConfig, PrioritizedTransmissionQueue
+from adaptive_sdr.mac.qos import QoSConfig, PrioritizedTransmissionQueue, TrafficClass
+from adaptive_sdr.multimedia.architecture import MediaRoute
 from adaptive_sdr.mac.sliding_window import SlidingWindowConfig
 from adaptive_sdr.mac.transmission_queue import TxItem
 from adaptive_sdr.mac.tdd import TddScheduledPort
@@ -84,7 +85,12 @@ class MacNodeRuntime:
         self.transmitter = AdaptiveProfileTransmitter(self.quality, port, model)
         self.queue = PrioritizedTransmissionQueue(
             self.transmitter, self.arq,
-            qos=qos or QoSConfig(),
+            qos=qos or QoSConfig(stream_classes=(
+                (MediaRoute.AUDIO.stream_id, TrafficClass.VOICE),
+                (MediaRoute.VIDEO.stream_id, TrafficClass.VIDEO),
+                (MediaRoute.CONTROL.stream_id, TrafficClass.INTERACTIVE),
+                (4, TrafficClass.INTERACTIVE),
+            )),
         )
         self.flow = FlowController(self.queue)
         self.health = ConnectionHealthMonitor(
