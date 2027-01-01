@@ -91,7 +91,7 @@ def test_starts_disconnected_and_connect_creates_session():
 def test_rejects_second_connection_while_session_is_active():
     service, _ = make_service()
     service.connect(device(), config())
-    with pytest.raises(RuntimeError, match="already active"):
+    with pytest.raises(RuntimeError, match="disconnect or recover"):
         service.connect(device("36C3FE5"), config())
 
 
