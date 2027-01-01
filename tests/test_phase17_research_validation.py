@@ -212,7 +212,10 @@ def test_phase17_runner_reports_software_pass_and_hardware_pending():
     assert report["checks"]["17.15"]["status"] == "PASS"
     assert report["checks"]["17.16"]["status"] == "PASS"
     assert report["checks"]["17.17"]["status"] == "PASS"
-    assert report["checks"]["17.19"]["comparison_status"].startswith("awaiting")
+    assert report["checks"]["17.19"]["status"] == "PASS"
+    assert report["checks"]["17.19"]["comparison_status"] == "matched_internal_software_comparison_complete"
+    assert report["checks"]["17.19"]["evidence"]["same_workload_and_channel"] is True
+    assert report["checks"]["17.19"]["external_sdr_comparison_status"].startswith("pending")
     assert report["checks"]["17.21"]["status"] == "PASS"
 
 
