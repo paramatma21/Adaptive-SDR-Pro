@@ -1,4 +1,5 @@
 import numpy as np
+import time
 
 from adaptive_sdr.spectrum import (
     CognitiveDecisionService, PrimaryUserObservation, PrimaryUserProtectionPolicy,
@@ -29,7 +30,7 @@ def test_cognitive_decision_waits_for_genuine_receiver_feedback():
     )
 
     assert service.decide() is None
-    feedback["value"] = LiveReceiverFeedback(TransmissionFeedback(snr_db=15.0, packet_error_rate=0.005), __import__("time").time())
+    feedback["value"] = LiveReceiverFeedback(TransmissionFeedback(snr_db=15.0, packet_error_rate=0.005), time.time())
     snapshot = service.decide()
 
     assert snapshot is not None
