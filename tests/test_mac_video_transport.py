@@ -60,7 +60,7 @@ def test_h264_access_units_are_packetized_as_best_effort_mac_video_sdus():
     config = VideoConfig()
     frame = EncodedFrame(
         MediaKind.VIDEO, MediaCodec.H264, config,
-        FrameStamp(0, 0, config.duration_ns, 0),
+        FrameStamp(0, 0, config.pts_ns(1), 0),
         b"encoded-h264-access-unit" * 400,
         keyframe=True,
     )
