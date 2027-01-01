@@ -8,6 +8,12 @@ from .modulation import (
 )
 from .radio import RadioConnectionService, RadioConnectionSnapshot
 from .video import VideoCommunicationService, VideoCommunicationSnapshot
+from .transfer import (
+    CompletedTransfer,
+    FileDataTransferService,
+    FileDataTransferSnapshot,
+    TransferBatch,
+)
 
 __all__ = [
     "AIControllerService",
@@ -20,4 +26,8 @@ __all__ = [
     "SUPPORTED_MODULATIONS",
     "VideoCommunicationService",
     "VideoCommunicationSnapshot",
+    "CompletedTransfer",
+    "FileDataTransferService",
+    "FileDataTransferSnapshot",
+    "TransferBatch",
 ]
