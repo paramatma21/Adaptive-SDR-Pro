@@ -15,7 +15,8 @@ class RateMatcher:
 
     def match(self,bits):
         x=np.asarray(bits)
-        if x.shape!=(self.mother_length,) or not np.isin(x,[0,1]).all():
+        # Direct comparisons avoid np.isin's sorting/setup overhead on tiny FEC blocks.
+        if x.shape!=(self.mother_length,) or not ((x==0)|(x==1)).all():
             raise ValueError("invalid mother block")
         return x[self.indices].astype(np.uint8)
 
