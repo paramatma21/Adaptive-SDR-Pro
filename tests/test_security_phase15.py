@@ -143,7 +143,7 @@ def test_secure_mac_wire_codec_rejects_replay_and_never_falls_back_to_plaintext(
     alice_codec = SecureMacPacketCodec(alice_channel)
     bob_codec = SecureMacPacketCodec(bob_channel)
     packet = MacPacket(11, 22, 102, 7, PacketKind.DATA,
-                       DeliveryPolicy.RELIABLE, b"one delivery")
+                       DeliveryPolicy.RELIABLE, b"one delivery payload is at least thirty bytes")
     wire = alice_codec.encode(packet)
 
     assert bob_codec.decode(wire) == packet
