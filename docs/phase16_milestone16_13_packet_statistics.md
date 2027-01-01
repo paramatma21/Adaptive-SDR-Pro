@@ -28,4 +28,4 @@ can be updated independently; absent sources are shown as zero or unavailable.
 python -m pytest -v tests/test_desktop_packet_statistics.py
 ```
 
-**Status:** implementation committed; developer test run pending.
+**Status:** PASS — developer reported **8 tests passed** for `tests/test_desktop_packet_statistics.py`.
