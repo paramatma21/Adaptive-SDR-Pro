@@ -200,7 +200,8 @@ class DesktopRuntimeBundle:
             raise RuntimeError("connect a radio before creating cognitive-radio services")
         if mac_service is None or not callable(getattr(mac_service, "suspend_transport", None)):
             raise ValueError("a live MAC service is required to guard spectrum scans")
-        if isinstance(observations_provider, (str, bytes)):
+        from os import PathLike
+        if isinstance(observations_provider, (str, PathLike)):
             from adaptive_sdr.spectrum.decision_service import JsonPrimaryUserObservationProvider
             observations_provider = JsonPrimaryUserObservationProvider(
                 observations_provider, clock_ns=session.hardware_time_ns
