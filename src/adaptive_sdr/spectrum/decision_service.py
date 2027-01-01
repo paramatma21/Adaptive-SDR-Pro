@@ -36,6 +36,56 @@ class LiveReceiverFeedback:
             raise ValueError("packet error rate must be in [0, 1]")
 
 
+class MacReceiverFeedbackProvider:
+    """Build fresh link feedback from a session-bound MAC report and RX counters.
+
+    The metrics callback must return BER, packet_error_rate and measured_ns
+    from the receiver's actual counters. If either source is missing or stale,
+    this provider returns None and cognitive decisions remain disabled.
+    """
+
+    def __init__(self, feedback_endpoint, metrics_provider: Callable[[], dict | None],
+                 *, maximum_age_ns: int = 1_000_000_000) -> None:
+        from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint
+        if not isinstance(feedback_endpoint, ChannelFeedbackEndpoint):
+            raise ValueError("feedback_endpoint must be a session-bound ChannelFeedbackEndpoint")
+        if not callable(metrics_provider):
+            raise ValueError("metrics_provider must be callable")
+        if type(maximum_age_ns) is not int or maximum_age_ns <= 0:
+            raise ValueError("maximum_age_ns must be positive")
+        self.endpoint = feedback_endpoint
+        self.metrics_provider = metrics_provider
+        self.maximum_age_ns = maximum_age_ns
+
+    def __call__(self) -> LiveReceiverFeedback | None:
+        now_ns = time.monotonic_ns()
+        received = self.endpoint.latest(now_ns)
+        if received is None:
+            return None
+        report_age_ns = received.age_ns(now_ns)
+        if report_age_ns < 0 or report_age_ns > self.maximum_age_ns:
+            return None
+        metrics = self.metrics_provider()
+        if not isinstance(metrics, dict):
+            return None
+        if not {"ber", "packet_error_rate", "measured_ns"}.issubset(metrics):
+            return None
+        measured_ns = metrics["measured_ns"]
+        if type(measured_ns) is not int or measured_ns < 0 or measured_ns > now_ns:
+            return None
+        metrics_age_ns = now_ns - measured_ns
+        if metrics_age_ns > self.maximum_age_ns:
+            return None
+        quality = received.report.quality
+        snr_db = quality.snr_db if quality.snr_db is not None else quality.sinr_db
+        feedback = TransmissionFeedback(
+            snr_db=float(snr_db),
+            packet_error_rate=float(metrics["packet_error_rate"]),
+        )
+        measured_at_s = time.time() - max(report_age_ns, metrics_age_ns) / 1_000_000_000
+        return LiveReceiverFeedback(feedback, measured_at_s)
+
+
 @dataclass(frozen=True, slots=True)
 class CognitiveDecisionSnapshot:
     decision: CognitiveRadioDecision
