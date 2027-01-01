@@ -76,7 +76,8 @@ class SpectrumScanService:
         self.capture = capture
         self.monitor = monitor or SpectrumMonitor()
         self.fft_size = fft_size
-        self._rows: deque[SpectrumScanRow] = deque(maxlen=waterfall_depth)
+        self._waterfall_depth = waterfall_depth
+        self._rows: deque[SpectrumScanRow] = deque(maxlen=waterfall_depth * len(frequencies))
         self._selected: float | None = None
         self._lock = RLock()
 
