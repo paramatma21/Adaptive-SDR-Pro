@@ -378,15 +378,33 @@ class UnifiedDesktopApplication:
     def _build_communication(self) -> None:
         card = self._card(self.content, "Modulation configuration")
         card.grid(row=0, column=0, sticky="ew", padx=6, pady=6)
-        self.modulation_choice = ttk.Combobox(card, state="readonly",
-                                               values=("BPSK", "QPSK", "16QAM"), width=14)
+        live_adaptive = self.services.mac is not None
+        self.modulation_choice = ttk.Combobox(
+            card, state="disabled" if live_adaptive else "readonly",
+            values=("BPSK", "QPSK", "16QAM"), width=14,
+        )
         self.modulation_choice.set(self.services.modulation.snapshot.modulation)
         self.modulation_choice.pack(side="left", padx=5)
-        self.mode_choice = ttk.Combobox(card, state="readonly",
-                                        values=("manual", "feedback_adaptive"), width=22)
-        self.mode_choice.set(self.services.modulation.snapshot.selection_mode)
+        self.mode_choice = ttk.Combobox(
+            card, state="disabled" if live_adaptive else "readonly",
+            values=("feedback_adaptive",) if live_adaptive else ("manual", "feedback_adaptive"),
+            width=22,
+        )
+        self.mode_choice.set(
+            "feedback_adaptive" if live_adaptive
+            else self.services.modulation.snapshot.selection_mode
+        )
         self.mode_choice.pack(side="left", padx=5)
-        ttk.Button(card, text="Apply", command=self._apply_modulation).pack(side="left", padx=5)
+        ttk.Button(
+            card, text="Apply", command=self._apply_modulation,
+            state="disabled" if live_adaptive else "normal",
+        ).pack(side="left", padx=5)
+        if live_adaptive:
+            ttk.Label(
+                card,
+                text="Live MAC selects modulation from fresh peer feedback; BPSK is the safe fallback.",
+                wraplength=650,
+            ).pack(side="left", padx=8)
         ttk.Label(self.content, textvariable=self._modulation_status).grid(
             row=1, column=0, sticky="w", padx=8, pady=5)
         ai = self._card(self.content, "AI feedback controller")
@@ -895,8 +913,13 @@ class UnifiedDesktopApplication:
 
     def _apply_modulation(self):
         try:
+            if self.services.mac is not None:
+                raise RuntimeError(
+                    "The active MAC already owns feedback-gated modulation selection; "
+                    "manual profile changes are disabled while the peer link is active."
+                )
             if self.mode_choice.get() == "feedback_adaptive" and self.services.ai is None:
-                raise RuntimeError("feedback-adaptive mode requires the live AdvancedAIMacRuntime adapter")
+                raise RuntimeError("feedback-adaptive mode requires an active receiver-feedback service")
             state = self.services.modulation.configure(
                 modulation=self.modulation_choice.get(),
                 selection_mode=self.mode_choice.get())
@@ -1144,10 +1167,14 @@ class UnifiedDesktopApplication:
                     self._modulation_status.set(
                         "AI: awaiting fresh receiver feedback · robust BPSK fallback"
                     )
+                    if hasattr(self, "modulation_choice"):
+                        self.modulation_choice.set("BPSK")
                 else:
                     self._modulation_status.set(
                         f"AI selected: {snapshot.selected_modulation}/{snapshot.selected_coding}"
                     )
+                    if hasattr(self, "modulation_choice"):
+                        self.modulation_choice.set(snapshot.selected_modulation)
         except Exception as exc:
             self._ai_text.set(f"AI status unavailable: {type(exc).__name__}: {exc}")
 
