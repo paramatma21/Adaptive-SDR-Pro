@@ -2,23 +2,31 @@
 
 ## Cross-service acceptance coverage
 
-Added `tests/test_desktop_integration.py` to validate interactions across the
-desktop service boundaries without requiring UHD hardware:
+The unified application now composes the selected UHD radio session with the
+live MAC/TDD runtime after explicit peer setup. The default launcher remains
+hardware-safe: it discovers devices but does not open a radio until the user
+selects and connects one.
 
-- UHD discovery results flow into the radio connection and desktop session
-  coordinator; duplicate serials are removed.
-- A confirmed radio session receives a unique session ID, starts and stops an
-  explicit RX stream, and closes registered session resources before the radio.
-- Structured application logs retain the active session ID and subsystem.
-- Feedback-adaptive modulation rejects an unaccepted receiver report and only
-  applies a modulation choice when feedback is accepted.
-- A radio-open failure never publishes a connected desktop session or session ID.
+Software acceptance coverage includes:
+- Dynamic UHD device discovery, radio connection, session ownership and
+  ordered shutdown without fixed device serial assumptions.
+- Live MAC queue/ARQ integration, receiver-feedback-gated compact ACM,
+  bidirectional reliable file delivery and fail-closed feedback handling.
+- Secure TDD MAC/PHY encryption in both directions, signed peer identity
+  handshake and directional-key rejection.
+- PTT/Opus voice, H.264 video packetization/playback/keyframe recovery and
+  transfer-service lifecycle using fake MAC/radio/media backends.
+- Multi-frequency spectrum scanning, complete primary-user observation
+  coverage, stale/low-confidence rejection, receiver-derived PER and safe
+  active-radio retune rollback.
+- Phase 17 software profiling, throughput/latency/packet-loss, MIMO/cognitive
+  software checks, stress validation and matched internal ACM baseline
+  comparison.
 
-These are software acceptance tests using an injected fake radio backend. They
-do not validate RF transmission, real-time media over the air, or two-device
-hardware operation. The unified Tkinter interface remains scheduled for final
-GUI integration/refinement after Phase 17, as previously agreed; this milestone
-validates the existing desktop services and their cross-service contracts.
+The GitHub Actions full-suite run is the software regression gate. Tests with
+fake UHD/media devices and software IQ do not prove physical RF transmission,
+shared-clock alignment, actual audio/video quality over RF, or legal spectrum
+availability. Physical hardware validation remains a separate activity.
 
 ## Validation commands
 
