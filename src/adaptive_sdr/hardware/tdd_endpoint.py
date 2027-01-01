@@ -121,6 +121,26 @@ class UhdTddRadioEndpoint:
         )
         return UhdTddTransmission(burst, report, adaptive)
 
+    def send_prepared_packet(self, adaptive) -> UhdTddTransmission:
+        """Transmit the exact burst already leased and prepared by the MAC queue.
+
+        This avoids preparing/reserving the same packet twice, which would
+        otherwise advance the TDD scheduler and send a burst different from
+        the queue's active lease.
+        """
+        burst = getattr(adaptive, "burst", None)
+        if burst is None or not hasattr(burst, "reservation") or not hasattr(burst, "iq"):
+            raise ValueError("expected a prepared adaptive TDD burst")
+        now_ns = self.session.hardware_time_ns()
+        if burst.reservation.start_ns < now_ns + self.minimum_lead_ns:
+            raise RuntimeError("prepared TDD reservation no longer has sufficient UHD lead time")
+        report = self.transport.send_burst_at(
+            burst.iq,
+            burst.reservation,
+            device_time_s=burst.reservation.start_ns / 1_000_000_000,
+        )
+        return UhdTddTransmission(burst, report, adaptive)
+
     def receive_peer_slot(self, *, timeout: float = 0.1) -> UhdTddReception:
         """Schedule a full peer TX-slot capture and pass IQ through the MAC/PHY."""
         now_ns = self.session.hardware_time_ns()
