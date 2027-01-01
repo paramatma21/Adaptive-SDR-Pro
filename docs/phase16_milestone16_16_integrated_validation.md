@@ -39,3 +39,36 @@ The developer reported **110 tests passed** for the Phase 16 focused validation 
 ## Validation result
 
 **PASS — 110 tests passed** (developer-reported Phase 16 focused suite). Complete-project suite result not reported as part of this milestone.
+
+
+## Final GUI integration addendum — 2027-01-01
+
+The unified desktop shell now includes an optional cognitive-radio action on
+the Spectrum and Link page. When a `CognitiveRadioService` is injected, the
+action runs a full scan, requests a decision using timestamped live receiver
+feedback and primary-user observations, and calls the radio owner's retune
+callback only for a selected allow-listed frequency. If required feedback is
+missing/stale or all channels are blocked, it does not switch frequency.
+
+The desktop AI adapter now accepts an optional receiver-feedback provider.
+The provider must supply the actual accepted session-bound `ReceivedQuality`
+report, its monotonic receive time, and measured BER/PER counters. The adapter
+deduplicates report sequence/session pairs before forwarding them to
+`AdvancedAIMacRuntime`. No synthetic feedback is generated.
+
+The GUI polling loop continues to service injected audio capture/playback,
+video capture/encode/playout and file-transfer packet submission services.
+Those adapters must be constructed with the active MAC/PHY pipeline by the
+application composition owner. The default launcher intentionally does not
+open devices or fabricate a communication runtime when no live MAC/PHY
+objects are supplied.
+
+Added tests:
+- `tests/test_desktop_cognitive_radio.py`
+- `tests/test_mac_receiver_feedback_provider.py`
+- expanded `tests/test_desktop_ai.py`
+
+Software integration contracts are implemented; end-to-end physical RF media
+validation remains pending. A real live MAC/PHY runtime must be supplied to
+the composition root before the default desktop launcher can operate as a
+complete two-radio communication endpoint.
