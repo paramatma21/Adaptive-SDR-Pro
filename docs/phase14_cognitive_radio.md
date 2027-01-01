@@ -54,7 +54,7 @@ Sensing, policy, radio actuation and dashboard presentation are separate. The GU
 - `dashboard.py`: thread-safe channel telemetry ingestion and immutable
   dashboard snapshots.
 - `scanning.py`: validated multi-frequency scan allow-list, complete-sweep tracking, per-frequency FFT rows and bounded waterfall history.
-- `decision_service.py`: fresh scan gating, timestamped `LiveReceiverFeedback`, and a `MacReceiverFeedbackProvider` that consumes a session-bound MAC quality report plus measured BER/PER counters.
+- `decision_service.py`: fresh scan gating, timestamped `LiveReceiverFeedback`, and a `MacReceiverFeedbackProvider` that consumes a session-bound MAC quality report plus measured peer ACK/NACK packet-error rate (PER).
 - `desktop/services/cognitive_radio.py`: scan/decision/retune orchestration that fails closed when feedback is missing or stale and constrains retuning to the configured allow-list.
 - `gui/spectrum_monitor.py`: live UHD RX acquisition, sequential multi-frequency tuning, IQ spectrum analysis and Tkinter waterfall presentation.
 - `desktop/application.py`: unified GUI action to scan, select and switch when a live cognitive-radio service is injected.
