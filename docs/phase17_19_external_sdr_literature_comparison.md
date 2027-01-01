@@ -90,7 +90,7 @@ adaptive modulation, secure peer sessions, PTT voice, H.264 file-video
 transfer, file integrity checks, spectrum scanning and fail-closed cognitive
 channel selection.
 
-The latest software CI result is 2,369 passed tests, 197 subtests passed and
+The latest software CI result is 2,372 passed tests, 197 subtests passed and
 43 skipped. The repository also contains a matched in-repository software
 comparison between a fixed robust BPSK/repetition baseline and the trained
 adaptive ACM model using the same simulated workload and channel. That
