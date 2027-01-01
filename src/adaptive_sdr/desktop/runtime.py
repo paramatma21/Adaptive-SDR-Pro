@@ -103,6 +103,31 @@ class DesktopRuntimeBundle:
         return MacCommunicationService(runtime)
 
     @staticmethod
+    def create_video_service(
+        mac_service,
+        *,
+        source,
+        encoder,
+        playback_worker,
+        max_sdu_bytes: int = 4096,
+        max_chunks_per_frame: int = 128,
+    ):
+        """Compose capture/encode/playback with the live H.264 MAC transport."""
+        from adaptive_sdr.desktop.services.mac_video import MacVideoTransport
+        from adaptive_sdr.desktop.services.video import VideoCommunicationService
+
+        transport = MacVideoTransport(
+            mac_service,
+            playback_worker=playback_worker,
+            max_sdu_bytes=max_sdu_bytes,
+            max_chunks_per_frame=max_chunks_per_frame,
+        )
+        service = VideoCommunicationService(
+            source, encoder, transport.transmit_access_unit, playback_worker
+        )
+        return service, transport
+
+    @staticmethod
     def create_video_transport(
         mac_service,
         *,
