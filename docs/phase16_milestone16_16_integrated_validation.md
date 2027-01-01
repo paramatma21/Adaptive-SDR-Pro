@@ -23,7 +23,7 @@ Software acceptance coverage includes:
   software checks, stress validation and matched internal ACM baseline
   comparison.
 
-The GitHub Actions full-suite run is the software regression gate. The latest completed run passed **2,372 tests, 197 subtests, with 43 skipped** (optional native/PyTorch/PyAV dependencies unavailable in the CI image). Tests with
+The GitHub Actions full-suite run is the software regression gate. The latest completed run passed **2,377 tests, 197 subtests, with 43 skipped** (optional native/PyTorch/PyAV dependencies unavailable in the CI image). Tests with
 fake UHD/media devices and software IQ do not prove physical RF transmission,
 shared-clock alignment, actual audio/video quality over RF, or legal spectrum
 availability. Physical hardware validation remains a separate activity.
@@ -42,11 +42,11 @@ Then run the complete project software suite:
 & "$env:USERPROFILE\radioconda\envs\asdr-sdr\python.exe" -m pytest -q -ra -W error
 ```
 
-The developer-reported focused Phase 16 run passed **110 tests**. The latest complete-project CI run passed **2,372 tests, 197 subtests, with 43 skipped**. These results validate software paths with fake devices; they do not establish RF/hardware qualification.
+The developer-reported focused Phase 16 run passed **110 tests**. The latest complete-project CI run passed **2,377 tests, 197 subtests, with 43 skipped**. These results validate software paths with fake devices; they do not establish RF/hardware qualification.
 
 ## Validation result
 
-**PASS — 110 focused Phase 16 tests; 2,372 full-suite tests and 197 subtests passed, with 43 skipped.** Physical RF validation remains pending.
+**PASS — 110 focused Phase 16 tests; 2,377 full-suite tests and 197 subtests passed, with 43 skipped.** Physical RF validation remains pending.
 
 
 ## Final GUI integration addendum — 2027-01-01
