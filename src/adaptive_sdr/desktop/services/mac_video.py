@@ -37,7 +37,7 @@ class MacVideoTransport:
         mac: MacCommunicationService,
         *,
         playback_worker=None,
-        max_sdu_bytes: int = 1024,
+        max_sdu_bytes: int = 4096,
         max_chunks_per_frame: int = 128,
         receive_queue_limit: int = 64,
     ) -> None:
