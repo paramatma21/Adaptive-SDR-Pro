@@ -801,7 +801,8 @@ class UnifiedDesktopApplication:
                     self._record("MAC peer association and security setup completed", subsystem="mac")
                 except Exception as exc:
                     try:
-                        mac_payload.close()
+                        failed_service = mac_payload[0] if isinstance(mac_payload, tuple) else mac_payload
+                        failed_service.close()
                     except Exception:
                         pass
                     self._record("Peer runtime composition failed", "ERROR", "mac", exc)
