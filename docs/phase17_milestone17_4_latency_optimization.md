@@ -20,7 +20,7 @@ also pass before this milestone can be marked PASS.
 
 ## Validation
 
-Pending developer run on Laptop 1:
+**PASS — Laptop 1 software validation:** 12 tests passed in 13.76 seconds across latency, integrated MAC simulation, and packet-loss regression tests. The optimized 0.5 ms guard retained exact delivery and met the p95 latency comparison. The integrated TDD timing assertion uses the same 10 ms/10 ms/0.5 ms schedule as the simulation.
 
 ```powershell
 git pull origin develop
