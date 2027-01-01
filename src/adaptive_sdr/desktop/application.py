@@ -24,6 +24,7 @@ from adaptive_sdr.desktop.services import (
     DesktopSessionService,
     FileDataTransferService,
     ModulationConfigService,
+    MacCommunicationService,
     PacketStatisticsService,
     RadioConnectionService,
     SpectrumDashboardService,
@@ -93,10 +94,11 @@ class DesktopServices:
     transfer: FileDataTransferService | None = None
     submit_transfer_packets: Callable | None = None
     cognitive_radio: CognitiveRadioService | None = None
+    mac: MacCommunicationService | None = None
 
     @classmethod
     def create(cls, *, radio_service=None, ai_runtime=None, ai_feedback_provider=None, audio=None, video=None, transfer=None,
-               submit_transfer_packets=None, cognitive_radio=None) -> "DesktopServices":
+               submit_transfer_packets=None, cognitive_radio=None, mac=None) -> "DesktopServices":
         radio = radio_service or RadioConnectionService()
         return cls(
             devices=DeviceDiscoveryService(),
@@ -114,10 +116,16 @@ class DesktopServices:
             transfer=transfer,
             submit_transfer_packets=submit_transfer_packets,
             cognitive_radio=cognitive_radio,
+            mac=mac,
         )
 
     def close(self) -> None:
         errors = []
+        if self.mac is not None:
+            try:
+                self.mac.close()
+            except Exception as exc:
+                errors.append(exc)
         try:
             self.sessions.close()
         except Exception as exc:
