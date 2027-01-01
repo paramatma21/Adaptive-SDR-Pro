@@ -35,4 +35,4 @@ Run on the development laptop:
 python -m pytest -v tests/test_desktop_sessions.py
 ```
 
-**Status:** implementation committed; developer test run pending.
+**Status:** PASS — developer reported **11 tests passed** for `tests/test_desktop_sessions.py`.
