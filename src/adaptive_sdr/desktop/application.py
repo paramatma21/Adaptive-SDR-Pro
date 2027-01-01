@@ -1085,7 +1085,7 @@ class UnifiedDesktopApplication:
                     f"{'none' if selected is None else f'{selected / 1e6:.3f} MHz'}."
                 )
                 lines.append("No frequency switch was performed by this scan.")
-                self._monitor_text.set("\\n".join(lines))
+                self._monitor_text.set("\n".join(lines))
                 self._record("Multi-frequency spectrum scan completed", subsystem="spectrum")
             else:
                 self._monitor_text.set(f"Spectrum scan failed: {scan_payload}")
