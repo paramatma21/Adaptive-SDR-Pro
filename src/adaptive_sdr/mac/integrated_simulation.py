@@ -67,7 +67,8 @@ class SimulationConfig:
     erase_first_reliable: tuple[int,...]=(11,22)
     erase_first_bitmap: tuple[int,...]=(22,)
     erase_first_reliable_attempts: int=1
-    tdd_slot_ns: int=5_000_000
+    tdd_slot_ns: int=10_000_000
+    tdd_guard_ns: int=500_000
 
     def __post_init__(self):
         _uint(self.seed,UINT64_MAX,'simulation seed')
@@ -89,6 +90,8 @@ class SimulationConfig:
             raise ValueError('reliable erasure attempts must be in 1..4')
         if type(self.tdd_slot_ns) is not int or not 2_000_000 <= self.tdd_slot_ns <= 20_000_000:
             raise ValueError('TDD slot duration must be in 2..20 ms')
+        if type(self.tdd_guard_ns) is not int or not 100_000 <= self.tdd_guard_ns <= 1_000_000:
+            raise ValueError('TDD guard duration must be in 0.1..1 ms')
 
 
 def default_messages():
@@ -208,7 +211,7 @@ class _Node:
 class _Link:
     def __init__(self,config,model):
         self.config=config; self.model=model
-        self.plan=TddPlan(TddConfig(config.tdd_slot_ns,config.tdd_slot_ns,1_000_000))
+        self.plan=TddPlan(TddConfig(config.tdd_slot_ns,config.tdd_slot_ns,config.tdd_guard_ns))
         self.connections={addr:ConnectionEndpoint(addr,other,role,MacLimits(max_pdu_bytes=MTU),
                                                     nonce_factory=lambda addr=addr:100+addr)
                           for addr,other,role in ((11,22,ConnectionRole.INITIATOR),(22,11,ConnectionRole.RESPONDER))}
@@ -381,7 +384,7 @@ def run_simulation(model,messages=None,config=None):
             'model_exercised':model_exercised,'default_workload_checks':default_checks,
             'erasures':sorted([list(x) for x in link.erased]),
             'reliable_erasure_attempts':c.erase_first_reliable_attempts,
-            'tdd_slot_ns':c.tdd_slot_ns,
+            'tdd_slot_ns':c.tdd_slot_ns,'tdd_guard_ns':c.tdd_guard_ns,
             'burst_counts':dict(Counter(row['status'] for row in link.trace)),
             'traffic_counts':dict(Counter(row['kind'] for row in link.trace)),
             'nodes':stats,'deliveries':rows,'trace':link.trace}
