@@ -4,6 +4,7 @@ import time
 from adaptive_sdr.spectrum import (
     CognitiveDecisionService, PrimaryUserObservation, PrimaryUserProtectionPolicy,
     LiveReceiverFeedback, TransmissionFeedback, TransmissionLimits, SpectrumScanService,
+    MacArqMetricsProvider, MacReceiverFeedbackProvider,
 )
 
 
@@ -62,3 +63,48 @@ def test_cognitive_decision_blocks_missing_primary_user_observation():
     assert snapshot is not None
     assert snapshot.decision.selected_frequency_hz is None
     assert snapshot.decision.blocked_frequencies_hz == (915e6,)
+
+
+
+def test_mac_arq_metrics_provider_uses_hardware_clock_and_actual_peer_feedback():
+    class Node:
+        def __init__(self):
+            self.observed_time = None
+
+        def receiver_metrics(self, now_ns):
+            self.observed_time = now_ns
+            return {"packet_error_rate": 0.125, "measured_ns": now_ns - 10, "sample_count": 8}
+
+    node = Node()
+    provider = MacArqMetricsProvider(node, lambda: 900)
+    metrics = provider()
+
+    assert node.observed_time == 900
+    assert metrics == {
+        "packet_error_rate": 0.125,
+        "measured_ns": 890,
+        "sample_count": 8,
+    }
+
+
+def test_mac_receiver_feedback_provider_does_not_require_fabricated_ber():
+    from adaptive_sdr.mac.channel_feedback import ChannelFeedbackEndpoint
+    from adaptive_sdr.mac.connection import ConnectionEndpoint, ConnectionRole
+
+    initiator = ConnectionEndpoint(11, 22, ConnectionRole.INITIATOR, nonce_factory=lambda: 11)
+    responder = ConnectionEndpoint(22, 11, ConnectionRole.RESPONDER, nonce_factory=lambda: 22)
+    request = initiator.start(0)
+    response = responder.on_packet(request, 1)
+    confirm = initiator.on_packet(response, 2)
+    ready = responder.on_packet(confirm, 3)
+    initiator.on_packet(ready, 4)
+
+    endpoint = ChannelFeedbackEndpoint(initiator)
+    provider = MacReceiverFeedbackProvider(
+        endpoint,
+        lambda: {"packet_error_rate": 0.02, "measured_ns": 1000},
+        clock_ns=lambda: 1000,
+    )
+
+    # No accepted peer quality report means no decision, even with PER counters.
+    assert provider() is None
