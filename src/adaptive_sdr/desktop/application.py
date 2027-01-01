@@ -95,9 +95,9 @@ class DesktopServices:
     cognitive_radio: CognitiveRadioService | None = None
 
     @classmethod
-    def create(cls, *, ai_runtime=None, ai_feedback_provider=None, audio=None, video=None, transfer=None,
+    def create(cls, *, radio_service=None, ai_runtime=None, ai_feedback_provider=None, audio=None, video=None, transfer=None,
                submit_transfer_packets=None, cognitive_radio=None) -> "DesktopServices":
-        radio = RadioConnectionService()
+        radio = radio_service or RadioConnectionService()
         return cls(
             devices=DeviceDiscoveryService(),
             radio=radio,
