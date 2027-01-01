@@ -77,6 +77,14 @@ class MacVideoTransport:
         self._closed = False
         self.mac.add_delivery_handler(self._on_delivery)
 
+    def set_keyframe_request_handler(self, callback) -> None:
+        if callback is not None and not callable(callback):
+            raise ValueError("keyframe request handler must be callable")
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("MAC video transport is closed")
+            self._on_keyframe_request = callback
+
     def transmit_access_unit(self, frame) -> bool:
         """Packetize one H.264 access unit and submit its SDUs as best effort."""
         with self._lock:
