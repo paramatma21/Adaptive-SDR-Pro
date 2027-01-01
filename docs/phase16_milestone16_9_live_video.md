@@ -19,4 +19,6 @@ The service does not open an SDR, send IQ, bypass MAC admission, invent a receiv
 
 Focused tests cover explicit lifecycle, manual capture/encode/transmit delegation, empty capture, receive indication delegation, UI-thread frame handoff, startup rollback, invalid source rejection, idempotent cleanup, and inactive-operation rejection.
 
-**Status:** implementation and tests committed; local test execution is pending.
+**Validation:** the developer ran `pytest -v tests/test_desktop_video.py` on Windows with Python 3.12; **9 passed in 4.06s**.
+
+**Status:** implementation and focused software tests PASS.
