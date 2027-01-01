@@ -1259,6 +1259,7 @@ class UnifiedDesktopApplication:
                     except Exception as exc:
                         self._record("Video preview rendering failed", "WARNING", "video", exc)
             except Exception as exc:
+                self._video_active = False
                 self._record("Video processing failed", "ERROR", "video", exc)
         if self._log_text is not None:
             self._refresh_logs()
