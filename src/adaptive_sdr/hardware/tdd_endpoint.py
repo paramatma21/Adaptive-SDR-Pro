@@ -69,10 +69,13 @@ class UhdTddRadioEndpoint:
         """
         backend = session.backend
         configure = getattr(backend, "configure_external_timebase", None)
+        wait_lock = getattr(backend, "wait_for_external_reference", None)
         reset = getattr(backend, "set_time_next_pps", None)
-        if not callable(configure) or not callable(reset):
+        if not callable(configure) or not callable(wait_lock) or not callable(reset):
             raise NotImplementedError("backend does not support external 10 MHz/PPS timebase setup")
         configure()
+        if not wait_lock(timeout=5.0):
+            raise RuntimeError("external 10 MHz reference is not locked; timed TDD is disabled")
         reset(0.0)
 
     def send_packet(self, packet, *, phy_sequence: int, modulation: str, coding: str) -> UhdTddTransmission:
