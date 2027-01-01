@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from threading import RLock
+from threading import Event, RLock, Thread
+import time
 from typing import Callable
 
 from adaptive_sdr.multimedia.architecture import EncodedFrame, MediaCodec, MediaKind, RGB24Frame
@@ -66,14 +67,23 @@ class VideoCommunicationService:
         self._received = self._displayed = self._empty = self._errors = 0
         self._last_error = None
         self._lock = RLock()
+        self._tx_stop = Event()
+        self._tx_worker: Thread | None = None
 
     def _record_error(self, exc):
         self._errors += 1
         self._last_error = f"{type(exc).__name__}: {exc}"
 
-    def start(self, *, source_background=True, playback_background=True):
+    @property
+    def background_transmit_active(self) -> bool:
+        worker = self._tx_worker
+        return worker is not None and worker.is_alive()
+
+    def start(self, *, source_background=True, playback_background=True,
+              transmit_background=False):
         """Explicitly start capture and receive playout; roll back on failure."""
-        if type(source_background) is not bool or type(playback_background) is not bool:
+        if (type(source_background) is not bool or type(playback_background) is not bool
+                or type(transmit_background) is not bool):
             raise ValueError("background options must be boolean")
         with self._lock:
             if self._closed or self._active:
@@ -85,6 +95,14 @@ class VideoCommunicationService:
                 self.source.start(background=source_background)
                 self._source_background = source_background
                 self._active = True
+                self._tx_stop.clear()
+                if transmit_background:
+                    self._tx_worker = Thread(
+                        target=self._run_transmit_background,
+                        name="asdr-video-tx",
+                        daemon=True,
+                    )
+                    self._tx_worker.start()
                 return self.snapshot()
             except Exception as exc:
                 self._record_error(exc)
@@ -102,6 +120,32 @@ class VideoCommunicationService:
                     pass
                 self._closed = True
                 raise
+
+    def _run_transmit_background(self):
+        period_ns = getattr(self.encoder.config, "duration_ns", 66_666_667)
+        period_s = max(0.001, min(0.2, period_ns / 1_000_000_000))
+        while not self._tx_stop.is_set():
+            started = time.monotonic()
+            try:
+                self.transmit_once()
+            except Exception:
+                self._tx_stop.set()
+                break
+            remaining = period_s - (time.monotonic() - started)
+            if remaining > 0:
+                self._tx_stop.wait(remaining)
+        with self._lock:
+            if not self._closed:
+                self._active = False
+
+    def request_keyframe(self):
+        """Serialize peer IDR requests with the H.264 encoder."""
+        with self._lock:
+            self._require_active()
+            request = getattr(self.encoder, "request_keyframe", None)
+            if not callable(request):
+                raise RuntimeError("H.264 encoder does not support keyframe requests")
+            return request()
 
     def _require_active(self):
         if not self._active or self._closed:
@@ -182,7 +226,16 @@ class VideoCommunicationService:
             )
 
     def close(self):
-        """Stop capture, codec and receive/playout resources; safe to repeat."""
+        """Stop the transmit worker, capture, codec and receive/playout resources."""
+        with self._lock:
+            if self._closed:
+                return
+            self._tx_stop.set()
+            worker = self._tx_worker
+        if worker is not None:
+            worker.join(timeout=3.0)
+            if worker.is_alive():
+                raise RuntimeError("video transmit worker did not stop")
         with self._lock:
             if self._closed:
                 return
