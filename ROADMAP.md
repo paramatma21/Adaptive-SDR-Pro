@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestone 17.1 profiler implemented; focused test and baseline run pending; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -56,6 +56,14 @@ the BER predictor has not been calibrated against RF measurements. No USRP
 or over-the-air hardware validation was performed; that remains deferred
 until the software roadmap is complete. See
 [Phase 11 validation](docs/phase11_advanced_ai_controller.md).
+
+## Phase 17 — Performance Optimization, Hardware and Research Validation
+
+### 17.1 End-to-end system performance profiling
+
+Implemented `adaptive_sdr.multimedia.profiling.profile_callable` and `scripts/profile_end_to_end.py`. The profiler captures end-to-end wall time, process CPU time, CPU-to-wall ratio, Python-traced current/peak memory, and cumulative function-level costs around the existing software multimedia benchmark. The benchmark covers simulated bidirectional MAC/OFDM/TDD transport and separate in-memory native Opus/H.264 checks. It does not open media capture devices or USRPs. Focused test execution and an initial baseline report are pending. See [Phase 17.1 profiling](docs/phase17_milestone17_1_end_to_end_profiling.md).
+
+The remaining Phase 17 milestones are pending. Software optimization and research measurements must remain distinct from the later two-USRP over-the-air validation; simulated results must not be reported as RF performance.
 
 ## Phase 16 — Unified Desktop Application
 
