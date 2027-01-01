@@ -139,15 +139,14 @@ def run():
         def refresh_devices(self):
             try:
                 found = discover()
-                serials = []
+                devices = []
                 for address in found:
                     match = re.search(r"(?:^|[, ])serial=([^, ]+)", address)
-                    if match:
-                        serials.append(match.group(1))
-                self.devices["values"] = serials
-                if serials and self.serial.get() not in serials:
-                    self.serial.set(serials[0])
-                self.status.set(f"Detected {len(serials)} UHD device(s)")
+                    devices.append(match.group(1) if match else address)
+                self.devices["values"] = devices
+                if len(devices) == 1 and self.serial.get() not in devices:
+                    self.serial.set(devices[0])
+                self.status.set(f"Detected {len(devices)} UHD device(s)")
             except Exception as exc:
                 self.status.set(f"Device discovery unavailable: {exc}")
 
@@ -161,8 +160,8 @@ def run():
                 rate = float(self.rate.get()) * 1e6
                 gain = float(self.gain.get())
                 noise = float(self.noise.get())
-                if not serial or min(frequency, rate, noise) <= 0:
-                    raise ValueError("Select a device and enter positive frequency, rate and calibrated noise power")
+                if min(frequency, rate, noise) <= 0:
+                    raise ValueError("Enter positive frequency, rate and calibrated noise power. If only one UHD device is connected, serial may be left blank.")
                 if not all(math.isfinite(v) for v in (frequency, rate, gain, noise)):
                     raise ValueError("All radio settings must be finite")
             except ValueError as exc:
