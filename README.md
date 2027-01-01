@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.7 software validation **PASS**; Phase 17.8 AI inference optimization implemented; validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -157,4 +157,4 @@ The TX StreamPump now uses a fixed pool of channel-major complex64 blocks instea
 
 ## Phase 17.8 — AI inference optimization
 
-Optimized the existing receiver-feedback-driven `AdvancedAIController` decision path to reduce temporary allocations in SNR prediction, weighted packet-loss prediction, confidence calculation and modulation candidate selection. Feedback freshness/sequence checks, prediction thresholds, confidence gating, modulation/coding policy and robust BPSK fallback are preserved. **Validation pending:** run the new Phase 17.8 regression tests and the 16,000-decision fresh-feedback benchmark. This is software-only optimization, not RF/USRP performance validation. See [Phase 17.8 AI inference optimization](docs/phase17_milestone17_8_ai_inference_optimization.md).
+Optimized the existing receiver-feedback-driven `AdvancedAIController` decision path to reduce temporary allocations in SNR prediction, weighted packet-loss prediction, confidence calculation and modulation candidate selection. Feedback freshness/sequence checks, prediction thresholds, confidence gating, modulation/coding policy and robust BPSK fallback are preserved. **Validation PASS:** 25 tests passed in 7.28s. The 16,000-decision fresh-feedback benchmark measured 0.01770 ms median, 0.02620 ms p95 and 53,358.25 decisions/second, versus the baseline 0.02340 ms, 0.04930 ms and 35,024.91 decisions/second (24.4% lower median latency, 46.9% lower p95 and 52.3% higher throughput). This is software-only optimization, not RF/USRP performance validation. See [Phase 17.8 AI inference optimization](docs/phase17_milestone17_8_ai_inference_optimization.md).
