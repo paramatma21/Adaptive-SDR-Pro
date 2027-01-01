@@ -106,6 +106,49 @@ class RadioConnectionService:
             )
             return actual
 
+    def capture_spectrum(
+        self, frequency_hz: float, *, sample_count: int = 4096,
+        timeout: float = 0.1,
+    ):
+        """Capture IQ at one scan frequency and restore the configured link channel."""
+        if type(sample_count) is not int or sample_count < 256:
+            raise ValueError("sample_count must be an integer >= 256")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout <= 0):
+            raise ValueError("timeout must be positive and finite")
+        with self._lock:
+            session = self._require_session()
+            if self._tx_active or self._rx_active:
+                raise RuntimeError("stop the active communication stream before spectrum scanning")
+            original_frequency = session.config.frequency_hz
+            samples = None
+            primary_error = None
+            try:
+                self.retune(frequency_hz)
+                session.start_rx()
+                self._rx_active = True
+                samples = session.receive(sample_count, timeout=float(timeout))[0].copy()
+            except Exception as exc:
+                primary_error = exc
+            finally:
+                if self._rx_active:
+                    try:
+                        session.stop_rx()
+                    except Exception as exc:
+                        primary_error = primary_error or exc
+                    finally:
+                        self._rx_active = False
+                try:
+                    if session.is_open and session.config.frequency_hz != original_frequency:
+                        self.retune(original_frequency)
+                except Exception as exc:
+                    primary_error = RuntimeError(
+                        f"spectrum capture failed to restore the link frequency: {exc}"
+                    )
+            if primary_error is not None:
+                raise primary_error
+            return samples
+
     def start_tx(self) -> None:
         with self._lock:
             session = self._require_session()
