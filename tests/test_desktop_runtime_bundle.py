@@ -1,0 +1,44 @@
+from adaptive_sdr.desktop.runtime import DesktopRuntimeBundle
+
+
+class FakeRuntime:
+    def update_receiver_feedback(self, received, **kwargs):
+        return True
+
+    def snapshot(self):
+        return {}
+
+    def close(self):
+        pass
+
+
+class FakeService:
+    def __init__(self):
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+
+
+def test_desktop_runtime_bundle_composes_optional_services_without_opening_hardware():
+    audio = FakeService()
+    video = FakeService()
+    transfer = FakeService()
+    bundle = DesktopRuntimeBundle(
+        ai_runtime=FakeRuntime(),
+        ai_feedback_provider=lambda: None,
+        audio_service=audio,
+        video_service=video,
+        transfer_service=transfer,
+        submit_transfer_packets=lambda packets: len(packets),
+    )
+
+    services = bundle.build_services()
+
+    assert services.ai is not None
+    assert services.audio is audio
+    assert services.video is video
+    assert services.transfer is transfer
+    assert services.submit_transfer_packets(()) == 0
+    services.close()
+    assert audio.closed and video.closed and transfer.closed
