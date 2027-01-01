@@ -98,6 +98,27 @@ class AutomaticSync:
                 score, index, cfo = best
                 selected.append(Synchronization(index, float(cfo), min(float(score), 1.0)))
 
+        # Repeated-half acquisition is the fast path. Some repeated training
+        # probes produce a plateau whose strongest peak is not retained by
+        # peak-distance suppression; use the exact matched-filter detector as
+        # a bounded fallback when the fast path cannot produce a valid frame.
+        if not selected:
+            for frame in self.detector.detect(x):
+                index = frame.index
+                start = index + self.cp_length
+                repeated = x[start:start + self.fft_size]
+                if len(repeated) != self.fft_size:
+                    continue
+                try:
+                    cfo = estimate_cfo(repeated, half, self.sample_rate)
+                except ValueError:
+                    continue
+                segment = correct_cfo(x[index:index + len(ref)], cfo, self.sample_rate)
+                denominator = np.linalg.norm(segment) * np.linalg.norm(ref)
+                score = float(abs(np.vdot(ref, segment)) / denominator) if denominator else 0.0
+                if score >= self.detector.threshold:
+                    selected.append(Synchronization(index, float(cfo), min(float(score), 1.0)))
+
         # Keep one strongest result per frame when nearby correlation peaks
         # describe the same training sequence.
         unique = []
