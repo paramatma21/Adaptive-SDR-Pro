@@ -1,74 +1,67 @@
-# Phase 17.10 — Two-USRP B210 hardware integration
+# Phase 17.10 — Two-USRP UHD device integration
 
-## Integration model
+## Device selection
 
-The intended deployment is one USRP B210 attached to each laptop. Each
-application process opens and controls only its local B210. Both laptops use
-the same pair profile, with the local serial selecting which endpoint is
-opened. The peer serial and complementary RF settings are validated locally;
-the service does not try to access the remote computer or its USB device.
+The integration is not tied to specific hardware serial numbers. Endpoint serials are optional profile constraints. When omitted, the local process discovers UHD devices and binds the selected endpoint role to the serial returned by UHD at runtime.
 
-Implemented:
+- Endpoint A and Endpoint B are logical roles, not fixed laptops or fixed physical serial numbers.
+- Any compatible UHD USRP can be selected, provided it supports the requested frequency range, sample rate, channel indices and TX/RX capabilities.
+- If exactly one device is discovered on a host, it can be selected without supplying a serial. If multiple devices are discovered, select the local serial explicitly.
+- An optional configured serial pins an endpoint to that device; it is not a hardcoded default.
+- Each host process opens and controls only its own local USRP. The remote endpoint is represented by its complementary profile and is not accessed over USB or remotely controlled.
 
-- `B210EndpointProfile`: explicit endpoint label, unique device serial and
-  `RadioConfig`.
-- `TwoB210LinkProfile`: validates distinct serials, matching channel mapping,
-  endpoint A TX ↔ endpoint B RX frequency/rate, and endpoint B TX ↔ endpoint A
-  RX frequency/rate.
-- `TwoB210LinkService`: discovers the configured local serial, opens one
-  local `RadioSession`, supports explicit TX or RX TDD operation, exposes UHD
-  readback, and closes the session safely.
-- `scripts/b210_pair_preflight.py`: opens/configures one local B210 and prints
-  actual UHD readback. It never starts a TX/RX stream and reports zero samples
-  transmitted.
-- Software tests use injected fake radios; no hardware is required for them.
+The existing class names retain the B210 label for API compatibility, but device discovery and endpoint selection use UHD serials dynamically and do not assume a particular B210 serial number.
 
-## Safety and synchronization boundary
+## RF profile validation
 
-Opening the endpoint configures UHD TX/RX settings but does not start a stream
-or transmit samples. TX and RX are mutually exclusive in this service (TDD).
-The profile validates matching tuning and sample rates, but does not create a
-shared reference clock, PPS timing, phase coherence, or RF calibration between
-independent B210s. Those require the appropriate physical reference wiring and
-subsequent hardware validation.
+`TwoB210LinkProfile` validates:
+
+- Distinct endpoint serials when both are explicitly configured.
+- Matching channel mappings.
+- Endpoint A TX frequency/rate against endpoint B RX frequency/rate.
+- Endpoint B TX frequency/rate against endpoint A RX frequency/rate.
+
+Both endpoints must use compatible radio capabilities and the same agreed frequency/sample-rate plan. The service does not choose legal frequencies or guarantee that a selected USRP supports every requested setting; UHD readback and applicable local spectrum rules still matter.
+
+## Runtime and safety boundary
+
+`TwoB210LinkService.open_local(serial=None, endpoint="A")` discovers and opens one local UHD USRP. For an unpinned profile, omit the serial to select the only discovered device, or pass the local serial if multiple devices are connected. The endpoint role identifies whether the host is Endpoint A or B.
+
+Opening configures UHD but never starts a TX/RX stream. TX and RX are mutually exclusive in this service (TDD). The service exposes device readback and idempotent cleanup.
+
+This profile does not create a shared reference clock, PPS timing, phase coherence, or RF calibration between independent devices. Those require appropriate physical reference wiring and later hardware validation.
 
 ## Software validation
 
-Run on Laptop 1 from the repository root:
+Run on the development laptop from the repository root:
 
 ```powershell
 git pull origin develop
 & "$env:USERPROFILE\radioconda\Scripts\conda.exe" run -n asdr-sdr python -m pytest -q tests/test_b210_link.py tests/test_mimo_radio_phy.py tests/test_desktop_radio.py
 ```
 
-## Local B210 preflight
+The tests use fake UHD devices and do not require physical USRPs.
 
-After software tests pass, run the preflight separately on each laptop with
-both serials and the same four frequency values. The example below uses two
-directional center frequencies (A TX = B RX = 2450 MHz; B TX = A RX = 2460
-MHz), 1 MS/s, and channels 0 and 1. It does not transmit.
+## Optional non-transmitting device preflight
 
-Laptop 1 (local endpoint A):
+When compatible USRPs are available, the following command opens and reads back the local device but does not start a stream. Run it separately on each host, selecting the correct logical endpoint role.
 
-```powershell
-& "$env:USERPROFILE\radioconda\Scripts\conda.exe" run -n asdr-sdr python scripts/b210_pair_preflight.py --endpoint-a-serial 36C3FB3 --endpoint-b-serial 36C3FE5 --local-serial 36C3FB3 --a-rx-mhz 2460 --a-tx-mhz 2450 --b-rx-mhz 2450 --b-tx-mhz 2460 --sample-rate-msps 1 --channels 0,1
-```
-
-Laptop 2 (local endpoint B), after obtaining the same repository revision and
-using its installed UHD-enabled Python environment:
+Endpoint A:
 
 ```powershell
-python scripts/b210_pair_preflight.py --endpoint-a-serial 36C3FB3 --endpoint-b-serial 36C3FE5 --local-serial 36C3FE5 --a-rx-mhz 2460 --a-tx-mhz 2450 --b-rx-mhz 2450 --b-tx-mhz 2460 --sample-rate-msps 1 --channels 0,1
+python scripts/b210_pair_preflight.py --endpoint A --a-rx-mhz 2460 --a-tx-mhz 2450 --b-rx-mhz 2450 --b-tx-mhz 2460 --sample-rate-msps 1 --channels 0,1
 ```
 
-The example frequencies are illustrative. Change them only to the agreed
-frequency plan and ensure both ends use the exact same pair profile. The
-preflight result should show `status: PASS`, the correct local/peer serials,
-actual RX/TX readback and `rf_streams_started: false`.
+Endpoint B:
+
+```powershell
+python scripts/b210_pair_preflight.py --endpoint B --a-rx-mhz 2460 --a-tx-mhz 2450 --b-rx-mhz 2450 --b-tx-mhz 2460 --sample-rate-msps 1 --channels 0,1
+```
+
+If more than one USRP is connected to a host, add `--local-serial <serial>`. To pin the two logical endpoints across deployments, optional `--endpoint-a-serial` and `--endpoint-b-serial` arguments are available. Use channel indices and RF settings supported by both selected devices. The example frequencies are illustrative, not a recommendation or an authorization to transmit.
+
+The preflight report includes the dynamically detected local serial, UHD readback, `rf_streams_started: false`, and `rf_samples_transmitted: 0`.
 
 ## Current status
 
-Software integration is implemented. The focused tests and both physical
-endpoint preflights must be run before this milestone can be marked PASS.
-No over-the-air transmission, bidirectional link, MIMO coherence, or RF
-performance is claimed by this milestone yet.
+The serial-agnostic software integration and fake-device tests are implemented. Re-run the focused software suite after pulling the latest commit to validate this update. No physical USRP is currently available for this project session, so physical device preflight and over-the-air validation remain pending. No RF link or performance result is claimed.
