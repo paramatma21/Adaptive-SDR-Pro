@@ -30,8 +30,16 @@ Then rerun the end-to-end software benchmark:
 & "$env:USERPROFILE\radioconda\Scripts\conda.exe" run -n asdr-sdr python scripts/profile_end_to_end.py
 ```
 
-Validation remains pending until those runs are reported. No numeric CPU or
-memory improvement is claimed before measuring the updated benchmark.
+**Validation PASS: 18 focused tests passed in 14.32s** across the CPU/memory
+regression, integrated MAC simulation, packet-loss recovery and latency suites.
+The updated end-to-end benchmark also reported PASS. Compared with the previous
+Phase 17.2 profile (20.53s wall, 21.03s process CPU, 13.03 MB Python-traced
+peak), the new profile measured 18.93s wall, 19.45s process CPU and 13.02 MB
+peak. This is approximately 7.8% lower wall time and 7.5% lower process CPU
+time; peak traced memory is effectively unchanged (about 0.1% lower). The
+benchmark reported 268.14 kbps simulated aggregate goodput and exact delivery
+of all 8 synthetic audio and 8 synthetic video units. The software benchmark
+does not use USRP hardware or physical media capture.
 
 ## Scope
 
