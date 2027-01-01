@@ -36,3 +36,29 @@ def test_empty():
 @pytest.mark.parametrize("fs",[0,-1,float("nan")])
 def test_invalid_rate(fs):
     with pytest.raises(ValueError): AutomaticSync(sample_rate=fs)
+
+
+def test_sync_multiple_frames_with_different_cfo():
+    fs = 4e6
+    tx = AdvancedOFDMTransmitter()
+    first = tx.encode(b"first").ravel()
+    second = tx.encode(b"second").ravel()
+    gap = np.zeros(23)
+    first_cfo = first * np.exp(2j * np.pi * 18000 * np.arange(len(first)) / fs)
+    second_cfo = second * np.exp(2j * np.pi * -32000 * np.arange(len(second)) / fs)
+    samples = np.r_[np.zeros(31), first_cfo, gap, second_cfo]
+    detections = AutomaticSync(sample_rate=fs).detect(samples)
+    expected_second = 31 + len(first) + len(gap)
+    assert [item.index for item in detections] == [31, expected_second]
+    assert detections[0].cfo_hz == pytest.approx(18000, abs=1e-6)
+    assert detections[1].cfo_hz == pytest.approx(-32000, abs=1e-6)
+
+
+def test_sync_cfo_at_ambiguity_boundary():
+    fs = 4e6
+    x = AdvancedOFDMTransmitter().encode(b"edge").ravel()
+    for cfo in (-fs / 64, fs / 64):
+        samples = x * np.exp(2j * np.pi * cfo * np.arange(len(x)) / fs)
+        detection = AutomaticSync(sample_rate=fs).detect(samples)
+        assert [item.index for item in detection] == [0]
+        assert detection[0].cfo_hz == pytest.approx(cfo, abs=1e-6)
