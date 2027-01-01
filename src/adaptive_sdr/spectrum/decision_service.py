@@ -235,8 +235,22 @@ class CognitiveDecisionService:
             return None
         feedback = feedback_observation.feedback
         observations = tuple(self.observations_provider())
+        if not observations:
+            # A missing external primary-user feed is not evidence of an idle band.
+            return None
         if any(not isinstance(item, PrimaryUserObservation) for item in observations):
             raise TypeError("observation provider returned an invalid primary-user observation")
+        observed_frequencies = {item.frequency_hz for item in observations}
+        if observed_frequencies != set(self.scanner.frequencies_hz):
+            # Require a fresh observation for every candidate; never infer that
+            # an unobserved frequency is free of primary users.
+            return None
+        if any(
+            item.age_s > self.policy.max_observation_age_s
+            or item.confidence < self.policy.minimum_confidence
+            for item in observations
+        ):
+            return None
         decision = make_cognitive_decision(
             candidates, observations, self.policy, self.requests, feedback,
             self.current_power_dbm, self.limits,
