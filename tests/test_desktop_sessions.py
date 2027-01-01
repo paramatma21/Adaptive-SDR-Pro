@@ -8,7 +8,7 @@ from adaptive_sdr.desktop.services.devices import DiscoveredDevice
 from adaptive_sdr.hardware.config import RadioConfig
 
 
-def device(serial="36C3FB3"):
+def device(serial="TEST-DEVICE-A"):
     return DiscoveredDevice(serial, "B210", f"type=b200,serial={serial}")
 
 
@@ -83,7 +83,7 @@ def test_starts_disconnected_and_connect_creates_session():
     connected = service.connect(device(), config())
     assert connected.state is SessionState.CONNECTED
     assert connected.connected
-    assert connected.device_serial == "36C3FB3"
+    assert connected.device_serial == "TEST-DEVICE-A"
     assert connected.session_id
     assert radio.stream is None
 
@@ -92,7 +92,7 @@ def test_rejects_second_connection_while_session_is_active():
     service, _ = make_service()
     service.connect(device(), config())
     with pytest.raises(RuntimeError, match="disconnect or recover"):
-        service.connect(device("36C3FE5"), config())
+        service.connect(device("TEST-DEVICE-B"), config())
 
 
 def test_failed_radio_connection_is_not_reported_as_connected():
@@ -174,9 +174,9 @@ def test_can_reconnect_after_clean_disconnect_with_new_session_id():
     service, _ = make_service()
     first = service.connect(device(), config()).session_id
     service.disconnect()
-    second = service.connect(device("36C3FE5"), config()).session_id
+    second = service.connect(device("TEST-DEVICE-B"), config()).session_id
     assert second != first
-    assert service.snapshot.device_serial == "36C3FE5"
+    assert service.snapshot.device_serial == "TEST-DEVICE-B"
 
 
 def test_close_is_safe_when_already_disconnected():
@@ -196,3 +196,50 @@ def test_failed_session_must_be_recovered_before_reconnect():
     radio.fail_connect = False
     service.disconnect()
     assert service.connect(device(), config()).connected
+
+
+def test_close_resources_releases_dependents_before_mac_and_keeps_radio_connected():
+    service, radio = make_service()
+    calls = []
+    service.connect(device(), config())
+    # Registration follows dependency order: MAC first, then adapters.
+    service.register_resource(Resource("mac", calls))
+    service.register_resource(Resource("transfer", calls))
+    service.register_resource(Resource("voice", calls))
+    service.register_resource(Resource("video-transport", calls))
+    service.register_resource(Resource("video-service", calls))
+    service.register_resource(Resource("cognitive", calls))
+
+    service.close_resources()
+
+    assert calls == [
+        "cognitive", "video-service", "video-transport",
+        "voice", "transfer", "mac",
+    ]
+    assert radio.connected is True
+    assert service.snapshot.connected is True
+
+    # A fresh peer session can register new resources after stopping the MAC.
+    service.register_resource(Resource("next-mac", calls))
+    service.disconnect()
+    assert calls[-1] == "next-mac"
+    assert radio.connected is False
+
+
+def test_close_resources_attempts_all_closes_and_retains_radio_on_failure():
+    service, radio = make_service()
+    calls = []
+    service.connect(device(), config())
+    service.register_resource(Resource("mac", calls))
+    service.register_resource(Resource("adapter", calls, fail=True))
+    service.register_resource(Resource("dependent", calls))
+
+    with pytest.raises(RuntimeError, match="resource shutdown encountered 1 error"):
+        service.close_resources()
+
+    assert calls == ["dependent", "adapter", "mac"]
+    assert radio.connected is True
+    assert service.snapshot.connected is True
+    # The registry was cleared, so disconnect does not close resources twice.
+    service.disconnect()
+    assert calls == ["dependent", "adapter", "mac"]
