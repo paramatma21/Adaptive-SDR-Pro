@@ -127,6 +127,22 @@ class MacCommunicationService:
                 raise RuntimeError("MAC communication service is closed")
             yield
 
+    def submit_request(self, request: ServiceRequest):
+        """Submit a prebuilt MAC service request under the shared runtime lock."""
+        if not isinstance(request, ServiceRequest):
+            raise ValueError("expected a ServiceRequest")
+        with self._lock:
+            if self._closed or self._thread is None or not self._thread.is_alive():
+                raise RuntimeError("MAC communication service is not running")
+            now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
+            if request.submitted_ns != now_ns:
+                raise ValueError("prebuilt MAC request must use the current radio hardware clock")
+            with self._runtime_lock:
+                result = self.runtime.node.submit(request, now_ns)
+            if result.accepted:
+                self._submitted += 1
+            return result
+
     def submit(
         self,
         payload: bytes,
