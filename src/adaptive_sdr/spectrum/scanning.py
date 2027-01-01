@@ -31,6 +31,8 @@ class SpectrumScanRow:
     snr_db: float
     measured_power: float
     power_db: tuple[float, ...]
+    occupancy_result: object
+    interference_result: object
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +106,8 @@ class SpectrumScanService:
                 snr_db=occupancy.snr_db,
                 measured_power=occupancy.measured_power,
                 power_db=tuple(float(v) for v in power_db),
+                occupancy_result=occupancy,
+                interference_result=interference,
             )
             self.monitor.update(
                 frequency,
@@ -125,22 +129,8 @@ class SpectrumScanService:
         if set(latest) != set(self.frequencies_hz):
             return ()
         rows = [latest[f] for f in self.frequencies_hz]
-        # Recreate detector result objects from the recorded measurement data.
-        from .sensing import EnergyDetectionResult
-        from .interference import InterferenceDetectionResult
-        occupancy = tuple(
-            EnergyDetectionResult(r.measured_power,
-                                  self.noise_power * 10.0 ** (6.0 / 10.0),
-                                  r.occupied, r.snr_db)
-            for r in rows
-        )
-        interference = tuple(
-            InterferenceDetectionResult(
-                r.interference_type != "none", r.interference_type, r.measured_power,
-                self.noise_power * 10.0 ** (6.0 / 10.0), 0, 0.0, 1.0
-            )
-            for r in rows
-        )
+        occupancy = tuple(row.occupancy_result for row in rows)
+        interference = tuple(row.interference_result for row in rows)
         return identify_available_channels(self.frequencies_hz, occupancy, interference)
 
     def select_channel(self, *, minimum_snr_db: float | None = None) -> float | None:
