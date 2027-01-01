@@ -82,6 +82,21 @@ Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unif
 
 Added a reusable profiler and `scripts/profile_end_to_end.py` to measure wall time, process CPU time, Python-traced memory peak, and cumulative function costs around the existing bidirectional multimedia software benchmark. **Validation PASS: 8 focused tests passed in 0.78s; baseline benchmark passed** with 49.26 s wall time, 49.38 s process CPU time, 13.02 MB Python-traced peak memory, and 255.88 kbps aggregate simulated transport goodput. Simulated audio and video each delivered 8/8 units; the H.264 codec round-trip measured 249.79 fps and 32.87 dB PSNR. The benchmark includes simulated MAC/OFDM/TDD transport and independent in-memory Opus/H.264 checks. No capture devices or USRPs are opened. On Windows, run the benchmark through `conda run -n asdr-sdr` to activate native FFmpeg DLL paths. See [Phase 17.1 profiling](docs/phase17_milestone17_1_end_to_end_profiling.md).
 
+## Phase 17.19 — Matched ACM software comparison
+
+Generate a reproducible fixed-robust versus adaptive-ACM comparison using the
+same software OFDM/TDD workload, channel seed, SNR, CFO, erasure pattern and
+MAC/ARQ configuration:
+
+```powershell
+python scripts/phase17_19_comparison.py --output reports/phase17_19_comparison.json
+```
+
+The report includes exact delivery, software goodput, p95 application latency,
+retransmissions and modulation counts. It compares two configurations within
+this repository; it is not an external SDR-platform benchmark or RF result.
+External comparisons still require traceable, comparable measurements.
+
 ## Phase 15 — Security and Networking
 
 All 13 Phase 15 software milestones are implemented, covering device identity
