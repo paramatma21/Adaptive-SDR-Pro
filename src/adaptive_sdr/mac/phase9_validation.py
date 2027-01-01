@@ -18,7 +18,7 @@ from adaptive_sdr.mac.connection import ConnectionRole, ConnectionSession
 from adaptive_sdr.mac.fragmentation import DataFragment
 from adaptive_sdr.mac.integrated_simulation import MTU, NODES, SimulationConfig, default_messages
 from adaptive_sdr.mac.sequencing import SEQUENCED_OVERHEAD_BYTES, SequencedFragment
-from adaptive_sdr.mac.tdd import TddPlan, sample_airtime_ns
+from adaptive_sdr.mac.tdd import TddConfig, TddPlan, sample_airtime_ns
 
 ENVIRONMENTS=('asdr-sdr','asdr-ai')
 MILESTONES=(
