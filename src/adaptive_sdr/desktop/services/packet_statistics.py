@@ -34,7 +34,7 @@ class PacketStatisticsSnapshot:
     replies_received: int
     probes_timed_out: int
     ignored_health_packets: int
-    reliable_ack_success_rate: float | None
+    heartbeat_reply_success_rate: float | None
     last_round_trip_ns: int | None
     mean_round_trip_ns: float | None
 
@@ -107,7 +107,7 @@ class PacketStatisticsService:
                 replies_received=0 if h is None else h.replies_received,
                 probes_timed_out=0 if h is None else h.probes_timed_out,
                 ignored_health_packets=0 if h is None else h.ignored_packets,
-                reliable_ack_success_rate=None if h is None else h.success_rate,
+                heartbeat_reply_success_rate=None if h is None else h.success_rate,
                 last_round_trip_ns=None if h is None else h.last_rtt_ns,
                 mean_round_trip_ns=None if h is None else h.mean_rtt_ns,
             )
