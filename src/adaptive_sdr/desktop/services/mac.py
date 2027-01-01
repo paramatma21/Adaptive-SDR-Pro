@@ -135,8 +135,8 @@ class MacCommunicationService:
             if self._closed or self._thread is None or not self._thread.is_alive():
                 raise RuntimeError("MAC communication service is not running")
             now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
-            if request.submitted_ns != now_ns:
-                raise ValueError("prebuilt MAC request must use the current radio hardware clock")
+            if request.submitted_ns > now_ns:
+                raise ValueError("prebuilt MAC request timestamp is in the future")
             with self._runtime_lock:
                 result = self.runtime.node.submit(request, now_ns)
             if result.accepted:
