@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality metrics implemented; validation pending; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality software validation **PASS**; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -163,3 +163,6 @@ Optimized the existing receiver-feedback-driven `AdvancedAIController` decision 
 ## Phase 17.9 — Multimedia quality optimization
 
 Added timestamp-aligned Opus audio quality measurements (SNR, MSE, peak absolute error and correlation) to the native software self-test, using the existing codec lookahead/warm-up alignment. Existing H.264 RGB24 round-trip PSNR, bitrate, compression and timing metrics remain available. Codec settings and media transport behavior are unchanged. **Validation pending:** focused tests and native Opus/H.264 synthetic-media benchmarks. This is not wireless or B210 RF quality validation. See [Phase 17.9 multimedia quality optimization](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
+
+
+Phase 17.9 multimedia quality validation: **PASS** — focused suite 36 passed and 53 subtests passed; Opus 100-frame native test correlation 0.9346 and SNR 8.82 dB; H.264 60-frame native test PSNR 32.87 dB and codec round-trip 510.34 fps. Synthetic in-memory codec results only; no RF/B210 link quality claim. See [Phase 17.9 report](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
