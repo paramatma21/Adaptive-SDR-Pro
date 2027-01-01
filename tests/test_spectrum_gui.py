@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from adaptive_sdr.gui.spectrum_monitor import analyze_iq_window
+from adaptive_sdr.gui.spectrum_monitor import analyze_iq_window, parse_scan_frequencies
 
 
 def test_analyze_iq_window_publishes_real_iq_metrics_and_spectrum():
@@ -41,3 +41,14 @@ def test_analyze_iq_window_rejects_invalid_iq():
             sample_rate=1e6,
             noise_power=1e-4,
         )
+
+
+def test_parse_scan_frequencies_supports_single_and_multi_frequency_plans():
+    assert parse_scan_frequencies("", 915) == (915e6,)
+    assert parse_scan_frequencies("915, 920,925.5", 2450) == (915e6, 920e6, 925.5e6)
+
+
+@pytest.mark.parametrize("text", ["0", "-915", "915,915", "915,not-a-number", "nan", "inf"])
+def test_parse_scan_frequencies_rejects_invalid_allow_lists(text):
+    with pytest.raises(ValueError):
+        parse_scan_frequencies(text, 2450)
