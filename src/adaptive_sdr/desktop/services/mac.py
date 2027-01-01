@@ -37,7 +37,7 @@ class MacCommunicationService:
         runtime: UhdMacRuntime,
         *,
         on_delivery: Callable | None = None,
-        delivery_queue_limit: int = 256,
+        delivery_queue_limit: int = 64,
         idle_wait_s: float = 0.002,
     ) -> None:
         if not isinstance(runtime, UhdMacRuntime):
