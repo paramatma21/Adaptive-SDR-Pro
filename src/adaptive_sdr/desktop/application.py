@@ -143,16 +143,18 @@ class DesktopServices:
                 self.video_transport.close()
             except Exception as exc:
                 errors.append(exc)
-        if self.mac is not None:
+        for service in (self.video, self.transfer, self.mac):
+            if service is None:
+                continue
             try:
-                self.mac.close()
+                service.close()
             except Exception as exc:
                 errors.append(exc)
         try:
             self.sessions.close()
         except Exception as exc:
             errors.append(exc)
-        for service in (self.ai, self.audio, self.video, self.transfer, self.cognitive_radio, self.spectrum,
+        for service in (self.ai, self.audio, self.cognitive_radio, self.spectrum,
                         self.channel_quality, self.packet_statistics, self.logging):
             if service is None:
                 continue
@@ -799,7 +801,8 @@ class UnifiedDesktopApplication:
 
     def _disconnect(self):
         try:
-            self.services.sessions.disconnect()
+            if self.services.voice is not None:
+                self.services.voice.close()
             if self.services.video_transport is not None:
                 self.services.video_transport.close()
                 self.services.video_transport = None
@@ -807,6 +810,7 @@ class UnifiedDesktopApplication:
                 self.services.video.close()
                 self.services.video = None
                 self._video_active = False
+            self.services.sessions.disconnect()
             self.services.mac = None
             self.services.transfer = None
             self.services.voice = None
