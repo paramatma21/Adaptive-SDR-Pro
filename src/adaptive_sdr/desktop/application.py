@@ -1073,25 +1073,38 @@ class UnifiedDesktopApplication:
 
     def _stop_media(self, service, label):
         try:
-            if label == "Audio" and self.services.voice is not None:
-                self.services.voice.release()
-            # Stop the source/encoder/playout worker while its MAC callback is
-            # still attached; then detach the transport handler.
-            service.close()
-            if label == "Video" and self.services.video_transport is not None:
-                self.services.video_transport.close()
-                self.services.video_transport = None
             if label == "Audio":
+                voice = self.services.voice
+                if voice is not None:
+                    # The voice owner closes its audio devices, codec and
+                    # delivery callback together. A fresh voice adapter can
+                    # then be created when the user enables PTT again.
+                    voice.close()
+                else:
+                    service.close()
+                self.services.voice = None
+                self.services.audio = None
                 self._audio_active = False
             else:
-                self._video_active = False
+                # Stop source/encoder/playout while its MAC callback remains
+                # attached, then detach the transport delivery handler.
+                try:
+                    service.close()
+                finally:
+                    if self.services.video_transport is not None:
+                        self.services.video_transport.close()
                 self.services.video = None
+                self.services.video_transport = None
+                self._video_active = False
                 self._video_preview_label = None
                 self._video_photo = None
             self._record(f"{label} service stopped", subsystem=label.lower())
         except Exception as exc:
             self._record(f"{label} stop failed", "ERROR", label.lower(), exc)
             messagebox.showerror(f"{label} stop failed", str(exc), parent=self.root)
+        finally:
+            # Rebuild controls so Enable PTT / Choose video is available again.
+            self.show_page("communication")
 
     def _save_received_files(self):
         transfer = self.services.transfer
