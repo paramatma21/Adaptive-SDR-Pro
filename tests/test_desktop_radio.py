@@ -123,3 +123,19 @@ def test_partial_dual_channel_retune_failure_restores_both_original_frequencies(
     assert service.snapshot.config.tx_settings().frequency_hz == 2.45e9
     service.disconnect()
 
+def test_stream_active_reports_standalone_stream_lifecycle():
+    class StreamBackend(FakeBackend):
+        def stop_rx(self):
+            self.rx_started = False
+
+    backend = StreamBackend()
+    service = RadioConnectionService(backend_factory=lambda: backend)
+    service.connect(device(), config())
+
+    assert service.stream_active is False
+    service.start_rx()
+    assert service.stream_active is True
+    service.stop_rx()
+    assert service.stream_active is False
+    service.disconnect()
+\n
