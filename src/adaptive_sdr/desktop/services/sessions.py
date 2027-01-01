@@ -67,8 +67,8 @@ class DesktopSessionService:
     def connect(self, device, config) -> DesktopSessionSnapshot:
         """Open the selected radio and create a new logical session."""
         with self._lock:
-            if self._state not in (SessionState.DISCONNECTED, SessionState.FAILED):
-                raise RuntimeError("a communication session is already active")
+            if self._state is not SessionState.DISCONNECTED:
+                raise RuntimeError("disconnect or recover the current session before reconnecting")
             self._state = SessionState.CONNECTING
             self._last_error = None
             self._session_id = None
