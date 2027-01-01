@@ -72,3 +72,20 @@ Software integration contracts are implemented; end-to-end physical RF media
 validation remains pending. A real live MAC/PHY runtime must be supplied to
 the composition root before the default desktop launcher can operate as a
 complete two-radio communication endpoint.
+
+
+## Hardware-time AI/MAC/PHY bridge addendum — 2027-01-01
+
+`UhdTddRadioEndpoint.send_ai_packet` now accepts the desktop AI controller
+adapter, obtains the current USRP hardware time, asks the AI runtime to
+prepare the packet using its accepted receiver feedback/fallback policy, and
+submits the resulting burst through UHD timed TX metadata. Because the
+endpoint accepts `TddScheduledPort` subclasses, the same path can use
+`SecureTddScheduledPort` so the packet is encrypted at the MAC/PHY boundary.
+
+The desktop launcher accepts a pre-composed `DesktopServices` bundle through
+`run(services)`. The application composition owner supplies the MAC
+transmission queue/ARQ submitter, AI runtime, audio/video adapters, transfer
+service, and cognitive-radio service. This keeps raw RF TX behind the
+application's explicit communication/runtime controls rather than exposing
+unmanaged sample writes in the GUI.
