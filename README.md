@@ -17,7 +17,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; included in the passing full suite |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestone 17.1 profiling **PASS**; 8 focused tests passed and software baseline captured; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1 and 17.2 software validation **PASS**; Phase 17.2: 55 focused tests passed, profiled runtime 20.53 s; hardware validation deferred |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -126,3 +126,8 @@ python -c "from adaptive_sdr.multimedia.opus_codec import _load_api; print('Opus
 
 
 Phase 16.4 adds a desktop radio connection/configuration service that reuses `RadioConfig`, `UHDBackend`, and `RadioSession`, binds the selected USRP serial, and leaves TX/RX streams stopped until explicitly started by later session integration. See [Phase 16.4 radio connection](docs/phase16_milestone16_4_radio_connection.md).
+
+
+## Phase 17.2 — Transmission throughput optimization
+
+**Validation PASS:** 55 focused tests passed in 2.69s across automatic synchronization, frame detection and profiling. The optimized repeated-half CFO/timing detector reduced end-to-end software benchmark wall time from the Phase 17.1 post-membership-optimization baseline of 23.07 s to 20.53 s (about 11.0%); process CPU time was 21.03 s and Python-traced peak memory was 13.03 MB. The detector accounted for 4.06 s cumulative across 132 calls. Simulated MAC/OFDM/TDD aggregate goodput remained 255.88 kbps and both synthetic media streams delivered 8/8 units exactly. These are software simulation/profile results, not measured RF throughput. See [Phase 17.2 transmission throughput optimization](docs/phase17_milestone17_2_transmission_throughput.md).
