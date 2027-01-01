@@ -115,7 +115,7 @@ def test_tx_and_rx_are_explicit_and_mutually_exclusive():
     assert service.stop_stream().active_stream is None
     assert service.start_rx().active_stream == "rx"
     assert service.stop_stream().active_stream is None
-    assert radio.calls[-2:] == [("stop_rx",), ("stop_rx",)] or radio.stream is None
+    assert radio.calls[-4:] == [("start_tx",), ("stop_tx",), ("start_rx",), ("stop_rx",)]
 
 
 def test_registers_resources_only_for_connected_session_and_closes_lifo():
