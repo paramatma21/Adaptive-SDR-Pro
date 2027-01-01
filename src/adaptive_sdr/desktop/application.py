@@ -595,9 +595,10 @@ class UnifiedDesktopApplication:
         self.root.destroy()
 
 
-def run() -> None:
+def run(services: DesktopServices | None = None) -> None:
+    """Launch the unified GUI with an optional fully composed runtime bundle."""
     root = tk.Tk()
-    UnifiedDesktopApplication(root)
+    UnifiedDesktopApplication(root, services)
     root.mainloop()
 
 
