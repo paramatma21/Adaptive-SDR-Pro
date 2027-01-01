@@ -139,14 +139,14 @@ class DesktopServices:
                 self.voice.close()
             except Exception as exc:
                 errors.append(exc)
-        if self.video is not None:
-            try:
-                self.video.close()
-            except Exception as exc:
-                errors.append(exc)
         if self.video_transport is not None:
             try:
                 self.video_transport.close()
+            except Exception as exc:
+                errors.append(exc)
+        if self.video is not None:
+            try:
+                self.video.close()
             except Exception as exc:
                 errors.append(exc)
         for service in (self.transfer, self.mac):
