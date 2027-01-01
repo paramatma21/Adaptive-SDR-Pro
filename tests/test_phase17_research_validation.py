@@ -180,3 +180,21 @@ def test_experiment_record_rejects_hardware_result_with_nonfinite_metrics():
             milestone="17.18", scenario="bad", scope="hardware_measurement",
             status="pass", metrics={"snr_db": float("nan")},
         )
+
+
+def test_cognitive_software_check_covers_sensing_interference_and_fail_closed_policy():
+    from adaptive_sdr.research.validation import run_cognitive_software_check
+
+    result = run_cognitive_software_check(seed=7, samples=2048)
+    assert result["status"] == "PASS"
+    assert result["scope"] == "software_simulation"
+    assert result["idle_channel_detected_occupied"] is False
+    assert result["signal_channel_detected_occupied"] is True
+    assert result["idle_interference_detected"] is False
+    assert result["signal_interference_type"] == "narrowband"
+    assert result["selected_available_frequency_hz"] == 915e6
+    assert result["valid_primary_user_observation_allowed"] is True
+    assert result["missing_primary_user_observation_blocked"] is True
+    assert result["protected_band_blocked"] is True
+    assert result["rf_used"] is False
+    assert result["regulatory_clearance_established"] is False
