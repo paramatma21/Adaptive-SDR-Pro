@@ -239,8 +239,8 @@ class AdvancedAIController:
         if history_count >= 2:
             # One pass computes the SNR range without generator objects.
             low_snr = high_snr = self._history[0].snr_db
-            for sample in self._history[1:]:
-                sample_snr = sample.snr_db
+            for index in range(1, history_count):
+                sample_snr = self._history[index].snr_db
                 if sample_snr < low_snr:
                     low_snr = sample_snr
                 elif sample_snr > high_snr:
