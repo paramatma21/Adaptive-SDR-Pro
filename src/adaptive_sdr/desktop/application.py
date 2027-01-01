@@ -36,6 +36,7 @@ from adaptive_sdr.hardware.config import RadioConfig
 from adaptive_sdr.desktop.services.devices import DeviceDiscoveryService
 from adaptive_sdr.security import DeviceCredentialStore
 from adaptive_sdr.desktop.services.mac_transfer import MacFileDataTransferService
+from adaptive_sdr.desktop.services.ai import MacAdaptiveProfileService
 from adaptive_sdr.desktop.runtime import DesktopRuntimeBundle
 
 
@@ -562,6 +563,7 @@ class UnifiedDesktopApplication:
                 self._video_active = False
             self.services.mac.close()
             self.services.mac = None
+            self.services.ai = None
             self.services.transfer = None
             self._mac_text.set("Stopped; re-establish the peer link to reconnect")
             self._record("Bidirectional MAC packet pump stopped", subsystem="mac")
@@ -776,6 +778,7 @@ class UnifiedDesktopApplication:
                 self._video_active = False
             self.services.sessions.disconnect()
             self.services.mac = None
+            self.services.ai = None
             self.services.transfer = None
             self.services.voice = None
             self.services.audio = None
@@ -956,6 +959,15 @@ class UnifiedDesktopApplication:
         try:
             snapshot = self.services.ai.snapshot()
             self._ai_text.set(str(snapshot))
+        if hasattr(snapshot, "selected_modulation"):
+            if snapshot.selected_modulation is None:
+                self._modulation_status.set(
+                    "AI: awaiting fresh receiver feedback · robust BPSK fallback"
+                )
+            else:
+                self._modulation_status.set(
+                    f"AI selected: {snapshot.selected_modulation}/{snapshot.selected_coding}"
+                )
         except Exception as exc:
             self._ai_text.set(f"AI status unavailable: {type(exc).__name__}: {exc}")
 
@@ -997,6 +1009,8 @@ class UnifiedDesktopApplication:
                     ):
                         self.services.transfer.close()
                     self.services.mac = mac_service
+                    self.services.ai = MacAdaptiveProfileService(mac_service)
+                    self.services.modulation.configure(selection_mode="feedback_adaptive")
                     self.services.voice = None
                     self.services.audio = None
                     self.services.transfer = MacFileDataTransferService(mac_service)
