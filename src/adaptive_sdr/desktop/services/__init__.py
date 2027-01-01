@@ -12,7 +12,7 @@ from .video import VideoCommunicationService, VideoCommunicationSnapshot
 from .spectrum import SpectrumDashboardService
 from .channel_quality import ChannelQualityDashboardService, ChannelQualityDashboardSnapshot, ChannelQualitySample
 from .packet_statistics import PacketStatisticsService, PacketStatisticsSnapshot
-from .transfer import (
+from .logging import (\n    ApplicationLogRecord,\n    ApplicationLoggingService,\n    ApplicationLoggingSnapshot,\n    LogLevel,\n)\nfrom .transfer import (
     CompletedTransfer,
     FileDataTransferService,
     FileDataTransferSnapshot,
@@ -20,7 +20,7 @@ from .transfer import (
 )
 
 __all__ = [
-    "AIControllerService",
+    "AIControllerService",\n    "ApplicationLogRecord",\n    "ApplicationLoggingService",\n    "ApplicationLoggingSnapshot",\n    "LogLevel",
     "AudioCommunicationService",
     "AudioCommunicationSnapshot",
     "ModulationConfig",
