@@ -881,6 +881,11 @@ class UnifiedDesktopApplication:
 
     def _start_rx(self):
         try:
+            if self.services.mac is not None:
+                raise RuntimeError(
+                    "The active bidirectional MAC owns timed RX/TX slots; "
+                    "stop the MAC link before starting standalone RX."
+                )
             self.services.sessions.start_rx()
             self._record("RX stream started", subsystem="radio")
             self._refresh_status()
@@ -890,6 +895,11 @@ class UnifiedDesktopApplication:
 
     def _stop_stream(self):
         try:
+            if self.services.mac is not None:
+                raise RuntimeError(
+                    "The active bidirectional MAC owns timed RX/TX slots; "
+                    "stop the MAC link before stopping standalone streams."
+                )
             self.services.sessions.stop_stream()
             self._record("Radio stream stopped", subsystem="radio")
             self._refresh_status()
