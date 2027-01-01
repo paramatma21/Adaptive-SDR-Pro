@@ -11,7 +11,7 @@ Software development is completed phase-by-phase first. Two-device UHD USRP hard
 | 10 | Live video communication | ✅ Completed |
 | 11 | Advanced AI controller | ✅ Software completed — controller/MAC/TDD/media integration; 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software integration validated — 13 focused tests passed; cumulative suite 2,088 passed, 237 subtests passed, 0 skipped; real B210 RF validation pending |
-| 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
+| 13 | MIMO implementation | ✅ 2x2 baseband algorithms and two-channel RadioSession bridge software implemented and tested; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Multi-frequency scan/waterfall, complete fresh primary-user observations, live MAC SNR/PER, fail-closed decisions, active-radio switching and retune rollback implemented; RF validation pending |
 | 15 | Security and networking | ✅ Signed mutual peer authentication, directional session keys, encrypted MAC/PHY packets, replay protection and secure TDD/UHD endpoint composition implemented; shared-clock RF validation pending |
 | 16 | Unified desktop application | ✅ Default launcher dynamically composes selected UHD radio, authenticated peer MAC/TDD, feedback-gated ACM, PTT voice, H.264 file video, reliable file transfer and cognitive-radio controls; software integration tests pass; RF validation pending |
@@ -87,7 +87,7 @@ Phase 17.7 SDR TX buffer-pool optimization is implemented and software-validated
 11. Spectrum monitoring dashboard (implemented; 7 focused tests passed).
 12. Real-time channel-quality dashboard (implemented; 8 focused tests passed).
 13. Packet statistics and error monitoring (implemented; 8 focused tests passed).
-14. Connection and session management (implemented; **11 focused tests passed**). 15. Application logging and error handling (implemented; **12 focused tests passed**).
+14. Connection and session management (implemented; **11 focused tests passed**).
 15. Application logging and error handling (implemented; **12 focused tests passed**).
 16. Complete integrated application validation (**110 Phase 16 focused tests passed**).
 
