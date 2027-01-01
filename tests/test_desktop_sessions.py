@@ -243,3 +243,33 @@ def test_close_resources_attempts_all_closes_and_retains_radio_on_failure():
     # The registry was cleared, so disconnect does not close resources twice.
     service.disconnect()
     assert calls == ["dependent", "adapter", "mac"]
+
+
+def test_close_resources_still_releases_peer_after_radio_session_enters_failed_state():
+    class FailingStopRadio(FakeRadio):
+        fail_stop = True
+
+        def stop_rx(self):
+            self.calls.append(("stop_rx",))
+            if self.fail_stop:
+                raise OSError("simulated RX stop failure")
+            self.stream = None
+
+    radio = FailingStopRadio()
+    service = DesktopSessionService(radio)
+    calls = []
+    service.connect(device(), config())
+    service.register_resource(Resource("peer-mac", calls))
+    service.start_rx()
+
+    with pytest.raises(OSError, match="RX stop failure"):
+        service.stop_stream()
+    assert service.snapshot.state is SessionState.FAILED
+
+    service.close_resources()
+    assert calls == ["peer-mac"]
+    assert radio.connected is True
+
+    radio.fail_stop = False
+    service.disconnect()
+    assert radio.connected is False
