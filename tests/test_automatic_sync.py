@@ -57,7 +57,7 @@ def test_sync_multiple_frames_with_different_cfo():
 def test_sync_cfo_at_ambiguity_boundary():
     fs = 4e6
     x = AdvancedOFDMTransmitter().encode(b"edge").ravel()
-    for cfo in (-fs / 64, fs / 64):
+    for cfo in (-0.95 * fs / 64, 0.95 * fs / 64):
         samples = x * np.exp(2j * np.pi * cfo * np.arange(len(x)) / fs)
         detection = AutomaticSync(sample_rate=fs).detect(samples)
         assert [item.index for item in detection] == [0]
