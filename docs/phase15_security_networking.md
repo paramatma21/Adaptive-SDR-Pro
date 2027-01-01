@@ -9,7 +9,7 @@
 - **15.5 Key generation/management:** cryptographically generated identity and ephemeral keys; encrypted PKCS#8 PEM export/import; explicit trust pinning and fingerprint.
 - **15.6 Message integrity:** AES-GCM authentication tag covers ciphertext and associated packet metadata.
 - **15.7 Replay protection:** bounded sliding sequence window; duplicates and stale packets are rejected after authentication.
-- **15.8 Secure packet handling:** `SecurePacketHandler` protects MAC payloads while retaining MAC addressing, packet kind, stream, delivery policy and the existing MAC CRC layer. `SecureMacPacketCodec` now applies authenticated encryption before MAC serialization and decrypts only after MAC header/CRC validation; it is fail-closed and has no plaintext fallback.
+- **15.8 Secure packet handling:** `SecurePacketHandler` protects MAC payloads while retaining MAC addressing, packet kind, stream, delivery policy and the existing MAC CRC layer. `SecureMacPacketCodec` applies authenticated encryption before MAC serialization and decrypts only after MAC header/CRC validation; it is fail-closed and has no plaintext fallback. `SecureTddScheduledPort` binds this codec directly into the existing software TDD MAC/PHY endpoint. Authentication failures are counted as malformed input and are not delivered.
 - **15.9 Network discovery:** bounded versioned UDP multicast advertisements.
 - **15.10 Device-to-device communication:** UDP secure peer transport for explicitly authenticated sessions.
 - **15.11 Multi-node support:** one transport can maintain independent secure channels for multiple named peers; node registry tracks multiple discovered nodes.
@@ -23,7 +23,8 @@
 - The handshake is an API-level protocol. The caller is responsible for transporting the encoded offer and response over a bounded control path and for storing provisioned identity keys securely.
 - Encrypted private-key PEM export requires a password of at least 12 bytes. Production deployments should use a dedicated secret store or hardware-backed key protection and a stronger credential policy.
 - The UDP peer transport is a software networking path. It is not an RF/USRP transport adapter and does not by itself encrypt the existing B210 PHY stream.
-- Use `SecureMacPacketCodec` at both MAC endpoints with matching established directional session channels to encrypt/decrypt complete serialized MAC packets. The lower-level `SecurePacketHandler` remains available for direct packet protection. The outer MAC CRC remains an error-detection mechanism; AES-GCM supplies cryptographic integrity and authenticity.
+- Use `SecureMacPacketCodec` or `SecureTddScheduledPort` at both MAC endpoints with matching established directional session channels to encrypt/decrypt complete serialized MAC packets. The lower-level `SecurePacketHandler` remains available for direct packet protection. The outer MAC CRC remains an error-detection mechanism; AES-GCM supplies cryptographic integrity and authenticity.
+- `SecureTddScheduledPort` currently binds encryption into the repository reference TDD/OFDM software endpoint. The reference TDD PHY is simulation-oriented; a physical UHD timed transport adapter is still required before claiming that RF multimedia traffic is encrypted.
 - Rekey by establishing a new authenticated session before the 64-bit send sequence is exhausted. A session must not reuse its directional AES-GCM key/nonce sequence after process restart; establish fresh ephemeral keys.
 - No key recovery, certificate authority, automated trust-on-first-use, NAT traversal, reliable UDP, congestion control, or RF integration is claimed.
 
@@ -49,4 +50,12 @@ python -m pytest -q -ra -W error
 - The complete suite was run on Windows with Python 3.12 in the `asdr-sdr` environment after installing the optional AI test dependencies and CUDA-enabled PyTorch.
 - Command: `python -m pytest -q -ra -W error`.
 
-These results establish software test coverage only. The UDP peer transport and secure MAC wrapper are software components; the secure wrapper must be integrated at both live MAC endpoints before claiming that the live radio runtime encrypts its multimedia traffic.
+These results establish software test coverage only. The UDP peer transport and secure MAC wrapper are software components; the secure TDD wrapper now exercises encryption/decryption at both software MAC/PHY endpoints. A physical UHD/TDD transport integration and two-radio test remain necessary before claiming that on-air multimedia traffic is encrypted.
+
+
+## Secure MAC/PHY endpoint binding addendum — 2027-01-01
+
+- Added `src/adaptive_sdr/security/tdd.py` with `SecureTddScheduledPort`, a `TddScheduledPort` subclass that installs `SecureMacPacketCodec` as the actual `AddressedMacPort` TX/RX codec.
+- Added `tests/test_secure_tdd_mac_phy.py` for encrypted TDD MAC/PHY round-trip and wrong-key rejection.
+- `AddressedMacPort.admit` now counts authentication/decryption `ValueError` as malformed input rather than allowing it to escape or deliver a packet.
+- This closes the software TDD MAC/PHY endpoint binding gap. It does not convert the reference TDD scheduler into a physical UHD timed transport.
