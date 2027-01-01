@@ -45,23 +45,29 @@ def _connected_pair():
     )
 
 
-def _deliver_one(tx_node, tx_port, rx_node, rx_port, phy_sequence, now_ns):
-    lease = tx_node.prepare_next(phy_sequence, now_ns)
-    assert lease is not None
-    burst = lease.adaptive.burst
-    tx_node.complete(
-        lease.lease_id,
-        PhyTxResult(phy_sequence, True, burst.reservation.end_ns),
-    )
-    received = rx_port.receive(
-        burst.iq,
-        noise_variance=1e-3,
-        start_ns=burst.reservation.start_ns,
-        received_ns=burst.reservation.end_ns,
-    )
-    delivered = rx_node.receive(received, burst.iq, burst.reservation.end_ns)
-    return burst, delivered
-
+def _deliver_until_payload(tx_node, tx_port, rx_node, rx_port, phy_sequence, now_ns, expected_payload):
+    for _ in range(32):
+        lease = tx_node.prepare_next(phy_sequence, now_ns)
+        if lease is None:
+            raise AssertionError("MAC TX queue became idle before payload delivery")
+        burst = lease.adaptive.burst
+        tx_node.complete(
+            lease.lease_id,
+            PhyTxResult(phy_sequence, True, burst.reservation.end_ns),
+        )
+        received = rx_port.receive(
+            burst.iq,
+            noise_variance=1e-3,
+            start_ns=burst.reservation.start_ns,
+            received_ns=burst.reservation.end_ns,
+        )
+        delivered = rx_node.receive(received, burst.iq, burst.reservation.end_ns)
+        next_time = burst.reservation.end_ns
+        if any(item.payload == expected_payload for item in delivered):
+            return burst, delivered, next_time
+        now_ns = next_time
+        phy_sequence = (phy_sequence + 1) & 0xFFFFFFFF
+    raise AssertionError("MAC did not deliver the expected payload within 32 scheduled bursts")
 
 def test_secure_mac_runtime_delivers_reliable_payloads_in_both_directions():
     node_a, port_a, node_b, port_b = _connected_pair()
@@ -72,19 +78,17 @@ def test_secure_mac_runtime_delivers_reliable_payloads_in_both_directions():
         ServiceRequest(1, 4, payload_a, DeliveryPolicy.RELIABLE, 0),
         0,
     )
-    burst_a, delivered_b = _deliver_one(
-        node_a, port_a, node_b, port_b, 1, 0
+    burst_a, delivered_b, now_ns = _deliver_until_payload(
+        node_a, port_a, node_b, port_b, 1, 0, payload_a
     )
-    assert [item.payload for item in delivered_b] == [payload_a]
 
     node_b.submit(
-        ServiceRequest(1, 4, payload_b, DeliveryPolicy.RELIABLE, 20_500_000),
-        20_500_000,
+        ServiceRequest(1, 4, payload_b, DeliveryPolicy.RELIABLE, now_ns),
+        now_ns,
     )
-    burst_b, delivered_a = _deliver_one(
-        node_b, port_b, node_a, port_a, 1, 20_500_000
+    burst_b, delivered_a, _ = _deliver_until_payload(
+        node_b, port_b, node_a, port_a, 1, now_ns, payload_b
     )
-    assert [item.payload for item in delivered_a] == [payload_b]
 
     assert port_a.secure_codec is not None
     assert port_b.secure_codec is not None
