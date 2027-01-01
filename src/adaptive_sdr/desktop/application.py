@@ -579,17 +579,19 @@ class UnifiedDesktopApplication:
         try:
             # All attached services were registered with the session. Close
             # them in reverse dependency order, retaining the connected radio.
-            self.services.sessions.close_resources()
-            self.services.mac = None
-            self.services.voice = None
-            self.services.audio = None
-            self.services.video = None
-            self.services.video_transport = None
-            self.services.cognitive_radio = None
-            self._audio_active = False
-            self._video_active = False
-            self.services.ai = None
-            self.services.transfer = None
+            try:
+                self.services.sessions.close_resources()
+            finally:
+                self.services.mac = None
+                self.services.voice = None
+                self.services.audio = None
+                self.services.video = None
+                self.services.video_transport = None
+                self.services.cognitive_radio = None
+                self._audio_active = False
+                self._video_active = False
+                self.services.ai = None
+                self.services.transfer = None
             self._mac_text.set("Stopped; re-establish the peer link to reconnect")
             self._record("Bidirectional MAC packet pump stopped", subsystem="mac")
             self.show_page("communication")
@@ -1003,19 +1005,23 @@ class UnifiedDesktopApplication:
             # DesktopSessionService owns the dependency-ordered resource
             # teardown. Do not close media adapters before their callbacks or
             # close the MAC before voice/transfer handlers have detached.
-            self.services.sessions.disconnect()
-            self.services.mac = None
-            self.services.ai = None
-            self.services.transfer = None
-            self.services.voice = None
-            self.services.audio = None
-            self.services.video = None
-            self.services.video_transport = None
-            self.services.cognitive_radio = None
-            self._audio_active = False
-            self._video_active = False
-            self._video_preview_label = None
-            self._video_photo = None
+            try:
+                self.services.sessions.disconnect()
+            finally:
+                # The coordinator attempts every resource close and radio
+                # disconnect; clear GUI references even if a close reports error.
+                self.services.mac = None
+                self.services.ai = None
+                self.services.transfer = None
+                self.services.voice = None
+                self.services.audio = None
+                self.services.video = None
+                self.services.video_transport = None
+                self.services.cognitive_radio = None
+                self._audio_active = False
+                self._video_active = False
+                self._video_preview_label = None
+                self._video_photo = None
             self._mac_text.set("Disconnected")
             self._record("Radio disconnected", subsystem="session")
             self._refresh_status()
