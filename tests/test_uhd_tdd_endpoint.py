@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from adaptive_sdr.hardware import RadioConfig, RadioSession, UhdBurstTransport, UhdTddRadioEndpoint
 from adaptive_sdr.mac.architecture import DeliveryPolicy
@@ -95,3 +96,34 @@ def test_uhd_tdd_endpoint_schedules_rx_in_a_future_peer_slot():
     assert backend.timed_rx[0][0] == 0.022
     assert result.result.slot.start_ns == 22_000_000
     session.close()
+
+
+def test_external_timebase_setup_requires_reference_lock_before_pps_reset():
+    class ReferenceBackend:
+        def __init__(self, locked):
+            self.locked = locked
+            self.configured = False
+            self.reset = False
+
+        def configure_external_timebase(self):
+            self.configured = True
+
+        def wait_for_external_reference(self, timeout):
+            return self.locked
+
+        def set_time_next_pps(self, seconds):
+            self.reset = True
+
+    config = RadioConfig(
+        frequency_hz=915e6, sample_rate=4e6, gain_db=0,
+        channels=(0,), serial="TEST-DEVICE",
+    )
+    unlocked = ReferenceBackend(False)
+    with pytest.raises(RuntimeError, match="not locked"):
+        UhdTddRadioEndpoint.prepare_external_timebase(RadioSession(unlocked, config))
+    assert unlocked.configured
+    assert not unlocked.reset
+
+    locked = ReferenceBackend(True)
+    UhdTddRadioEndpoint.prepare_external_timebase(RadioSession(locked, config))
+    assert locked.configured and locked.reset
