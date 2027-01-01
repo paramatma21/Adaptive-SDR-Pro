@@ -198,3 +198,18 @@ def test_cognitive_software_check_covers_sensing_interference_and_fail_closed_po
     assert result["protected_band_blocked"] is True
     assert result["rf_used"] is False
     assert result["regulatory_clearance_established"] is False
+
+
+def test_phase17_runner_reports_software_pass_and_hardware_pending():
+    from scripts.phase17_research_validation import run_phase17_software_checks
+
+    report = run_phase17_software_checks(iterations=5)
+    assert report["overall_software_status"] == "PASS"
+    assert report["hardware_used"] is False
+    assert report["hardware_validation"] == "PENDING"
+    assert report["checks"]["17.11"]["status"] == "PASS"
+    assert report["checks"]["17.15"]["status"] == "PASS"
+    assert report["checks"]["17.16"]["status"] == "PASS"
+    assert report["checks"]["17.17"]["status"] == "PASS"
+    assert report["checks"]["17.19"]["comparison_status"].startswith("awaiting")
+    assert report["checks"]["17.21"]["status"] == "PASS"
