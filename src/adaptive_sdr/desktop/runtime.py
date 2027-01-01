@@ -176,7 +176,7 @@ class DesktopRuntimeBundle:
         frequencies_hz,
         noise_power: float,
         observations_provider,
-        receiver_feedback_provider,
+        receiver_feedback_provider=None,
         protection_policy,
         requests,
         current_power_dbm: float,
@@ -190,7 +190,9 @@ class DesktopRuntimeBundle:
         invent channel availability or receiver feedback.
         """
         from adaptive_sdr.desktop.services.cognitive_radio import CognitiveRadioService
-        from adaptive_sdr.spectrum.decision_service import CognitiveDecisionService
+        from adaptive_sdr.spectrum.decision_service import (
+            CognitiveDecisionService, MacArqMetricsProvider, MacReceiverFeedbackProvider,
+        )
         from adaptive_sdr.spectrum.scanning import SpectrumScanService
 
         session = getattr(radio_service, "session", None)
@@ -204,6 +206,13 @@ class DesktopRuntimeBundle:
             noise_power=noise_power,
             capture=radio_service.capture_spectrum,
         )
+        if receiver_feedback_provider is None:
+            clock_ns = session.hardware_time_ns
+            receiver_feedback_provider = MacReceiverFeedbackProvider(
+                mac_service.runtime.node.quality,
+                MacArqMetricsProvider(mac_service.runtime.node, clock_ns),
+                clock_ns=clock_ns,
+            )
         decision_service = CognitiveDecisionService(
             scanner,
             observations=observations_provider,
