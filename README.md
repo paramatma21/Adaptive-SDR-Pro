@@ -14,10 +14,10 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 11 | Advanced AI controller | ✅ Software completed — 82 tests and 5 subtests passed; 16,000-decision benchmark passed |
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software validated — 13 focused tests passed; cumulative suite now 2,088 passed, 237 subtests passed, no skips; B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
-| 14 | Cognitive radio | 🟡 Multi-frequency scan/waterfall GUI and fresh-feedback decision/retune services implemented; current full-suite validation pending; two-USRP validation pending |
-| 15 | Security and networking | 🟡 Secure TDD MAC/PHY plus UHD hardware-time TX/RX transport implemented; shared 10 MHz/PPS setup and RF validation pending |
-| 16 | Unified desktop application | 🟡 GUI now includes cognitive scan/switch and AI feedback-provider integration; media/transfer adapters poll when injected; default launcher still requires a live MAC/PHY runtime composition |
-| 17 | Performance optimization, hardware and research validation | 🟡 Software implementation through 17.21; full GitHub Actions suite **2,289 passed, 43 skipped, 197 subtests passed**; sourced competitor comparison and physical hardware validation remain pending |
+| 14 | Cognitive radio | ✅ Multi-frequency scanning, waterfall, external primary-user observations, live MAC SNR/PER feedback, fail-closed decisions and guarded retune/rollback implemented; RF validation pending |
+| 15 | Security and networking | ✅ Signed mutual device authentication, directional keys, secure MAC/PHY, replay protection and secure TDD runtime implemented; shared-clock RF validation pending |
+| 16 | Unified desktop application | ✅ Single GUI dynamically composes selected UHD device, bidirectional MAC/TDD, feedback-gated ACM, secure sessions, PTT voice, H.264 file video, reliable file transfer and cognitive-radio controls; physical validation pending |
+| 17 | Performance optimization, hardware and research validation | ✅ Software milestones implemented through 17.21, including matched internal ACM baseline; external platform comparison and physical RF experiments remain pending |
 
 See [ROADMAP.md](ROADMAP.md) for milestone scope and validation boundaries.
 
@@ -34,7 +34,7 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 
 ## Phase 16 — Unified Desktop Application
 
-**Status: the Phase 16 service modules and GUI integration hooks are implemented. The unified GUI now includes cognitive scan/switch and accepted receiver-feedback polling; a real live MAC/PHY runtime must still be supplied to the composition root for end-to-end operation.**
+**Status: Phase 16 software integration is implemented.** The default launcher discovers compatible UHD devices and builds the communication runtime after the user connects a device and establishes a peer session; it does not hardcode a USRP serial or open hardware at launch.
 
 1. Unified desktop application architecture.
 2. Application interface design.
@@ -53,7 +53,28 @@ See [Phase 14 cognitive radio](docs/phase14_cognitive_radio.md).
 15. Application logging and error handling (implemented; **12 focused tests passed**).
 16. Complete integrated application validation (**110 Phase 16 focused tests passed**).
 
-The unified launcher composes device discovery, radio/session control, modulation configuration, spectrum/link telemetry, logging, optional cognitive scan/retune service, and optional AI/audio/video/transfer adapters. The AI adapter can poll a provider for accepted session-bound receiver reports and measured BER/PER counters. Audio/video services are serviced by the GUI polling loop, and file transfer submits MAC packets through the configured submitter. These live services still require the actual MAC/PHY runtime, capture devices and secure session objects to be supplied; the default launcher does not fabricate them. TX is not exposed as a raw GUI action. A software validation PASS does not establish over-the-air hardware qualification.
+The unified launcher dynamically composes the selected radio session, bidirectional TDD MAC/PHY runtime, signed peer authentication and secure codec (secure mode enabled by default), live compact-ACM modulation driven by accepted receiver reports, PTT/Opus voice, H.264 prerecorded-video transfer, reliable file transfer and multi-frequency spectrum monitoring. The GUI has explicit peer addresses/roles and shared 10 MHz/PPS confirmation; serials are discovered and selected at runtime. Cognitive switching requires a fresh external primary-user JSON observation for every candidate frequency plus measured MAC SNR/SINR and peer ACK/NACK PER; missing or stale inputs fail closed. Retuning pauses MAC traffic and restores the previous RX/TX frequencies if a tune fails. TX is not exposed as a raw GUI action. A software validation PASS does not establish over-the-air hardware qualification.
+
+## Run the unified desktop
+
+From the repository root with Python 3.12, UHD and the project dependencies installed:
+
+```powershell
+python apps/unified_desktop.py
+```
+
+For PTT audio and H.264 video dependencies, install the optional media extra:
+
+```powershell
+python -m pip install -e ".[media]"
+```
+
+The app discovers devices at runtime. For a two-radio TDD peer session, connect
+a common external 10 MHz/PPS reference to both radios and confirm it in the
+radio page. Secure mode requires exchanging public identity files between
+peers. Video uses a selected prerecorded file; no webcam is required. The
+cognitive-radio input format and fail-closed rules are documented in
+[Phase 14 primary-user observations](docs/phase14_primary_user_observation_input.md).
 
 Milestone 16.2 adds the Tkinter unified desktop shell and launcher at `apps/unified_desktop.py`. Milestone 16.3 adds asynchronous UHD device discovery. Milestone 16.5 adds explicit TX/RX IQ stream operations to the radio service; TX is opt-in and streams are never started implicitly. Its focused test suite passed **9 tests in 2.05s**. Milestone 16.6 adds a backend modulation configuration service with manual and feedback-adaptive modes; AI modulation changes require accepted receiver feedback. Milestone 16.7 adds an adapter for the existing feedback-gated AI MAC runtime. Milestone 16.8 adds a live audio service coordinating existing audio capture/playback adapters with injected established voice transmit/receive paths; its 7 focused tests passed as part of the developer-reported **19 passed in 2.08s** across 16.6–16.8. Milestone 16.9 adds a live video service coordinating RGB24 capture, H.264 encoding, existing video MAC transmit callbacks, and the established receive/playout worker. Its 9 focused tests passed in **4.06s**. Milestone 16.10 adds file and generic data transfer over the existing session-scoped MAC fragmentation/reassembly service, with safe filename metadata and SHA-256 verification; 13 focused tests passed. Milestone 16.11 adds a desktop service adapter over the existing cognitive-radio SpectrumMonitor, exposing immutable channel snapshots and counts to the unified application without duplicating RF acquisition; 7 focused tests passed. Milestone 16.12 adds a bounded real-time channel-quality dashboard adapter over accepted MAC receiver feedback, exposing SINR, optional SNR, training EVM, CFO, freshness and rolling summaries; 8 focused tests passed. Milestone 16.13 adds a packet/error telemetry adapter over MAC feedback, reassembly and heartbeat snapshots, exposing ACK/NACK, pending, expiry, checksum, duplicate, rejection, capacity and RTT counters; **8 focused tests passed**. Milestone 16.15 adds a bounded structured application log and error-reporting service, with optional forwarding to a configured standard-library logger and no implicit file creation; **12 focused tests passed**. Milestone 16.16 adds cross-service acceptance tests for discovery, radio/session lifecycle, logging, failure handling and feedback-gated modulation. The 2027-01-01 addendum wires optional timestamped MAC feedback into the AI adapter and the cognitive scan/switch action into the unified GUI; focused regression validation is pending. See [Phase 16.16 integrated validation](docs/phase16_milestone16_16_integrated_validation.md). See [Phase 16.15 application logging](docs/phase16_milestone16_15_logging.md). See [Phase 16.13 packet statistics](docs/phase16_milestone16_13_packet_statistics.md). Milestone 16.14 adds a session coordinator with explicit lifecycle states, unique session IDs after confirmed radio connection, exclusive TX/RX stream control, reverse-order session resource cleanup, and failure reporting; **11 focused tests passed**. See [Phase 16.14 connection and session management](docs/phase16_milestone16_14_session_management.md). See [Phase 16.12 channel-quality dashboard](docs/phase16_milestone16_12_channel_quality.md). See [Phase 16.11 spectrum dashboard integration](docs/phase16_milestone16_11_spectrum_dashboard.md). See [Phase 16.6 modulation configuration](docs/phase16_milestone16_6_modulation_configuration.md), [Phase 16.7 AI controller integration](docs/phase16_milestone16_7_ai_controller.md),  [Phase 16.9 live video communication](docs/phase16_milestone16_9_live_video.md), and [Phase 16.10 file/data transfer](docs/phase16_milestone16_10_file_data_transfer.md). See [Phase 16.2 desktop shell](docs/phase16_milestone16_2_desktop_shell.md), [Phase 16.3 USRP device detection](docs/phase16_milestone16_3_usrp_device_detection.md), and [Phase 16.5 TX/RX integration](docs/phase16_milestone16_5_tx_rx_integration.md).
 
