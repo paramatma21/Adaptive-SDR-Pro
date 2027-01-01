@@ -18,4 +18,4 @@ This milestone connects spectrum telemetry to the unified desktop service layer.
 
 Focused tests cover publication and dashboard counts, shared monitor integration, empty snapshots, invalid/stale observations, close behavior, and constructor validation.
 
-**Status: implementation committed; developer test run pending.**
+**Status: PASS.** The developer ran the focused Phase 16.11 suite: **7 passed**.
