@@ -131,17 +131,17 @@ class MacCommunicationService:
         """Submit a prebuilt MAC service request under the shared runtime lock."""
         if not isinstance(request, ServiceRequest):
             raise ValueError("expected a ServiceRequest")
-        with self._lock:
-            if self._closed or self._thread is None or not self._thread.is_alive():
-                raise RuntimeError("MAC communication service is not running")
-            now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
-            if request.submitted_ns > now_ns:
-                raise ValueError("prebuilt MAC request timestamp is in the future")
-            with self._runtime_lock:
+        with self._runtime_lock:
+            with self._lock:
+                if self._closed or self._thread is None or not self._thread.is_alive():
+                    raise RuntimeError("MAC communication service is not running")
+                now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
+                if request.submitted_ns > now_ns:
+                    raise ValueError("prebuilt MAC request timestamp is in the future")
                 result = self.runtime.node.submit(request, now_ns)
-            if result.accepted:
-                self._submitted += 1
-            return result
+                if result.accepted:
+                    self._submitted += 1
+                return result
 
     def submit(
         self,
@@ -157,20 +157,20 @@ class MacCommunicationService:
             raise ValueError("invalid stream ID")
         if not isinstance(policy, DeliveryPolicy):
             raise ValueError("invalid delivery policy")
-        with self._lock:
-            if self._closed or self._thread is None or not self._thread.is_alive():
-                raise RuntimeError("MAC communication service is not running")
-            if self._next_request_id > UINT64_MAX:
-                raise OverflowError("application request ID space exhausted")
-            request_id = self._next_request_id
-            self._next_request_id += 1
-            now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
-            request = ServiceRequest(request_id, stream_id, payload, policy, now_ns)
-            with self._runtime_lock:
+        with self._runtime_lock:
+            with self._lock:
+                if self._closed or self._thread is None or not self._thread.is_alive():
+                    raise RuntimeError("MAC communication service is not running")
+                if self._next_request_id > UINT64_MAX:
+                    raise OverflowError("application request ID space exhausted")
+                request_id = self._next_request_id
+                self._next_request_id += 1
+                now_ns = self.runtime.radio_endpoint.session.hardware_time_ns()
+                request = ServiceRequest(request_id, stream_id, payload, policy, now_ns)
                 result = self.runtime.node.submit(request, now_ns)
-            if result.accepted:
-                self._submitted += 1
-            return result
+                if result.accepted:
+                    self._submitted += 1
+                return result
 
     def receive_deliveries(self, maximum: int | None = None) -> tuple:
         """Return and remove up to maximum completed application SDUs."""
