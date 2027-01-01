@@ -60,5 +60,5 @@ def test_expiration_invalidates_cached_order_and_releases_frames():
     snapshot = scheduler.snapshot(BASE + 6)
     assert snapshot.queued_frames == 0
     assert snapshot.expired_frames == 1
+    assert scheduler._ordered_cache is None
     assert scheduler._ordered() == ()
-    assert scheduler._ordered() is not cached
