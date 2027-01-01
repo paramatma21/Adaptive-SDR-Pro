@@ -19,6 +19,8 @@ _VERSION = 1
 _OFFER = 1
 _RESPONSE = 2
 _HEADER = struct.Struct("!4sBBH")
+_SESSION_DOMAIN = b"Adaptive-SDR-Pro/secure-mac-binding/v1"
+_SESSION_ID_BYTES = 32
 
 
 def _control_packet(source: int, destination: int, kind: int, body: bytes) -> MacPacket:
@@ -97,7 +99,13 @@ class UhdSecurePeerHandshake:
 
         if connection.role == ConnectionRole.INITIATOR:
             offer, ephemeral = create_offer(identity)
-            outbound = _control_packet(local, peer, _OFFER, offer.encode())
+            session_binding = bytes.fromhex(connection.session.session_id)
+            if len(session_binding) != _SESSION_ID_BYTES:
+                raise ValueError("unexpected MAC session identifier length")
+            offer_wire = offer.encode()
+            offer_signature = identity.sign(_SESSION_DOMAIN + session_binding + offer_wire)
+            offer_body = session_binding + offer_wire + offer_signature
+            outbound = _control_packet(local, peer, _OFFER, offer_body)
             while time.monotonic() < deadline:
                 radio_endpoint.send_packet(
                     outbound, phy_sequence=sequence,
@@ -115,10 +123,21 @@ class UhdSecurePeerHandshake:
                         continue
                     if kind != _RESPONSE:
                         continue
-                    response = HandshakeResponse.decode(body)
-                    return finish_handshake(
-                        offer, response, ephemeral, trust_store
-                    )
+                    if len(body) <= _SESSION_ID_BYTES + 64:
+                        raise ValueError("truncated session-bound secure response")
+                    bound_session = body[:_SESSION_ID_BYTES]
+                    response_wire = body[_SESSION_ID_BYTES:-64]
+                    binding_signature = body[-64:]
+                    if bound_session != session_binding:
+                        raise ValueError("secure response belongs to another MAC session")
+                    if not trust_store.verify(
+                        HandshakeResponse.decode(response_wire).device_id,
+                        _SESSION_DOMAIN + session_binding + offer_wire + response_wire,
+                        binding_signature,
+                    ):
+                        raise ValueError("peer did not authenticate this MAC session")
+                    response = HandshakeResponse.decode(response_wire)
+                    return finish_handshake(offer, response, ephemeral, trust_store)
             raise TimeoutError("authenticated peer response was not received")
 
         if connection.role != ConnectionRole.RESPONDER:
@@ -136,9 +155,28 @@ class UhdSecurePeerHandshake:
                     continue
                 if kind != _OFFER:
                     continue
-                offer = HandshakeOffer.decode(body)
+                if len(body) <= _SESSION_ID_BYTES + 64:
+                    raise ValueError("truncated session-bound secure offer")
+                bound_session = body[:_SESSION_ID_BYTES]
+                offer_wire = body[_SESSION_ID_BYTES:-64]
+                binding_signature = body[-64:]
+                expected_session = bytes.fromhex(connection.session.session_id)
+                if bound_session != expected_session:
+                    raise ValueError("secure offer belongs to another MAC session")
+                offer = HandshakeOffer.decode(offer_wire)
+                if not trust_store.verify(
+                    offer.device_id,
+                    _SESSION_DOMAIN + expected_session + offer_wire,
+                    binding_signature,
+                ):
+                    raise ValueError("initiator did not authenticate this MAC session")
                 response, channel = accept_offer(offer, identity, trust_store)
-                outbound = _control_packet(local, peer, _RESPONSE, response.encode())
+                response_wire = response.encode()
+                response_signature = identity.sign(
+                    _SESSION_DOMAIN + expected_session + offer_wire + response_wire
+                )
+                response_body = expected_session + response_wire + response_signature
+                outbound = _control_packet(local, peer, _RESPONSE, response_body)
                 radio_endpoint.send_packet(
                     outbound, phy_sequence=sequence,
                     modulation="BPSK", coding="repetition",
