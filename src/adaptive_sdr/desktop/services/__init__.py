@@ -12,7 +12,13 @@ from .video import VideoCommunicationService, VideoCommunicationSnapshot
 from .spectrum import SpectrumDashboardService
 from .channel_quality import ChannelQualityDashboardService, ChannelQualityDashboardSnapshot, ChannelQualitySample
 from .packet_statistics import PacketStatisticsService, PacketStatisticsSnapshot
-from .logging import (\n    ApplicationLogRecord,\n    ApplicationLoggingService,\n    ApplicationLoggingSnapshot,\n    LogLevel,\n)\nfrom .transfer import (
+from .logging import (
+    ApplicationLogRecord,
+    ApplicationLoggingService,
+    ApplicationLoggingSnapshot,
+    LogLevel,
+)
+from .transfer import (
     CompletedTransfer,
     FileDataTransferService,
     FileDataTransferSnapshot,
