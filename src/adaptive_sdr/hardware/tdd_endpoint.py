@@ -20,6 +20,7 @@ from adaptive_sdr.mac.tdd import TddScheduledPort, sample_airtime_ns
 class UhdTddTransmission:
     burst: object
     transport_report: dict
+    adaptive_result: object | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +91,24 @@ class UhdTddRadioEndpoint:
             device_time_s=burst.reservation.start_ns / 1_000_000_000,
         )
         return UhdTddTransmission(burst, report)
+
+    def send_ai_packet(self, ai_controller, packet, *, phy_sequence: int,
+                       retry: bool = False) -> UhdTddTransmission:
+        """Run feedback-gated AI selection, then transmit its prepared TDD burst."""
+        prepare = getattr(ai_controller, "prepare", None)
+        if not callable(prepare):
+            raise ValueError("AI controller must expose prepare(packet, sequence, now_ns)")
+        now_ns = self.session.hardware_time_ns()
+        adaptive = prepare(packet, phy_sequence, now_ns, retry=retry)
+        burst = getattr(adaptive, "burst", None)
+        if burst is None or not hasattr(burst, "reservation") or not hasattr(burst, "iq"):
+            raise RuntimeError("AI controller returned an invalid prepared TDD burst")
+        report = self.transport.send_burst_at(
+            burst.iq,
+            burst.reservation,
+            device_time_s=burst.reservation.start_ns / 1_000_000_000,
+        )
+        return UhdTddTransmission(burst, report, adaptive)
 
     def receive_peer_slot(self, *, timeout: float = 0.1) -> UhdTddReception:
         """Schedule a full peer TX-slot capture and pass IQ through the MAC/PHY."""
