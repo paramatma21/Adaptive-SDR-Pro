@@ -65,3 +65,67 @@ def test_uhd_backend_accepts_explicit_serial_or_full_device_address(monkeypatch)
     backend.open(_config("type=b200,serial=DEF456"))
     assert created[-1].args == "type=b200,serial=DEF456"
     backend.close()
+
+
+
+def test_uhd_backend_retune_updates_both_directions_and_rejects_active_streams():
+    class TunableDevice:
+        def __init__(self):
+            self.rx = {}
+            self.tx = {}
+
+        def set_rx_freq(self, value, channel):
+            self.rx[channel] = value
+
+        def set_tx_freq(self, value, channel):
+            self.tx[channel] = value
+
+    backend = UHDBackend(allow_tx=True)
+    backend.device = TunableDevice()
+    backend.tx = object()
+    backend.config = RadioConfig(
+        frequency_hz=915e6, sample_rate=4e6, gain_db=10,
+        channels=(0,), tx_frequency_hz=915e6,
+    )
+
+    assert backend.retune(920e6) == 920e6
+    assert backend.device.rx == {0: 920e6}
+    assert backend.device.tx == {0: 920e6}
+    assert backend.config.frequency_hz == 920e6
+    assert backend.config.tx_settings().frequency_hz == 920e6
+
+    backend._rx_active = True
+    with pytest.raises(RuntimeError, match="stream is active"):
+        backend.retune(925e6)
+
+
+def test_uhd_backend_retune_rolls_back_if_one_direction_fails():
+    class FailingDevice:
+        def __init__(self):
+            self.rx = {0: 915e6}
+            self.tx = {0: 915e6}
+            self.fail_once = True
+
+        def set_rx_freq(self, value, channel):
+            self.rx[channel] = value
+
+        def set_tx_freq(self, value, channel):
+            if value == 920e6 and self.fail_once:
+                self.fail_once = False
+                raise RuntimeError("TX tune failed")
+            self.tx[channel] = value
+
+    backend = UHDBackend(allow_tx=True)
+    backend.device = FailingDevice()
+    backend.tx = object()
+    backend.config = RadioConfig(
+        frequency_hz=915e6, sample_rate=4e6, gain_db=10,
+        channels=(0,), tx_frequency_hz=915e6,
+    )
+
+    with pytest.raises(RuntimeError, match="TX tune failed"):
+        backend.retune(920e6)
+
+    assert backend.device.rx == {0: 915e6}
+    assert backend.device.tx == {0: 915e6}
+    assert backend.config.frequency_hz == 915e6
