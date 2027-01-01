@@ -1,25 +1,39 @@
-"""Unified Tkinter application shell for Adaptive SDR Pro.
+"""Unified desktop application for Adaptive SDR Pro.
 
-Milestones 16.2–16.3 supply the desktop shell and non-invasive UHD device
-discovery. Discovery runs outside the UI thread and does not open a radio,
-configure RF settings, start a stream, or claim that a peer is connected.
+The window owns the desktop service composition and presents live service state.
+Hardware is never opened on launch; device discovery, connection, and RX start
+are explicit user actions. Media and AI services are injected only when their
+existing PHY/MAC runtime adapters are available.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass
 import queue
 import threading
+import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, messagebox, ttk
+from typing import Callable
 
-from adaptive_sdr.desktop.services.devices import DeviceDiscoveryService
+from adaptive_sdr.desktop.services import (
+    AIControllerService,
+    ApplicationLoggingService,
+    AudioCommunicationService,
+    ChannelQualityDashboardService,
+    DesktopSessionService,
+    DeviceDiscoveryService,
+    FileDataTransferService,
+    ModulationConfigService,
+    PacketStatisticsService,
+    RadioConnectionService,
+    SpectrumDashboardService,
+    VideoCommunicationService,
+)
+from adaptive_sdr.hardware.config import RadioConfig
 
 
 @dataclass(frozen=True, slots=True)
 class DesktopPage:
-    """Static description of one page in the unified application shell."""
-
     key: str
     title: str
     subtitle: str
@@ -27,83 +41,124 @@ class DesktopPage:
 
 
 PAGE_DEFINITIONS = (
-    DesktopPage(
-        "overview",
-        "Overview",
-        "Unified control room for the Adaptive SDR Pro communication system.",
-        (
-            ("Radio devices", "Radio is not connected; device discovery and connection controls are introduced in milestone 16.3."),
-            ("Communication session", "No peer is connected; transmit and receive session controls are introduced in milestone 16.5."),
-            ("Adaptive controller", "AI decisions will be displayed only after fresh receiver feedback is accepted."),
-            ("System activity", "Application events and subsystem health will appear here as services are integrated."),
-        ),
-    ),
-    DesktopPage(
-        "radio",
-        "Radio configuration",
-        "USRP device selection and radio configuration.",
-        (
-            ("Device selection", "Use Detect USRP devices below to scan for UHD devices without opening or transmitting."),
-            ("Radio parameters", "Frequency, sample rate, gain, bandwidth, and channel configuration are planned for milestone 16.4."),
-            ("Radio state", "No radio session has been opened by this interface."),
-        ),
-    ),
-    DesktopPage(
-        "communication",
-        "Communication",
-        "Transmit, receive, modulation, and multimedia controls.",
-        (
-            ("Transmit and receive", "TX/RX service integration is planned for milestone 16.5."),
-            ("Modulation", "Modulation configuration is planned for milestone 16.6."),
-            ("AI adaptation", "Feedback-gated AI controller integration is planned for milestone 16.7."),
-            ("Live media and transfer", "Audio, video, and file/data transfer are planned for milestones 16.8–16.10."),
-        ),
-    ),
-    DesktopPage(
-        "monitoring",
-        "Spectrum and link",
-        "Spectrum visibility and live communication-quality telemetry.",
-        (
-            ("Spectrum monitor", "The existing spectrum monitor will be integrated in milestone 16.11."),
-            ("Channel quality", "Receiver feedback and link-quality metrics are planned for milestone 16.12."),
-            ("Packet statistics", "Packet delivery, loss, retry, and error metrics are planned for milestone 16.13."),
-        ),
-    ),
-    DesktopPage(
-        "logs",
-        "Logs and sessions",
-        "Application events, session lifecycle, and error visibility.",
-        (
-            ("Connection and session", "Centralized connection/session management is planned for milestone 16.14."),
-            ("Application log", "Structured application logging and error handling are planned for milestone 16.15."),
-            ("Validation", "Integrated software validation is planned for milestone 16.16."),
-        ),
-    ),
+    DesktopPage("overview", "Overview",
+                "Unified control room for the Adaptive SDR Pro communication system.",
+                (("Radio", "Not connected — connect a discovered UHD device from Radio configuration."),
+                 ("Communication", "AI modulation is applied only after fresh receiver feedback is accepted."),
+                 ("Media", "Audio and video are available when their existing MAC/PHY adapters are supplied."),
+                 ("System", "Live service health, session state, and application events are shown here."))),
+    DesktopPage("radio", "Radio configuration",
+                "Discover and explicitly connect a compatible UHD USRP.",
+                (("Device discovery", "Scan for available UHD devices. Discovery does not open or transmit."),
+                 ("Radio parameters", "Configure center frequency, sample rate, gain, and channel."),
+                 ("Radio session", "Connect, start RX, stop the stream, and disconnect explicitly."))),
+    DesktopPage("communication", "Communication",
+                "Modulation, feedback-gated AI, live media, and file/data transfer.",
+                (("Modulation", "Choose BPSK, QPSK, or 16QAM manually, or enable feedback-adaptive selection."),
+                 ("AI controller", "The controller reports its actual state; no synthetic receiver feedback is generated."),
+                 ("Multimedia", "Audio/video controls activate only when valid pipeline adapters are attached."),
+                 ("File/data", "Transfers use the MAC fragmentation endpoint and require a MAC packet submitter."))),
+    DesktopPage("monitoring", "Spectrum and link",
+                "Live spectrum, accepted receiver-quality reports, and MAC packet statistics.",
+                (("Spectrum", "Displays observations published by the spectrum sensing pipeline."),
+                 ("Channel quality", "Displays fresh accepted receiver feedback only."),
+                 ("Packet statistics", "Displays counters from MAC feedback, reassembly, and health snapshots."))),
+    DesktopPage("logs", "Logs and sessions",
+                "Session lifecycle, subsystem events, warnings, and errors.",
+                (("Session", "Connection and stream state are managed by the desktop session service."),
+                 ("Application log", "Structured bounded logs are available in this page."),
+                 ("Shutdown", "Active streams and registered resources are closed on application exit."))),
 )
 
 
-class UnifiedDesktopApplication:
-    """Single-window application shell with a left navigation rail."""
+@dataclass
+class DesktopServices:
+    """Single composition root for desktop adapters.
 
-    def __init__(self, root: tk.Tk) -> None:
+    AI/audio/video/transfer are optional because they require live MAC/PHY
+    objects and device adapters owned by the communication runtime.
+    """
+    devices: DeviceDiscoveryService
+    radio: RadioConnectionService
+    sessions: DesktopSessionService
+    modulation: ModulationConfigService
+    spectrum: SpectrumDashboardService
+    channel_quality: ChannelQualityDashboardService
+    packet_statistics: PacketStatisticsService
+    logging: ApplicationLoggingService
+    ai: AIControllerService | None = None
+    audio: AudioCommunicationService | None = None
+    video: VideoCommunicationService | None = None
+    transfer: FileDataTransferService | None = None
+    submit_transfer_packets: Callable | None = None
+
+    @classmethod
+    def create(cls, *, ai_runtime=None, audio=None, video=None, transfer=None,
+               submit_transfer_packets=None) -> "DesktopServices":
+        radio = RadioConnectionService()
+        return cls(
+            devices=DeviceDiscoveryService(),
+            radio=radio,
+            sessions=DesktopSessionService(radio),
+            modulation=ModulationConfigService(),
+            spectrum=SpectrumDashboardService(),
+            channel_quality=ChannelQualityDashboardService(),
+            packet_statistics=PacketStatisticsService(),
+            logging=ApplicationLoggingService(),
+            ai=None if ai_runtime is None else AIControllerService(ai_runtime),
+            audio=audio,
+            video=video,
+            transfer=transfer,
+            submit_transfer_packets=submit_transfer_packets,
+        )
+
+    def close(self) -> None:
+        errors = []
+        try:
+            self.sessions.close()
+        except Exception as exc:
+            errors.append(exc)
+        for service in (self.audio, self.video, self.transfer, self.spectrum,
+                        self.channel_quality, self.packet_statistics, self.logging):
+            if service is None:
+                continue
+            try:
+                service.close()
+            except Exception as exc:
+                errors.append(exc)
+        if errors:
+            raise RuntimeError("desktop shutdown errors: " + "; ".join(map(str, errors)))
+
+
+class UnifiedDesktopApplication:
+    """Functional single-window desktop controller over existing services."""
+
+    def __init__(self, root: tk.Tk, services: DesktopServices | None = None) -> None:
         self.root = root
+        self.services = services or DesktopServices.create()
         self._pages = {page.key: page for page in PAGE_DEFINITIONS}
         self._nav_buttons: dict[str, ttk.Button] = {}
-        self._current_page = "overview"
-        self._device_discovery = DeviceDiscoveryService()
         self._device_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
         self._device_thread: threading.Thread | None = None
-        self._device_status_text = "Not scanned yet — detection does not connect or transmit."
+        self._devices = {}
+        self._audio_active = False
+        self._video_active = False
+        self._closed = False
+        self._device_status = tk.StringVar(value="Not scanned")
+        self._session_status = tk.StringVar(value="Disconnected")
+        self._modulation_status = tk.StringVar(value="QPSK · manual")
+        self._monitor_text = tk.StringVar(value="No receiver or spectrum observations yet.")
+        self._ai_text = tk.StringVar(value="AI runtime not attached")
+        self._log_text = None
 
         root.title("Adaptive SDR Pro — Unified Desktop Application")
-        root.geometry("1180x760")
-        root.minsize(900, 620)
-        root.configure(background="#eef2f6")
+        root.geometry("1240x820")
+        root.minsize(980, 680)
         self._configure_style()
         self._build_shell()
         self.show_page("overview")
         root.protocol("WM_DELETE_WINDOW", self.close)
-        root.after(100, self._poll_device_updates)
+        root.after(100, self._poll)
 
     def _configure_style(self) -> None:
         style = ttk.Style(self.root)
@@ -117,8 +172,7 @@ class UnifiedDesktopApplication:
                         font=("Segoe UI", 9))
         style.configure("Nav.TButton", font=("Segoe UI", 10), padding=(12, 10),
                         anchor="w", background="#20334a", foreground="#e8eef5")
-        style.map("Nav.TButton", background=[("active", "#2b4562")],
-                  foreground=[("active", "#ffffff")])
+        style.map("Nav.TButton", background=[("active", "#2b4562")])
         style.configure("ActiveNav.TButton", font=("Segoe UI", 10, "bold"),
                         padding=(12, 10), anchor="w", background="#315b82",
                         foreground="#ffffff")
@@ -126,161 +180,371 @@ class UnifiedDesktopApplication:
                         font=("Segoe UI", 23, "bold"))
         style.configure("Subtitle.TLabel", background="#eef2f6", foreground="#5d6c7d",
                         font=("Segoe UI", 10))
-        style.configure("Section.TLabelframe.Label", background="#ffffff",
+        style.configure("Card.TLabelframe", background="#ffffff", padding=12)
+        style.configure("Card.TLabelframe.Label", background="#ffffff",
                         foreground="#1c3045", font=("Segoe UI", 10, "bold"))
-        style.configure("Card.TFrame", background="#ffffff", relief="solid", borderwidth=1)
-        style.configure("CardTitle.TLabel", background="#ffffff", foreground="#20364c",
-                        font=("Segoe UI", 11, "bold"))
-        style.configure("CardBody.TLabel", background="#ffffff", foreground="#657487",
-                        font=("Segoe UI", 9), wraplength=330)
         style.configure("Status.TLabel", background="#e3eaf1", foreground="#43566b",
                         padding=(12, 7), font=("Segoe UI", 9))
 
     def _build_shell(self) -> None:
         shell = ttk.Frame(self.root, style="App.TFrame")
         shell.pack(fill="both", expand=True)
-
         sidebar = ttk.Frame(shell, style="Sidebar.TFrame", width=220, padding=(16, 20))
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
         ttk.Label(sidebar, text="ADAPTIVE SDR", style="SidebarTitle.TLabel").pack(anchor="w")
         ttk.Label(sidebar, text="PRO  |  UNIFIED CONTROL", style="SidebarHint.TLabel").pack(
-            anchor="w", pady=(4, 24)
-        )
+            anchor="w", pady=(4, 24))
         ttk.Separator(sidebar).pack(fill="x", pady=(0, 14))
-
         for page in PAGE_DEFINITIONS:
-            button = ttk.Button(
-                sidebar,
-                text=page.title,
-                style="Nav.TButton",
-                command=lambda key=page.key: self.show_page(key),
-            )
+            button = ttk.Button(sidebar, text=page.title, style="Nav.TButton",
+                                command=lambda key=page.key: self.show_page(key))
             button.pack(fill="x", pady=3)
             self._nav_buttons[page.key] = button
-
         ttk.Frame(sidebar, style="Sidebar.TFrame").pack(fill="both", expand=True)
-        ttk.Label(sidebar, text="SOFTWARE INTERFACE", style="SidebarHint.TLabel").pack(anchor="w")
-        ttk.Label(sidebar, text="Milestone 16.3", style="SidebarHint.TLabel").pack(
-            anchor="w", pady=(4, 0)
-        )
-
+        ttk.Label(sidebar, text="SERVICE-INTEGRATED UI", style="SidebarHint.TLabel").pack(anchor="w")
         main = ttk.Frame(shell, style="App.TFrame", padding=(26, 22, 26, 14))
         main.pack(side="left", fill="both", expand=True)
         self.page_title = ttk.Label(main, style="PageTitle.TLabel")
         self.page_title.pack(anchor="w")
         self.page_subtitle = ttk.Label(main, style="Subtitle.TLabel")
         self.page_subtitle.pack(anchor="w", pady=(6, 18))
-
         self.content = ttk.Frame(main, style="App.TFrame")
         self.content.pack(fill="both", expand=True, anchor="nw")
+        ttk.Label(main, textvariable=self._session_status, style="Status.TLabel").pack(
+            fill="x", side="bottom", pady=(14, 0))
 
-        self.status = tk.StringVar(value="Application shell ready | No radio session opened")
-        ttk.Label(main, textvariable=self.status, style="Status.TLabel").pack(
-            fill="x", side="bottom", pady=(14, 0)
-        )
+    def _card(self, parent, title: str):
+        return ttk.LabelFrame(parent, text=title, style="Card.TLabelframe")
 
     def show_page(self, key: str) -> None:
-        """Render a known page and update navigation selection."""
         if key not in self._pages:
             raise ValueError(f"unknown desktop page: {key}")
         page = self._pages[key]
-        self._current_page = key
         self.page_title.configure(text=page.title)
         self.page_subtitle.configure(text=page.subtitle)
-
         for page_key, button in self._nav_buttons.items():
             button.configure(style="ActiveNav.TButton" if page_key == key else "Nav.TButton")
-
         for child in self.content.winfo_children():
             child.destroy()
+        {"overview": self._build_overview, "radio": self._build_radio,
+         "communication": self._build_communication, "monitoring": self._build_monitoring,
+         "logs": self._build_logs}[key]()
 
-        columns = 2 if len(page.sections) > 2 else 1
-        for index, (heading, description) in enumerate(page.sections):
-            card = ttk.Frame(self.content, style="Card.TFrame", padding=(18, 16))
-            row, column = divmod(index, columns)
-            card.grid(row=row, column=column, sticky="nsew", padx=6, pady=6)
-            self.content.grid_columnconfigure(column, weight=1, uniform="desktop-cards")
-            self.content.grid_rowconfigure(row, weight=1)
-            ttk.Label(card, text=heading, style="CardTitle.TLabel").pack(anchor="w")
-            ttk.Label(card, text=description, style="CardBody.TLabel").pack(
-                anchor="w", fill="x", pady=(9, 0)
-            )
+    def _build_overview(self) -> None:
+        for i, (title, body) in enumerate(self._pages["overview"].sections):
+            card = self._card(self.content, title)
+            card.grid(row=i // 2, column=i % 2, sticky="nsew", padx=6, pady=6)
+            ttk.Label(card, text=body, wraplength=390).pack(anchor="w")
+        self.content.columnconfigure(0, weight=1)
+        self.content.columnconfigure(1, weight=1)
+        ttk.Label(self.content, textvariable=self._session_status).grid(
+            row=2, column=0, sticky="w", padx=8, pady=10)
+        ttk.Label(self.content, textvariable=self._ai_text, wraplength=700).grid(
+            row=2, column=1, sticky="w", padx=8, pady=10)
 
-        if key == "radio":
-            ttk.Button(
-                self.content,
-                text="Detect USRP devices",
-                command=self._start_device_discovery,
-            ).grid(row=2, column=0, sticky="w", padx=6, pady=(12, 4))
-            self.device_status = tk.StringVar(
-                value=self._device_status_text
-            )
-            ttk.Label(
-                self.content,
-                textvariable=self.device_status,
-                style="CardBody.TLabel",
-                wraplength=700,
-            ).grid(row=3, column=0, columnspan=2, sticky="w", padx=6, pady=4)
+    def _build_radio(self) -> None:
+        card = self._card(self.content, "USRP device")
+        card.grid(row=0, column=0, sticky="ew", padx=6, pady=6)
+        self.device_combo = ttk.Combobox(card, state="readonly", width=54)
+        self.device_combo.pack(side="left", padx=(0, 8))
+        ttk.Button(card, text="Detect devices", command=self._detect).pack(side="left")
+        ttk.Label(self.content, textvariable=self._device_status, wraplength=850).grid(
+            row=1, column=0, sticky="w", padx=8, pady=4)
+        config = self._card(self.content, "Radio configuration")
+        config.grid(row=2, column=0, sticky="ew", padx=6, pady=10)
+        self.frequency = self._entry(config, "Center frequency (MHz)", "2450")
+        self.sample_rate = self._entry(config, "Sample rate (MS/s)", "1")
+        self.gain = self._entry(config, "RX gain (dB)", "30")
+        self.bandwidth = self._entry(config, "Bandwidth (MHz, optional)", "")
+        controls = ttk.Frame(config)
+        controls.pack(fill="x", pady=(10, 0))
+        ttk.Button(controls, text="Connect", command=self._connect).pack(side="left", padx=3)
+        ttk.Button(controls, text="Start RX", command=self._start_rx).pack(side="left", padx=3)
+        ttk.Button(controls, text="Stop stream", command=self._stop_stream).pack(side="left", padx=3)
+        ttk.Button(controls, text="Disconnect", command=self._disconnect).pack(side="left", padx=3)
+        ttk.Label(self.content, text="TX is not exposed as a raw GUI action; it must be admitted by the existing MAC/PHY transmit pipeline.",
+                  wraplength=850).grid(row=3, column=0, sticky="w", padx=8, pady=8)
 
-    def _start_device_discovery(self) -> None:
-        """Run potentially blocking UHD discovery away from the UI thread."""
-        if self._device_thread is not None and self._device_thread.is_alive():
+    def _entry(self, parent, label, default):
+        frame = ttk.Frame(parent)
+        frame.pack(side="left", padx=5, pady=4)
+        ttk.Label(frame, text=label).pack(anchor="w")
+        entry = ttk.Entry(frame, width=18)
+        entry.insert(0, default)
+        entry.pack(anchor="w")
+        return entry
+
+    def _build_communication(self) -> None:
+        card = self._card(self.content, "Modulation configuration")
+        card.grid(row=0, column=0, sticky="ew", padx=6, pady=6)
+        self.modulation_choice = ttk.Combobox(card, state="readonly",
+                                               values=("BPSK", "QPSK", "16QAM"), width=14)
+        self.modulation_choice.set(self.services.modulation.snapshot.modulation)
+        self.modulation_choice.pack(side="left", padx=5)
+        self.mode_choice = ttk.Combobox(card, state="readonly",
+                                        values=("manual", "feedback_adaptive"), width=22)
+        self.mode_choice.set(self.services.modulation.snapshot.selection_mode)
+        self.mode_choice.pack(side="left", padx=5)
+        ttk.Button(card, text="Apply", command=self._apply_modulation).pack(side="left", padx=5)
+        ttk.Label(self.content, textvariable=self._modulation_status).grid(
+            row=1, column=0, sticky="w", padx=8, pady=5)
+        ai = self._card(self.content, "AI feedback controller")
+        ai.grid(row=2, column=0, sticky="ew", padx=6, pady=6)
+        ttk.Label(ai, textvariable=self._ai_text, wraplength=850).pack(anchor="w")
+        media = self._card(self.content, "Live multimedia adapters")
+        media.grid(row=3, column=0, sticky="ew", padx=6, pady=6)
+        self._media_controls(media, "Audio", self.services.audio)
+        self._media_controls(media, "Video", self.services.video)
+        transfer = self._card(self.content, "File/data transfer")
+        transfer.grid(row=4, column=0, sticky="ew", padx=6, pady=6)
+        enabled = self.services.transfer is not None and self.services.submit_transfer_packets is not None
+        ttk.Button(transfer, text="Send file…", command=self._send_file,
+                   state="normal" if enabled else "disabled").pack(side="left")
+        ttk.Label(transfer, text=("MAC transfer submitter attached" if enabled else
+                                  "Unavailable until a live MAC transfer endpoint and packet submitter are attached."),
+                  wraplength=650).pack(side="left", padx=10)
+
+    def _media_controls(self, parent, label, service):
+        ttk.Label(parent, text=f"{label}: ").pack(side="left", padx=(4, 0))
+        if service is None:
+            ttk.Label(parent, text="pipeline adapter not attached").pack(side="left", padx=(0, 18))
             return
-        self._device_status_text = "Searching for UHD devices…"
-        if hasattr(self, "device_status"):
-            self.device_status.set(self._device_status_text)
-        self._device_thread = threading.Thread(
-            target=self._discover_devices_worker,
-            daemon=True,
-            name="asdr-device-discovery",
-        )
-        self._device_thread.start()
+        ttk.Button(parent, text=f"Start {label}", command=lambda s=service, n=label: self._start_media(s, n)).pack(side="left", padx=3)
+        ttk.Button(parent, text=f"Stop {label}", command=lambda s=service, n=label: self._stop_media(s, n)).pack(side="left", padx=(0, 18))
 
-    def _discover_devices_worker(self) -> None:
+    def _build_monitoring(self) -> None:
+        card = self._card(self.content, "Live telemetry")
+        card.pack(fill="both", expand=True, padx=6, pady=6)
+        ttk.Button(card, text="Refresh telemetry", command=self._refresh_telemetry).pack(anchor="w")
+        ttk.Label(card, textvariable=self._monitor_text, justify="left",
+                  wraplength=900).pack(anchor="w", pady=12)
+
+    def _build_logs(self) -> None:
+        card = self._card(self.content, "Application events")
+        card.pack(fill="both", expand=True, padx=6, pady=6)
+        self._log_text = tk.Text(card, height=24, wrap="word", state="disabled")
+        self._log_text.pack(fill="both", expand=True)
+        ttk.Button(card, text="Refresh log", command=self._refresh_logs).pack(anchor="e", pady=(8, 0))
+        self._refresh_logs()
+
+    def _record(self, message: str, level="INFO", subsystem="desktop", error=None):
         try:
-            devices = self._device_discovery.discover()
-            result: tuple[bool, object] = (True, devices)
-        except Exception as exc:
-            result = (False, f"{type(exc).__name__}: {exc}")
-        try:
-            self._device_updates.put_nowait(result)
-        except queue.Full:
+            self.services.logging.log(level, message, subsystem=subsystem, error=error,
+                                      session_id=self.services.sessions.snapshot.session_id)
+        except Exception:
             pass
 
-    def _poll_device_updates(self) -> None:
+    def _detect(self) -> None:
+        if self._device_thread and self._device_thread.is_alive():
+            return
+        self._device_status.set("Searching for UHD devices…")
+        self._device_thread = threading.Thread(target=self._discover_worker, daemon=True)
+        self._device_thread.start()
+
+    def _discover_worker(self):
+        try:
+            self._device_updates.put((True, self.services.devices.discover()))
+        except Exception as exc:
+            self._device_updates.put((False, f"{type(exc).__name__}: {exc}"))
+
+    def _connect(self) -> None:
+        try:
+            label = self.device_combo.get()
+            device = self._devices.get(label)
+            if device is None:
+                raise ValueError("Detect and select a UHD device first")
+            freq = float(self.frequency.get()) * 1e6
+            rate = float(self.sample_rate.get()) * 1e6
+            gain = float(self.gain.get())
+            bw_text = self.bandwidth.get().strip()
+            bandwidth = None if not bw_text else float(bw_text) * 1e6
+            state = self.services.sessions.connect(
+                device, RadioConfig(frequency_hz=freq, sample_rate=rate,
+                                    gain_db=gain, bandwidth_hz=bandwidth))
+            self._record(f"Radio connected: {state.device_serial}", subsystem="radio")
+            self._refresh_status()
+        except Exception as exc:
+            self._record("Radio connection failed", "ERROR", "radio", exc)
+            messagebox.showerror("Radio connection failed", str(exc), parent=self.root)
+
+    def _start_rx(self):
+        try:
+            self.services.sessions.start_rx()
+            self._record("RX stream started", subsystem="radio")
+            self._refresh_status()
+        except Exception as exc:
+            self._record("RX start failed", "ERROR", "radio", exc)
+            messagebox.showerror("RX start failed", str(exc), parent=self.root)
+
+    def _stop_stream(self):
+        try:
+            self.services.sessions.stop_stream()
+            self._record("Radio stream stopped", subsystem="radio")
+            self._refresh_status()
+        except Exception as exc:
+            self._record("Stream stop failed", "ERROR", "radio", exc)
+            messagebox.showerror("Stream stop failed", str(exc), parent=self.root)
+
+    def _disconnect(self):
+        try:
+            self.services.sessions.disconnect()
+            self._record("Radio disconnected", subsystem="session")
+            self._refresh_status()
+        except Exception as exc:
+            self._record("Disconnect failed", "ERROR", "session", exc)
+            messagebox.showerror("Disconnect failed", str(exc), parent=self.root)
+
+    def _apply_modulation(self):
+        try:
+            state = self.services.modulation.configure(
+                modulation=self.modulation_choice.get(),
+                selection_mode=self.mode_choice.get())
+            self._modulation_status.set(f"{state.modulation} · {state.selection_mode}")
+            self._record(f"Modulation configured: {state.modulation} ({state.selection_mode})",
+                         subsystem="modulation")
+        except Exception as exc:
+            self._record("Modulation configuration failed", "ERROR", "modulation", exc)
+            messagebox.showerror("Modulation configuration failed", str(exc), parent=self.root)
+
+    def _start_media(self, service, label):
+        try:
+            service.start()
+            if label == "Audio":
+                self._audio_active = True
+            else:
+                service.start(source_background=True, playback_background=True)
+                self._video_active = True
+            self._record(f"{label} service started", subsystem=label.lower())
+        except Exception as exc:
+            self._record(f"{label} start failed", "ERROR", label.lower(), exc)
+            messagebox.showerror(f"{label} start failed", str(exc), parent=self.root)
+
+    def _stop_media(self, service, label):
+        try:
+            service.close()
+            if label == "Audio":
+                self._audio_active = False
+            else:
+                self._video_active = False
+            self._record(f"{label} service stopped", subsystem=label.lower())
+        except Exception as exc:
+            self._record(f"{label} stop failed", "ERROR", label.lower(), exc)
+            messagebox.showerror(f"{label} stop failed", str(exc), parent=self.root)
+
+    def _send_file(self):
+        path = filedialog.askopenfilename(parent=self.root)
+        if not path:
+            return
+        try:
+            from pathlib import Path
+            source = Path(path)
+            batch = self.services.transfer.send_file(
+                source.name, source.read_bytes(), stream_id=1,
+                now_ns=time.monotonic_ns())
+            self.services.submit_transfer_packets(batch.packets)
+            self._record(f"File queued to MAC: {source.name} ({batch.size_bytes} bytes)",
+                         subsystem="transfer")
+        except Exception as exc:
+            self._record("File transfer submission failed", "ERROR", "transfer", exc)
+            messagebox.showerror("File transfer failed", str(exc), parent=self.root)
+
+    def _refresh_status(self):
+        snap = self.services.sessions.snapshot
+        self._session_status.set(
+            f"Session: {snap.state.value} | ID: {snap.session_id or '—'} | "
+            f"Device: {snap.device_serial or '—'} | Stream: {snap.active_stream or 'idle'}"
+        )
+
+    def _refresh_telemetry(self):
+        spectrum = self.services.spectrum.snapshot()
+        quality = self.services.channel_quality.snapshot(time.monotonic_ns())
+        packets = self.services.packet_statistics.snapshot()
+        latest = quality.latest
+        self._monitor_text.set(
+            f"Spectrum channels observed: {len(spectrum.channels)}\n"
+            f"Receiver feedback: {'fresh' if quality.fresh else 'unavailable/stale'}\n"
+            f"Accepted quality reports: {quality.accepted_reports} | Rejected stale: {quality.rejected_stale}\n"
+            f"Latest SINR: {('—' if latest is None else f'{latest.sinr_db:.2f} dB')}\n"
+            f"Latest SNR: {('—' if latest is None or latest.snr_db is None else f'{latest.snr_db:.2f} dB')}\n"
+            f"Mean CFO: {('—' if quality.mean_cfo_hz is None else f'{quality.mean_cfo_hz:.1f} Hz')}\n"
+            f"Completed messages: {packets.completed_messages} | Expired: {packets.expired_messages}\n"
+            f"Checksum failures: {packets.checksum_failures} | Duplicate packets: {packets.duplicate_packets}\n"
+            f"Reliable ACK success: {('—' if packets.reliable_ack_success_rate is None else f'{packets.reliable_ack_success_rate:.1%}')}"
+        )
+
+    def _refresh_logs(self):
+        if self._log_text is None:
+            return
+        snapshot = self.services.logging.snapshot(limit=250)
+        lines = [f"{r.timestamp.isoformat()}  {r.level.value:<8} [{r.subsystem}] {r.message}"
+                 for r in snapshot.records]
+        self._log_text.configure(state="normal")
+        self._log_text.delete("1.0", "end")
+        self._log_text.insert("end", "\n".join(lines) or "No application events yet.")
+        self._log_text.configure(state="disabled")
+
+    def _refresh_ai(self):
+        if self.services.ai is None:
+            self._ai_text.set("AI runtime not attached — adaptive selection remains unavailable until the live receiver-feedback runtime is supplied.")
+            return
+        try:
+            snapshot = self.services.ai.snapshot()
+            self._ai_text.set(str(snapshot))
+        except Exception as exc:
+            self._ai_text.set(f"AI status unavailable: {type(exc).__name__}: {exc}")
+
+    def _poll(self):
+        if self._closed:
+            return
         try:
             success, payload = self._device_updates.get_nowait()
         except queue.Empty:
             pass
         else:
             if success:
-                devices = payload
-                if devices:
-                    lines = [device.display_name for device in devices]
-                    self._device_status_text = (
-                        f"Detected {len(devices)} UHD device(s):\n"
-                        + "\n".join(lines)
-                        + "\nDiscovery only — no device has been opened."
-                    )
+                self._devices = {device.display_name: device for device in payload}
+                labels = list(self._devices)
+                self.device_combo.configure(values=labels)
+                if labels:
+                    self.device_combo.set(labels[0])
+                    self._device_status.set(f"Detected {len(labels)} UHD device(s). No device is open.")
                 else:
-                    self._device_status_text = (
-                        "No UHD devices detected. Check USB, UHD driver, and power."
-                    )
+                    self._device_status.set("No UHD devices detected.")
             else:
-                self._device_status_text = f"Device discovery failed: {payload}"
-            if hasattr(self, "device_status"):
-                self.device_status.set(self._device_status_text)
-        if self.root.winfo_exists():
-            self.root.after(100, self._poll_device_updates)
+                self._device_status.set(f"Discovery failed: {payload}")
+                self._record(f"Device discovery failed: {payload}", "ERROR", "devices")
+        self._refresh_status()
+        self._refresh_ai()
+        if self._audio_active and self.services.audio is not None:
+            try:
+                self.services.audio.capture_once()
+                self.services.audio.receive_once()
+            except Exception as exc:
+                self._record("Audio processing failed", "ERROR", "audio", exc)
+        if self._video_active and self.services.video is not None:
+            try:
+                self.services.video.transmit_once()
+                self.services.video.service_playout()
+                self.services.video.read_display_frame()
+            except Exception as exc:
+                self._record("Video processing failed", "ERROR", "video", exc)
+        if self._log_text is not None:
+            self._refresh_logs()
+        self.root.after(100, self._poll)
 
-    def close(self) -> None:
-        """Close the shell; later milestones will add coordinated service shutdown."""
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self.services.close()
+        except Exception as exc:
+            messagebox.showerror("Shutdown warning", str(exc), parent=self.root)
         self.root.destroy()
 
 
 def run() -> None:
-    """Launch the unified desktop application shell."""
     root = tk.Tk()
     UnifiedDesktopApplication(root)
     root.mainloop()
