@@ -249,6 +249,10 @@ class UnifiedDesktopApplication:
         card.grid(row=0, column=0, sticky="ew", padx=6, pady=6)
         self.device_combo = ttk.Combobox(card, state="readonly", width=54)
         self.device_combo.pack(side="left", padx=(0, 8))
+        known_devices = list(self._devices)
+        self.device_combo.configure(values=known_devices)
+        if known_devices:
+            self.device_combo.set(known_devices[0])
         ttk.Button(card, text="Detect devices", command=self._detect).pack(side="left")
         ttk.Label(self.content, textvariable=self._device_status, wraplength=850).grid(
             row=1, column=0, sticky="w", padx=8, pady=4)
@@ -398,6 +402,8 @@ class UnifiedDesktopApplication:
 
     def _apply_modulation(self):
         try:
+            if self.mode_choice.get() == "feedback_adaptive" and self.services.ai is None:
+                raise RuntimeError("feedback-adaptive mode requires the live AdvancedAIMacRuntime adapter")
             state = self.services.modulation.configure(
                 modulation=self.modulation_choice.get(),
                 selection_mode=self.mode_choice.get())
