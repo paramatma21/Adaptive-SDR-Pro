@@ -51,7 +51,7 @@ class CognitiveDecisionService:
         scanner: SpectrumScanService,
         *,
         observations: Callable[[], Sequence[PrimaryUserObservation]],
-        receiver_feedback: Callable[[], TransmissionFeedback | None],
+        receiver_feedback: Callable[[], LiveReceiverFeedback | None],
         protection_policy: PrimaryUserProtectionPolicy,
         requests: Sequence[AllocationRequest],
         current_power_dbm: float,
