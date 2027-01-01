@@ -50,3 +50,27 @@ def test_ai_service_delegates_burst_preparation_and_snapshot():
     assert service.prepare("packet", 7, 100, retry=True) == "burst"
     assert runtime.calls[-1] == ("prepare", "packet", 7, 100, True)
     assert service.snapshot()["accepted_receiver_reports"] == 1
+
+
+def test_ai_service_polls_only_provider_supplied_receiver_measurements():
+    runtime = FakeRuntime()
+    report = object()
+    observations = iter([None, {
+        "received": report, "now_ns": 123, "ber": 0.001,
+        "packet_loss": 0.02, "rtt_ms": 4.0,
+    }])
+    service = AIControllerService(runtime, receiver_feedback_provider=lambda: next(observations))
+
+    assert service.update_from_latest_feedback() is None
+    assert service.update_from_latest_feedback() == "received-result"
+    assert runtime.calls[-1] == (
+        "received", report,
+        {"now_ns": 123, "ber": 0.001, "packet_loss": 0.02, "rtt_ms": 4.0},
+    )
+
+
+def test_ai_service_rejects_incomplete_feedback_provider_data():
+    runtime = FakeRuntime()
+    service = AIControllerService(runtime, receiver_feedback_provider=lambda: {"ber": 0.1})
+    with pytest.raises(ValueError, match="missing required"):
+        service.update_from_latest_feedback()
