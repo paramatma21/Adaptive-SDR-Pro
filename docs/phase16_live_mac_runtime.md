@@ -64,8 +64,8 @@ voice pipeline (native libopus and working audio devices required) and a
 prerecorded H.264 video pipeline. Voice uses the live MAC voice QoS queue,
 PTT floor control, receiver jitter buffer and playout. Video uses H.264
 packetization, bounded MAC SDUs, playback reassembly and reliable keyframe
-recovery control. Cognitive-radio decision making still requires real
-primary-user observations and receiver-derived BER/PER providers.
+recovery control. Cognitive-radio decision making still requires a real
+primary-user observation provider and a calibrated channel allow-list.
 
 
 ## Subsequent software integration updates
