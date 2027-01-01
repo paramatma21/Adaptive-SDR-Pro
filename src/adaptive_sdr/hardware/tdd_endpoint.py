@@ -94,9 +94,10 @@ class UhdTddRadioEndpoint:
             if self.port.scheduler.role == ConnectionRole.INITIATOR
             else ConnectionRole.INITIATOR
         )
-        slot = self.port.scheduler.plan.next_tx_slot(
-            peer_role, now_ns + self.minimum_lead_ns
-        )
+        earliest_ns = now_ns + self.minimum_lead_ns
+        slot = self.port.scheduler.plan.next_tx_slot(peer_role, earliest_ns)
+        if slot.start_ns < earliest_ns:
+            slot = self.port.scheduler.plan.next_tx_slot(peer_role, slot.end_ns)
         duration_ns = slot.end_ns - slot.start_ns
         count = int(duration_ns * self.port.sample_rate_hz // 1_000_000_000)
         if count <= 0:
