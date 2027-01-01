@@ -37,6 +37,7 @@ class DesktopRuntimeBundle:
         identity=None,
         trust_store=None,
         require_secure: bool = False,
+        expected_peer_device_id: str | None = None,
     ):
         """Open a peer MAC runtime on an already connected UHD radio session.
 
@@ -95,6 +96,7 @@ class DesktopRuntimeBundle:
             connection, endpoint, model, timeout_s=timeout_s,
             identity=identity, trust_store=trust_store,
             require_secure=require_secure,
+            expected_peer_device_id=expected_peer_device_id,
         )
         return MacCommunicationService(runtime)
 
