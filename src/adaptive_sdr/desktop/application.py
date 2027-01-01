@@ -557,6 +557,9 @@ class UnifiedDesktopApplication:
                 self.services.voice = None
                 self.services.audio = None
                 self._audio_active = False
+            if self.services.cognitive_radio is not None:
+                self.services.cognitive_radio.close()
+                self.services.cognitive_radio = None
             if self.services.video_transport is not None:
                 self.services.video_transport.close()
                 self.services.video_transport = None
@@ -606,6 +609,18 @@ class UnifiedDesktopApplication:
         self.spectrum_noise.pack(side="left", padx=6)
         ttk.Button(scan, text="Run multi-frequency scan",
                    command=self._scan_spectrum).pack(side="left", padx=6)
+        cognitive = ttk.Frame(card)
+        cognitive.pack(fill="x", pady=(6, 4))
+        ttk.Button(
+            cognitive, text="Enable safe cognitive switching…",
+            command=self._enable_cognitive_radio,
+            state="normal" if self.services.mac is not None else "disabled",
+        ).pack(side="left")
+        ttk.Label(
+            cognitive,
+            text="Requires fresh external primary-user observations and live peer ACK/NACK feedback.",
+            wraplength=650,
+        ).pack(side="left", padx=8)
         ttk.Label(card, textvariable=self._monitor_text, justify="left",
                   wraplength=900).pack(anchor="w", pady=12)
 
@@ -836,6 +851,9 @@ class UnifiedDesktopApplication:
         try:
             if self.services.voice is not None:
                 self.services.voice.close()
+            if self.services.cognitive_radio is not None:
+                self.services.cognitive_radio.close()
+                self.services.cognitive_radio = None
             if self.services.video_transport is not None:
                 self.services.video_transport.close()
                 self.services.video_transport = None
@@ -964,6 +982,67 @@ class UnifiedDesktopApplication:
             f"Device: {snap.device_serial or '—'} | Stream: {snap.active_stream or 'idle'}"
         )
 
+    def _enable_cognitive_radio(self):
+        mac = self.services.mac
+        if mac is None or not mac.snapshot().active:
+            messagebox.showerror(
+                "Cognitive radio",
+                "Connect the radio and start the bidirectional MAC link first.",
+                parent=self.root,
+            )
+            return
+        path = filedialog.askopenfilename(
+            parent=self.root,
+            title="Select live primary-user observation JSON",
+            filetypes=(("JSON files", "*.json"), ("All files", "*.*")),
+        )
+        if not path:
+            return
+        try:
+            from adaptive_sdr.spectrum.policy import (
+                AllocationRequest, PrimaryUserProtectionPolicy, TransmissionLimits,
+            )
+            frequencies = tuple(
+                float(value.strip()) * 1e6
+                for value in self.spectrum_frequencies.get().split(",")
+                if value.strip()
+            )
+            noise_power = float(self.spectrum_noise.get())
+            if not frequencies:
+                raise ValueError("Enter at least one scan frequency in MHz.")
+            service = DesktopRuntimeBundle.create_cognitive_radio_service(
+                self.services.radio,
+                mac,
+                frequencies_hz=frequencies,
+                noise_power=noise_power,
+                observations_provider=path,
+                receiver_feedback_provider=None,
+                protection_policy=PrimaryUserProtectionPolicy(
+                    max_observation_age_s=1.0,
+                    minimum_confidence=0.9,
+                ),
+                requests=(AllocationRequest("adaptive-sdr-link", minimum_snr_db=0.0),),
+                # Policy values are advisory; they do not change UHD TX gain.
+                current_power_dbm=0.0,
+                transmission_limits=TransmissionLimits(
+                    min_power_dbm=-30.0,
+                    max_power_dbm=30.0,
+                    min_data_rate_bps=100_000,
+                    max_data_rate_bps=10_000_000,
+                ),
+                monitor=self.services.spectrum.monitor,
+            )
+            self.services.cognitive_radio = service
+            self.services.sessions.register_resource(service)
+            self._record(
+                "Cognitive switching enabled with external primary-user and live MAC feedback providers",
+                subsystem="spectrum",
+            )
+            self.show_page("monitoring")
+        except Exception as exc:
+            self._record("Cognitive-radio setup failed", "ERROR", "spectrum", exc)
+            messagebox.showerror("Cognitive-radio setup failed", str(exc), parent=self.root)
+
     def _scan_cognitive(self):
         service = self.services.cognitive_radio
         if service is None:
@@ -971,7 +1050,10 @@ class UnifiedDesktopApplication:
         try:
             result = service.scan_decide_and_switch()
             if result.decision is None:
-                self._monitor_text.set("Spectrum scan completed, but no fresh genuine receiver feedback was available. No frequency switch performed.")
+                self._monitor_text.set(
+                    "No channel switch: a fresh complete primary-user observation set or "
+                    "genuine receiver SNR/PER feedback was unavailable."
+                )
             elif result.retuned_frequency_hz is None:
                 self._monitor_text.set(
                     "Spectrum scan completed. Cognitive policy blocked all candidate channels. No frequency switch performed. "
