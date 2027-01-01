@@ -24,6 +24,7 @@ class DesktopRuntimeBundle:
     cognitive_radio_service: object | None = None
     mac_service: object | None = None
     voice_service: object | None = None
+    video_transport: object | None = None
 
     @staticmethod
     def create_uhd_mac_service(
@@ -100,6 +101,24 @@ class DesktopRuntimeBundle:
             expected_peer_device_id=expected_peer_device_id,
         )
         return MacCommunicationService(runtime)
+
+    @staticmethod
+    def create_video_transport(
+        mac_service,
+        *,
+        playback_worker=None,
+        max_sdu_bytes: int = 4096,
+        max_chunks_per_frame: int = 128,
+    ):
+        """Create the H.264 access-unit bridge over the shared MAC queue."""
+        from adaptive_sdr.desktop.services.mac_video import MacVideoTransport
+
+        return MacVideoTransport(
+            mac_service,
+            playback_worker=playback_worker,
+            max_sdu_bytes=max_sdu_bytes,
+            max_chunks_per_frame=max_chunks_per_frame,
+        )
 
     @staticmethod
     def create_voice_service(
@@ -195,4 +214,5 @@ class DesktopRuntimeBundle:
             cognitive_radio=self.cognitive_radio_service,
             mac=self.mac_service,
             voice=self.voice_service,
+            video_transport=self.video_transport,
         )
