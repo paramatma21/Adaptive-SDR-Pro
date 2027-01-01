@@ -15,7 +15,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
 | 16 | Unified desktop application | 🟡 Milestones 16.1–16.16 implemented; **110 Phase 16 focused tests passed**, including integrated validation |
-| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; hardware validation deferred |
+| 17 | Performance optimization, hardware and research validation | 🟡 Milestones 17.1–17.8 software validation **PASS**; Phase 17.9 multimedia quality metrics implemented; validation pending; hardware validation deferred |
 
 ## Latest cumulative software validation
 
@@ -150,3 +150,8 @@ The TX StreamPump now uses a fixed pool of channel-major complex64 blocks instea
 ### 17.8 AI inference optimization
 
 Optimized the existing `AdvancedAIController` hot decision path to reduce temporary allocations during SNR prediction, weighted packet-loss prediction, confidence calculation and modulation candidate selection. The implementation preserves receiver-feedback freshness and sequence checks, existing prediction thresholds, confidence gating, modulation/coding policy, and robust BPSK fallback. **Validation PASS:** 25 tests passed in 7.28s. The 16,000-decision fresh-feedback benchmark measured 0.01770 ms median, 0.02620 ms p95 and 53,358.25 decisions/second, compared with baseline values of 0.02340 ms, 0.04930 ms and 35,024.91 decisions/second. This represents 24.4% lower median latency, 46.9% lower p95 latency and 52.3% higher decision throughput. Software-only; no RF/USRP performance is implied. This is software-only optimization, not RF/USRP performance validation. See [Phase 17.8 AI inference optimization](docs/phase17_milestone17_8_ai_inference_optimization.md).
+
+
+### 17.9 Multimedia quality optimization
+
+Added objective timestamp-aligned Opus PCM quality metrics to the native software self-test: SNR, MSE, peak absolute error and aligned correlation. Existing H.264 RGB24 round-trip PSNR, encoded bitrate, compression ratio and codec timing measurements are included in the quality review. No codec bitrate/preset defaults or live transport behavior were changed. **Validation pending:** run focused tests and native Opus/H.264 synthetic-media benchmarks. This does not establish wireless multimedia quality or B210 RF performance. See [Phase 17.9 multimedia quality optimization](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
