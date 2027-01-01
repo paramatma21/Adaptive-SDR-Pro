@@ -34,9 +34,8 @@ Then run the complete project software suite:
 & "$env:USERPROFILE\radioconda\envs\asdr-sdr\python.exe" -m pytest -q -ra -W error
 ```
 
-Record the exact test totals and failures below after the developer runs both
-commands. A software PASS is not an RF/hardware qualification.
+The developer reported **110 tests passed** for the Phase 16 focused validation command. This validates the selected Phase 16 software tests; it does not establish RF/hardware qualification. The separate complete-project suite result has not been reported in this milestone.
 
 ## Validation result
 
-**Pending developer execution.**
+**PASS — 110 tests passed** (developer-reported Phase 16 focused suite). Complete-project suite result not reported as part of this milestone.
