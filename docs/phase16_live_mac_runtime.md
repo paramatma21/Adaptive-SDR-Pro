@@ -53,13 +53,16 @@ Automated tests exercise the runtime contracts, queue ownership, background
 service, file/data envelope handling, and timed UHD adapters with fake
 backends. They do not prove operation over physical RF.
 
-The MAC association handshake in this phase is **not cryptographic device
-authentication**. Phase 15 still needs to bind the signed mutual security
-handshake, directional key provisioning and fail-closed encrypted TDD codec
-to this live runtime. Audio/video capture and playback adapters still need
-their concrete media devices and packet callbacks attached. Cognitive-radio
-decision inputs and safe active-session retuning also remain to be wired into
-the same runtime.
+The initial MAC association exchange is not itself cryptographic. The
+desktop workflow follows it with the signed mutual device-authentication
+exchange, pins the expected peer identity, derives directional keys and
+replaces the plain TDD codec with the fail-closed encrypted codec. Secure mode
+is enabled by default; disabling it explicitly permits an unencrypted session.
+Automated tests cover the signed exchange and encrypted packet codec, but
+physical RF validation remains pending. Audio/video capture and playback
+still need their concrete media devices and PTT/H.264 packet callbacks
+attached. Cognitive-radio decision making still requires real primary-user
+observations and receiver-derived BER/PER providers.
 
 
 ## Subsequent software integration updates
