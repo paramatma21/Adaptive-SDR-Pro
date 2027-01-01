@@ -184,3 +184,15 @@ def test_close_is_safe_when_already_disconnected():
     service.close()
     service.close()
     assert service.snapshot.state is SessionState.DISCONNECTED
+
+
+def test_failed_session_must_be_recovered_before_reconnect():
+    radio = FakeRadio(fail_connect=True)
+    service = DesktopSessionService(radio)
+    with pytest.raises(OSError):
+        service.connect(device(), config())
+    with pytest.raises(RuntimeError, match="disconnect or recover"):
+        service.connect(device(), config())
+    radio.fail_connect = False
+    service.disconnect()
+    assert service.connect(device(), config()).connected
