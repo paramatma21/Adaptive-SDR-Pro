@@ -58,11 +58,13 @@ feedback and primary-user observations, and calls the radio owner's retune
 callback only for a selected allow-listed frequency. If required feedback is
 missing/stale or all channels are blocked, it does not switch frequency.
 
-The desktop AI adapter now accepts an optional receiver-feedback provider.
-The provider must supply the actual accepted session-bound `ReceivedQuality`
-report, its monotonic receive time, and measured receiver SNR/SINR plus peer ACK/NACK packet-error-rate (PER) counters. The adapter
-deduplicates report sequence/session pairs before forwarding them to
-`AdvancedAIMacRuntime`. No synthetic feedback is generated.
+The live desktop AI status view uses `MacAdaptiveProfileService`, a
+read-only adapter over the active MAC receiver-quality endpoint and the exact
+adaptive transmitter that prepares queued packets. It displays the accepted
+session-bound report age and the transmitter's selected profile; it does not
+create a second modulation decision path or inject synthetic feedback.
+The generic `AIControllerService` also supports an injected receiver-feedback
+provider for deployments that compose an independent `AdvancedAIMacRuntime`.
 
 The default `apps/unified_desktop.py` launcher opens the single Tkinter
 application. On explicit user actions, the GUI discovers/selects a compatible
