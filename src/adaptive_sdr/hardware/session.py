@@ -24,6 +24,19 @@ class RadioSession:
             self._open = True
         return self
 
+    def hardware_time_ns(self):
+        """Read the backend's hardware clock for shared-timebase scheduling."""
+        with self._lock:
+            if not self._open:
+                raise RuntimeError("session closed")
+            getter = getattr(self.backend, "get_time_now_ns", None)
+            if not callable(getter):
+                raise NotImplementedError("radio backend does not expose hardware time")
+            value = getter()
+            if type(value) is not int or value < 0:
+                raise RuntimeError("backend returned invalid hardware time")
+            return value
+
     def send(self, samples, *, timeout=0.1):
         with self._lock:
             if not self._open:
