@@ -78,6 +78,7 @@ class SpectrumScanService:
         self.fft_size = fft_size
         self._waterfall_depth = waterfall_depth
         self._rows: deque[SpectrumScanRow] = deque(maxlen=waterfall_depth * len(frequencies))
+        self._latest_scan: tuple[SpectrumScanRow, ...] = ()
         self._selected: float | None = None
         self._lock = RLock()
 
@@ -114,12 +115,13 @@ class SpectrumScanService:
             completed.append(row)
         with self._lock:
             self._rows.extend(completed)
+            self._latest_scan = tuple(completed)
             return self.snapshot()
 
     def available_channels(self) -> tuple[AvailableChannel, ...]:
         """Return candidates from the latest complete scan, never stale rows."""
         with self._lock:
-            latest = {row.frequency_hz: row for row in self._rows}
+            latest = {row.frequency_hz: row for row in self._latest_scan}
         if set(latest) != set(self.frequencies_hz):
             return ()
         rows = [latest[f] for f in self.frequencies_hz]
