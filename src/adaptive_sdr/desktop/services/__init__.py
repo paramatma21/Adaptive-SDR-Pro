@@ -2,6 +2,7 @@
 from .ai import AIControllerService
 from .mac import MacCommunicationService, MacCommunicationSnapshot
 from .mac_transfer import MacFileDataTransferService, MacTransferSubmission
+from .voice import MacVoiceService, MacVoiceSnapshot
 from .cognitive_radio import CognitiveRadioService, CognitiveRadioSnapshot
 from .audio import AudioCommunicationService, AudioCommunicationSnapshot
 from .modulation import (
@@ -34,6 +35,8 @@ __all__ = [
     "MacCommunicationSnapshot",
     "MacFileDataTransferService",
     "MacTransferSubmission",
+    "MacVoiceService",
+    "MacVoiceSnapshot",
     "CognitiveRadioService",
     "CognitiveRadioSnapshot",
     "ApplicationLogRecord",
