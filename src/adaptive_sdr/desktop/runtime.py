@@ -181,6 +181,7 @@ class DesktopRuntimeBundle:
         requests,
         current_power_dbm: float,
         transmission_limits,
+        monitor=None,
     ):
         """Bind spectrum scanning and safe retune to the active MAC/radio owner.
 
@@ -203,8 +204,10 @@ class DesktopRuntimeBundle:
         from os import PathLike
         if isinstance(observations_provider, (str, PathLike)):
             from adaptive_sdr.spectrum.decision_service import JsonPrimaryUserObservationProvider
+            # The external detector and desktop share the host monotonic
+            # clock; the radio's hardware clock is reserved for MAC feedback.
             observations_provider = JsonPrimaryUserObservationProvider(
-                observations_provider, clock_ns=session.hardware_time_ns
+                observations_provider
             )
         if not callable(observations_provider):
             raise ValueError("observations_provider must be callable or a JSON file path")
@@ -213,6 +216,7 @@ class DesktopRuntimeBundle:
             sample_rate_hz=float(session.config.sample_rate),
             noise_power=noise_power,
             capture=radio_service.capture_spectrum,
+            monitor=monitor,
         )
         if receiver_feedback_provider is None:
             clock_ns = session.hardware_time_ns
