@@ -19,4 +19,4 @@ This is the application transfer service, not a GUI and not a disk-writing file 
 
 Focused tests cover fragmented file round-trip, generic data transfer, single-packet transfer, unsafe filenames, invalid payload/policy, counters, and lifecycle.
 
-**Status:** implementation and tests committed; local test execution is pending.
+**Status:** implementation and focused tests committed; local test execution is pending.
