@@ -42,6 +42,4 @@ and 35,024.91 decisions/second over 16,000 fresh-feedback decisions. Machine
 and environment differences affect these measurements; run the same command
 on the same laptop/environment for a meaningful before/after comparison.
 
-Validation remains pending until the developer reports both test and
-benchmark results. This benchmark is software-only and does not measure RF,
-USRP, PHY throughput or over-the-air performance.
+**Validation PASS:** 25 tests passed in 7.28s across the Phase 17.8 inference regressions and existing controller/runtime integration tests. The fresh-feedback benchmark completed 16,000 decisions: median 0.01770 ms, p95 0.02620 ms and 53,358.25 decisions/second. Against the recorded baseline (0.02340 ms median, 0.04930 ms p95 and 35,024.91 decisions/second), median latency improved by about 24.4%, p95 by 46.9%, and throughput by 52.3%. This benchmark is software-only and does not measure RF, USRP, PHY throughput or over-the-air performance.
