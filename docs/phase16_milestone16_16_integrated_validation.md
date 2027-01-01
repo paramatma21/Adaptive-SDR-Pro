@@ -23,7 +23,7 @@ Software acceptance coverage includes:
   software checks, stress validation and matched internal ACM baseline
   comparison.
 
-The GitHub Actions full-suite run is the software regression gate. The latest completed run passed **2,368 tests, 197 subtests, with 43 skipped** (optional native/PyTorch/PyAV dependencies unavailable in the CI image). Tests with
+The GitHub Actions full-suite run is the software regression gate. The latest completed run passed **2,369 tests, 197 subtests, with 43 skipped** (optional native/PyTorch/PyAV dependencies unavailable in the CI image). Tests with
 fake UHD/media devices and software IQ do not prove physical RF transmission,
 shared-clock alignment, actual audio/video quality over RF, or legal spectrum
 availability. Physical hardware validation remains a separate activity.
