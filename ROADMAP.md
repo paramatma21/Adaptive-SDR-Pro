@@ -14,7 +14,7 @@ Software development is completed phase-by-phase first. Two-USRP B210 hardware a
 | 13 | MIMO implementation | 🟡 2x2 baseband algorithms and two-channel RadioSession bridge implemented; included in the passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | ✅ Software milestones 14.1–14.12 implemented; 38 focused tests passed on 2026-12-31; software status PASS |
 | 15 | Security and networking | ✅ All 13 software milestones implemented; 14 focused tests passed; full suite passed with 2,140 tests and 237 subtests |
-| 16 | Unified desktop application | 🟡 Milestones 16.1–16.15 implemented; **100 focused tests passed** across 16.1–16.14; 16.15 validation pending; 16.16 pending |
+| 16 | Unified desktop application | 🟡 Milestones 16.1–16.15 implemented; **112 focused tests passed** across 16.1–16.15; 16.16 pending |
 | 17 | Performance optimization, hardware and research validation | Software work pending; hardware validation deferred |
 
 ## Latest cumulative software validation
@@ -59,7 +59,7 @@ until the software roadmap is complete. See
 
 ## Phase 16 — Unified Desktop Application
 
-**Status: milestones 16.1–16.14 implemented; 100 focused tests passed across 16.1–16.14; 16.15 implemented, focused tests pending; 16.16 pending.**
+**Status: milestones 16.1–16.15 implemented; 112 focused tests passed across 16.1–16.15; 16.16 pending.**
 
 1. Unified desktop application architecture.
 2. Application interface design.
@@ -74,8 +74,8 @@ until the software roadmap is complete. See
 11. Spectrum monitoring dashboard (implemented; 7 focused tests passed).
 12. Real-time channel-quality dashboard (implemented; 8 focused tests passed).
 13. Packet statistics and error monitoring (implemented; 8 focused tests passed).
-14. Connection and session management (implemented; **11 focused tests passed**). 15. Application logging and error handling (implemented; focused tests pending).
-15. Application logging and error handling (implemented; focused validation pending).
+14. Connection and session management (implemented; **11 focused tests passed**). 15. Application logging and error handling (implemented; **12 focused tests passed**).
+15. Application logging and error handling (implemented; **12 focused tests passed**).
 16. Complete integrated application validation.
 
 Milestones will be implemented and validated incrementally. A software validation PASS does not establish over-the-air hardware qualification.
