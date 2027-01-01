@@ -1,5 +1,3 @@
-from dataclasses import dataclass
-
 import pytest
 
 from adaptive_sdr.desktop.services.video import VideoCommunicationService
@@ -19,7 +17,7 @@ def raw_frame(sequence=0):
 def encoded_frame(sequence=0):
     stamp = CFG.stamp(sequence, 1_000_000_000 + sequence * CFG.pts_ns(1))
     return EncodedFrame(MediaKind.VIDEO, MediaCodec.H264, CFG, stamp,
-                        b"\\x00\\x00\\x00\\x01\\x65\\x88", True)
+                        b"encoded-video-access-unit", True)
 
 
 class FakeSource:
@@ -154,7 +152,7 @@ def test_start_failure_rolls_back_source_and_encoder():
     service, source, encoder, _, _ = make_service(playback=playback)
     with pytest.raises(OSError, match="playback unavailable"):
         service.start()
-    assert source.closed == encoder.closed == 1
+    assert source.closed == encoder.closed == playback.closed == 1
     assert not service.snapshot().active
 
 
