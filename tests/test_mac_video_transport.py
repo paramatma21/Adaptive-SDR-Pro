@@ -114,7 +114,7 @@ def test_h264_keyframe_recovery_uses_reliable_mac_control_stream():
     transport._send_keyframe_request(request)
 
     payload, stream_id, policy = submitted[-1]
-    assert payload.startswith(b"AVKR\\x01")
+    assert payload.startswith(b"AVKR\x01")
     assert stream_id == 3
     assert policy == DeliveryPolicy.RELIABLE
     assert transport.snapshot().keyframe_requests_sent == 1
