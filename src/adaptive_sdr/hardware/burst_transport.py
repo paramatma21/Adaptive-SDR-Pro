@@ -110,6 +110,76 @@ class UhdBurstTransport:
         finally:
             self.session.stop_tx()
 
+    def send_burst_at(self, iq, reservation, *, device_time_s: float,
+                      timeout: float = 0.1) -> dict:
+        """Transmit a burst using UHD hardware-time metadata, not host sleep."""
+        start_ns, end_ns, count, rate = self._reservation(reservation)
+        samples = self._validate_iq(iq, count)
+        when = float(device_time_s)
+        if not math.isfinite(when) or when < 0:
+            raise ValueError("device_time_s must be finite and non-negative")
+        duration_ns = math.ceil(count * 1_000_000_000 / rate)
+        if duration_ns > end_ns - start_ns:
+            raise ValueError("IQ burst cannot fit its reserved TDD interval")
+        if not callable(getattr(self.session, "send_at", None)):
+            raise NotImplementedError("RadioSession backend has no hardware-time TX")
+        self.session.start_tx()
+        sent = 0
+        try:
+            while sent < count:
+                block = samples[:, sent:min(count, sent + self.session.max_block)]
+                block_time = when + sent / rate
+                written = self.session.send_at(block, block_time, timeout=timeout)
+                if type(written) is not int or written <= 0 or written > block.shape[1]:
+                    raise RuntimeError("UHD timed TX returned an invalid or stalled write")
+                sent += written
+            return {
+                "samples_sent": sent,
+                "device_start_time_s": when,
+                "device_end_time_s": when + sent / rate,
+                "slot_start_ns": start_ns,
+                "slot_end_ns": end_ns,
+                "slot_overrun": False,
+                "hardware_timed": True,
+            }
+        finally:
+            self.session.stop_tx()
+
+    def receive_burst_at(self, reservation, *, device_time_s: float,
+                         timeout: float = 0.1) -> tuple[np.ndarray, dict]:
+        """Capture a reserved burst using a finite UHD hardware-time RX command."""
+        start_ns, end_ns, count, rate = self._reservation(reservation)
+        when = float(device_time_s)
+        if not math.isfinite(when) or when < 0:
+            raise ValueError("device_time_s must be finite and non-negative")
+        duration_ns = math.ceil(count * 1_000_000_000 / rate)
+        if duration_ns > end_ns - start_ns:
+            raise ValueError("RX burst cannot fit its reserved TDD interval")
+        if not callable(getattr(self.session, "receive_at", None)):
+            raise NotImplementedError("RadioSession backend has no hardware-time RX")
+        channels = len(self.session.config.channels)
+        result = np.empty((channels, count), dtype=np.complex64)
+        received = 0
+        while received < count:
+            block_count = min(self.session.max_block, count - received)
+            block = self.session.receive_at(
+                block_count, when + received / rate, timeout=timeout
+            )
+            if (block.ndim != 2 or block.shape[0] != channels
+                    or not 0 < block.shape[1] <= block_count):
+                raise RuntimeError("UHD timed RX returned an invalid or empty block")
+            result[:, received:received + block.shape[1]] = block
+            received += block.shape[1]
+        return result, {
+            "samples_received": received,
+            "device_start_time_s": when,
+            "device_end_time_s": when + received / rate,
+            "slot_start_ns": start_ns,
+            "slot_end_ns": end_ns,
+            "slot_overrun": False,
+            "hardware_timed": True,
+        }
+
     def receive_burst(self, reservation, *, timeout: float = 0.1) -> tuple[np.ndarray, dict]:
         """Receive the exact reserved sample count; reject late/overrunning RX."""
         start_ns, end_ns, count, rate = self._reservation(reservation)
