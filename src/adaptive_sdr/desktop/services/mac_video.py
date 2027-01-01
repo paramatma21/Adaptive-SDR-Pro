@@ -107,7 +107,7 @@ class MacVideoTransport:
     def _send_keyframe_request(self, request):
         if not isinstance(request, KeyframeRequest):
             raise ValueError("expected a KeyframeRequest")
-        payload = b"AVKR\\x01" + json.dumps(
+        payload = b"AVKR\x01" + json.dumps(
             request.to_dict(), sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
         result = self.mac.submit(
