@@ -53,6 +53,7 @@ class MacCommunicationService:
         self._limit = delivery_queue_limit
         self._idle_wait_s = float(idle_wait_s)
         self._deliveries = deque()
+        self._handlers = [] if on_delivery is None else [on_delivery]
         self._lock = RLock()
         self._stop = Event()
         self._thread: Thread | None = None
@@ -83,8 +84,15 @@ class MacCommunicationService:
                             self._dropped += 1
                         self._deliveries.append(indication)
                         self._delivered += 1
-                    if self._on_delivery is not None:
-                        self._on_delivery(indication)
+                    with self._lock:
+                        handlers = tuple(self._handlers)
+                    for handler in handlers:
+                        try:
+                            handler(indication)
+                        except Exception as exc:
+                            with self._lock:
+                                self._errors += 1
+                                self._last_error = f"{type(exc).__name__}: {exc}"
             except Exception as exc:
                 with self._lock:
                     self._errors += 1
@@ -92,6 +100,21 @@ class MacCommunicationService:
                 self._stop.set()
                 break
             self._stop.wait(self._idle_wait_s)
+
+    def add_delivery_handler(self, handler: Callable) -> None:
+        if not callable(handler):
+            raise ValueError("delivery handler must be callable")
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("MAC communication service is closed")
+            if handler in self._handlers:
+                raise ValueError("delivery handler is already registered")
+            self._handlers.append(handler)
+
+    def remove_delivery_handler(self, handler: Callable) -> None:
+        with self._lock:
+            if handler in self._handlers:
+                self._handlers.remove(handler)
 
     def submit(
         self,
