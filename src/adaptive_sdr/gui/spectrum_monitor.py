@@ -61,6 +61,24 @@ def analyze_iq_window(
     }
 
 
+def parse_scan_frequencies(scan_text: str, fallback_mhz: float) -> tuple[float, ...]:
+    """Parse a comma-separated MHz allow-list, falling back to the center field."""
+    if not isinstance(scan_text, str):
+        raise ValueError("scan frequencies must be text")
+    try:
+        fallback = float(fallback_mhz)
+        values = tuple(float(part.strip()) for part in scan_text.split(",") if part.strip())
+        if not values:
+            values = (fallback,)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("enter valid positive MHz frequencies") from exc
+    if any(not math.isfinite(value) or value <= 0 for value in values):
+        raise ValueError("scan frequencies must be positive finite MHz values")
+    if len(set(values)) != len(values):
+        raise ValueError("scan frequencies must be unique")
+    return tuple(value * 1e6 for value in values)
+
+
 def run():
     """Launch the Tkinter desktop spectrum monitor."""
     import queue
@@ -87,7 +105,7 @@ def run():
             controls.pack(fill="x", padx=12, pady=10)
             self.serial = tk.StringVar()
             self.frequency = tk.StringVar(value="2450")
-            self.scan_frequencies = tk.StringVar(value="2450")
+            self.scan_frequencies = tk.StringVar(value="")
             self.rate = tk.StringVar(value="1")
             self.gain = tk.StringVar(value="35")
             self.noise = tk.StringVar(value="")
@@ -139,11 +157,7 @@ def run():
             try:
                 serial = self.serial.get().strip()
                 frequency = float(self.frequency.get()) * 1e6
-                frequencies = tuple(float(value.strip()) * 1e6 for value in self.scan_frequencies.get().split(",") if value.strip())
-                if not frequencies:
-                    frequencies = (frequency,)
-                if len(set(frequencies)) != len(frequencies) or any(not math.isfinite(value) or value <= 0 for value in frequencies):
-                    raise ValueError("Scan frequencies must be unique positive MHz values")
+                frequencies = parse_scan_frequencies(self.scan_frequencies.get(), frequency / 1e6)
                 rate = float(self.rate.get()) * 1e6
                 gain = float(self.gain.get())
                 noise = float(self.noise.get())
