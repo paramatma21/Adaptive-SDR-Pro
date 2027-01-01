@@ -9,6 +9,7 @@ from .modulation import (
 from .radio import RadioConnectionService, RadioConnectionSnapshot
 from .video import VideoCommunicationService, VideoCommunicationSnapshot
 from .spectrum import SpectrumDashboardService
+from .channel_quality import ChannelQualityDashboardService, ChannelQualityDashboardSnapshot, ChannelQualitySample
 from .transfer import (
     CompletedTransfer,
     FileDataTransferService,
@@ -26,6 +27,9 @@ __all__ = [
     "RadioConnectionSnapshot",
     "SUPPORTED_MODULATIONS",
     "SpectrumDashboardService",
+    "ChannelQualityDashboardService",
+    "ChannelQualityDashboardSnapshot",
+    "ChannelQualitySample",
     "VideoCommunicationService",
     "VideoCommunicationSnapshot",
     "CompletedTransfer",
