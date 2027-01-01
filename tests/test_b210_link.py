@@ -169,10 +169,9 @@ def test_local_serial_must_be_in_pair_and_discovered():
     service, _, sessions = make_service()
     with pytest.raises(ValueError, match="not part"):
         service.open_local("unknown")
+    missing_service, _, _ = make_service(discovered=["type=b200,serial=36C3FE5"])
     with pytest.raises(LookupError, match="was not discovered"):
-        service.open_local("36C3FB3") if False else make_service(
-            discovered=["type=b200,serial=36C3FE5"]
-        )[0].open_local("36C3FB3")
+        missing_service.open_local("36C3FB3")
     assert sessions == []
 
 
