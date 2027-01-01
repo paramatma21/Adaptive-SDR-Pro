@@ -90,7 +90,7 @@ Run the full software suite with:
 
 The expanded Phase 14 focused test set, including the GUI tests, passed
 **38 tests** on 2026-12-31. The complete repository software suite later
-passed **2,140 tests and 237 subtests**, with no skips or failures.
+passed **2,369 tests, 197 subtests, with 43 skipped** in the latest run.
 Deterministic IQ tests are not a substitute for two-device RF validation.
 
 ## Hardware validation checklist (14.13)
