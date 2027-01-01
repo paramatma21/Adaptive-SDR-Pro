@@ -41,4 +41,5 @@ class DesktopRuntimeBundle:
             transfer=self.transfer_service,
             submit_transfer_packets=self.submit_transfer_packets,
             cognitive_radio=self.cognitive_radio_service,
+            mac=self.mac_service,
         )
