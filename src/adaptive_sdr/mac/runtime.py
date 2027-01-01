@@ -99,6 +99,7 @@ class MacNodeRuntime:
         self._delivered: dict[int, object] = {}
         self._received: dict[int, object] = {}
         self._rejected_packets = 0
+        self._last_arq_feedback_ns = None
         self._voice_transmitter = None
         self._closed = False
 
@@ -177,8 +178,29 @@ class MacNodeRuntime:
                     self._rejected_packets += 1
             else:
                 update = self.arq.on_feedback(packet, now_ns).update
+                if update is not None:
+                    self._last_arq_feedback_ns = now_ns
                 self._enqueue_result(self.queue.enqueue_update(update, now_ns))
         return tuple(delivered)
+
+    def receiver_metrics(self, now_ns: int) -> dict | None:
+        """Return fresh peer-reported ARQ ACK/NACK statistics for cognitive policy."""
+        self._require_active()
+        if (type(now_ns) is not int or now_ns < 0
+                or self._last_arq_feedback_ns is None):
+            return None
+        age_ns = now_ns - self._last_arq_feedback_ns
+        if age_ns < 0:
+            return None
+        feedback = self.arq.snapshot(now_ns).feedback
+        total = feedback.received_acks + feedback.received_nacks
+        if total <= 0:
+            return None
+        return {
+            "packet_error_rate": feedback.received_nacks / total,
+            "measured_ns": self._last_arq_feedback_ns,
+            "sample_count": total,
+        }
 
     def attach_voice_transmitter(self, voice_transmitter) -> None:
         from adaptive_sdr.multimedia.voice_transport import VoiceTransmitter
