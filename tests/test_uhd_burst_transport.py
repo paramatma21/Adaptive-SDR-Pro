@@ -14,6 +14,9 @@ class FakeSession:
         self.tx_active = False
         self.rx_active = False
         self.sent = []
+        self.timed_tx = []
+        self.timed_rx = []
+        self.rx_index = 0
         self.receive_data = np.arange(8, dtype=np.float32).astype(np.complex64)
 
     def start_tx(self):
@@ -30,12 +33,26 @@ class FakeSession:
         self.clock["now"] += count * 1000
         return count
 
+    def send_at(self, samples, device_time_s, timeout=0.1):
+        assert self.tx_active
+        count = min(2, samples.shape[1])
+        self.timed_tx.append((device_time_s, samples[:, :count].copy()))
+        return count
+
     def start_rx(self):
         assert not self.rx_active
         self.rx_active = True
 
     def stop_rx(self):
         self.rx_active = False
+
+    def receive_at(self, count, device_time_s, timeout=0.1):
+        assert not self.rx_active and not self.tx_active
+        count = min(2, count)
+        block = self.receive_data[self.rx_index:self.rx_index + count].reshape(1, -1)
+        self.rx_index += count
+        self.timed_rx.append((device_time_s, block.copy()))
+        return block
 
     def receive(self, count, timeout=0.1):
         assert self.rx_active
@@ -118,3 +135,37 @@ def test_timed_uhd_transport_receives_exact_sample_count_and_stops_stream():
     assert samples.tolist() == [[1+0j, 2+0j, 3+0j, 4+0j, 5+0j, 6+0j, 7+0j, 8+0j]]
     assert report["samples_received"] == 8
     assert not session.rx_active
+
+
+def test_timed_tx_uses_uhd_device_time_for_every_partial_write():
+    clock = {"now": 900_000}
+    session = FakeSession(clock=clock)
+    transport = UhdBurstTransport(session, clock_ns=lambda: clock["now"])
+
+    report = transport.send_burst_at(
+        np.ones(8, dtype=np.complex64), _reservation(), device_time_s=12.5
+    )
+
+    assert report["hardware_timed"] is True
+    assert report["samples_sent"] == 8
+    assert [round(item[0], 6) for item in session.timed_tx] == [
+        12.5, 12.500002, 12.500004, 12.500006
+    ]
+    assert not session.tx_active
+
+
+def test_timed_rx_uses_uhd_device_time_and_collects_exact_sample_count():
+    clock = {"now": 900_000}
+    session = FakeSession(clock=clock)
+    transport = UhdBurstTransport(session, clock_ns=lambda: clock["now"])
+
+    samples, report = transport.receive_burst_at(
+        _reservation(), device_time_s=23.0
+    )
+
+    assert report["hardware_timed"] is True
+    assert report["samples_received"] == 8
+    assert samples.shape == (1, 8)
+    assert [round(item[0], 6) for item in session.timed_rx] == [
+        23.0, 23.000002, 23.000004, 23.000006
+    ]
