@@ -11,7 +11,7 @@ def test_cognitive_decision_waits_for_genuine_receiver_feedback():
     rng = np.random.default_rng(19)
     scanner = SpectrumScanService(
         (915e6, 920e6), sample_rate_hz=1e6, noise_power=1.0,
-        capture=lambda _: (rng.normal(size=4096) + 1j * rng.normal(size=128)) / np.sqrt(2),
+        capture=lambda _: (rng.normal(size=4096) + 1j * rng.normal(size=4096)) / np.sqrt(2),
         fft_size=256,
     )
     scanner.scan_once()
@@ -43,8 +43,8 @@ def test_cognitive_decision_blocks_missing_primary_user_observation():
     rng = np.random.default_rng(20)
     scanner = SpectrumScanService(
         (915e6,), sample_rate_hz=1e6, noise_power=1.0,
-        capture=lambda _: (rng.normal(size=128) + 1j * rng.normal(size=128)) / np.sqrt(2),
-        fft_size=64,
+        capture=lambda _: (rng.normal(size=4096) + 1j * rng.normal(size=4096)) / np.sqrt(2),
+        fft_size=256,
     )
     scanner.scan_once()
     service = CognitiveDecisionService(
@@ -55,6 +55,7 @@ def test_cognitive_decision_blocks_missing_primary_user_observation():
         requests=(),
         current_power_dbm=-10.0,
         transmission_limits=TransmissionLimits(-20.0, 0.0, 1000, 100000),
+        maximum_measurement_age_s=60.0,
     )
     snapshot = service.decide()
 
