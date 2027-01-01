@@ -50,7 +50,7 @@ def test_combines_feedback_reassembly_and_health_counters():
     assert snap.completed_messages == 20 and snap.checksum_failures == 4
     assert snap.duplicate_packets == 5 and snap.capacity_rejections == 7
     assert snap.probes_sent == 12 and snap.probes_timed_out == 2
-    assert snap.reliable_ack_success_rate == pytest.approx(10 / 12)
+    assert snap.heartbeat_reply_success_rate == pytest.approx(10 / 12)
     assert snap.last_round_trip_ns == 100
 
 
