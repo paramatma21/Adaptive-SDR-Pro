@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import math
 from threading import RLock
 from typing import Callable
 
@@ -85,6 +86,25 @@ class RadioConnectionService:
         if self._session is None:
             raise RuntimeError("radio is not connected")
         return self._session
+
+    def retune(self, frequency_hz: float) -> float:
+        """Retune the connected radio only while no continuous stream is active."""
+        if (isinstance(frequency_hz, bool)
+                or not isinstance(frequency_hz, (int, float))
+                or not math.isfinite(frequency_hz) or frequency_hz <= 0):
+            raise ValueError("frequency_hz must be positive and finite")
+        with self._lock:
+            session = self._require_session()
+            if self._tx_active or self._rx_active:
+                raise RuntimeError("stop the active radio stream before retuning")
+            retune = getattr(session.backend, "retune", None)
+            if not callable(retune):
+                raise NotImplementedError("radio backend does not support safe retuning")
+            actual = float(retune(float(frequency_hz)))
+            session.config = replace(
+                session.config, frequency_hz=actual, tx_frequency_hz=actual
+            )
+            return actual
 
     def start_tx(self) -> None:
         with self._lock:
