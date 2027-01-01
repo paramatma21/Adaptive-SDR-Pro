@@ -26,6 +26,7 @@ def _services(feedback):
         requests=(),
         current_power_dbm=-10.0,
         transmission_limits=TransmissionLimits(-20.0, 0.0, 1000, 100000),
+        maximum_measurement_age_s=60.0,
     )
     return scanner, decision
 
