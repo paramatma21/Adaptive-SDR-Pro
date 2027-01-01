@@ -120,4 +120,3 @@ class PacketStatisticsService:
     def closed(self) -> bool:
         with self._lock:
             return self._closed
-}
