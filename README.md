@@ -4,7 +4,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 
 ## Project status
 
-**Current roadmap: 18 phases (Phase 0–17).** Software development is completed first; two-USRP B210 hardware validation is scheduled after the software phases.
+**Current roadmap: 18 phases (Phase 0–17).** Software development is completed first; compatible UHD USRP hardware validation is scheduled after the software phases.
 
 | Phase | Description | Software status |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ The approved Phase 10 software roadmap (10.1–10.20) and cumulative software va
 
 ## Hardware validation boundary
 
-Software PASS does not establish successful over-the-air communication, measured RF performance, higher-order modulation RF qualification, or MIMO operation. Hardware-dependent requirements will be validated with the two USRP B210 devices after the software phases are complete.
+Software PASS does not establish successful over-the-air communication, measured RF performance, higher-order modulation RF qualification, or MIMO operation. Hardware-dependent requirements will be validated with two compatible UHD USRP devices when available; endpoint selection is dynamic and is not tied to fixed serial numbers.
 
 ## Development environment
 
@@ -88,7 +88,7 @@ Software PASS does not establish successful over-the-air communication, measured
 - UHD 4.8
 - C++20
 - Conda environments: `asdr-sdr` and `asdr-ai`
-- Two USRP B210 devices for two-device hardware validation
+- Two compatible UHD USRP devices for two-device hardware validation (device serials are discovered or selected at runtime)
 - Development is performed on the primary laptop; the second laptop is used when over-the-air testing is required.
 
 ## Software validation
