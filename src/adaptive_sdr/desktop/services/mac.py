@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass
 from threading import Event, RLock, Thread
 from typing import Callable
@@ -117,6 +118,14 @@ class MacCommunicationService:
         with self._lock:
             if handler in self._handlers:
                 self._handlers.remove(handler)
+
+    @contextmanager
+    def suspend_transport(self):
+        """Pause all MAC pump/submission work during a guarded radio retune."""
+        with self._runtime_lock:
+            if self._closed:
+                raise RuntimeError("MAC communication service is closed")
+            yield
 
     def submit(
         self,
