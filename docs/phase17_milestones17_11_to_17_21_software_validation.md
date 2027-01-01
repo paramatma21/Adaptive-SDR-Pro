@@ -104,3 +104,17 @@ sample rates and test methods; those values cannot be fairly compared to the
 project's software-loopback timings. Phase 17.19's software comparison tooling
 is implemented; the evidence-based comparison remains pending comparable
 measurements collected under a documented common test protocol.
+
+
+## UHD burst transport software adapter — 2027-01-01
+
+Added `src/adaptive_sdr/hardware/burst_transport.py` with
+`UhdBurstTransport`. It sends/receives bounded IQ blocks through an open
+`RadioSession`, handles partial writes/reads, enforces the supplied reservation
+window at the host-submission level, and rejects late or overrun operations.
+Fake-session tests cover TX/RX lifecycle and reservation checks.
+
+**Important limitation:** this adapter uses host-side monotonic scheduling;
+it does not use UHD hardware timed metadata or guarantee deterministic
+on-air sample timing. Separate laptops also require an externally synchronized
+clock source. Physical timed TDD transport and RF validation remain pending.
