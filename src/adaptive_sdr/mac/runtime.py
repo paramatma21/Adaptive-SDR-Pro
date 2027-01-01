@@ -243,10 +243,7 @@ class UhdMacRuntime:
             )
             if not eligible:
                 raise RuntimeError("TX lease expired before its reserved TDD slot")
-            sent = self.radio_endpoint.send_ai_packet(
-                self.node.transmitter, lease.record.packet,
-                phy_sequence=sequence, retry=lease.record.retry,
-            )
+            sent = self.radio_endpoint.send_prepared_packet(lease.adaptive)
             observed_ns = self.radio_endpoint.session.hardware_time_ns()
             self.node.complete(
                 lease.lease_id, PhyTxResult(sequence, True, observed_ns)
