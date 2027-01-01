@@ -1093,6 +1093,9 @@ class UnifiedDesktopApplication:
                     f"Decision: {result.decision.decision.reason}\n"
                     f"Selected and switched to: {result.retuned_frequency_hz / 1e6:.6f} MHz"
                 )
+                if hasattr(self, "frequency"):
+                    self.frequency.delete(0, "end")
+                    self.frequency.insert(0, f"{result.retuned_frequency_hz / 1e6:.6f}")
                 self._record(
                     f"Cognitive radio switched to {result.retuned_frequency_hz / 1e6:.6f} MHz",
                     subsystem="spectrum",
