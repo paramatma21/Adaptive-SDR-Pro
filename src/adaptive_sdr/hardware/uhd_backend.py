@@ -67,13 +67,16 @@ class UHDBackend:
             self.close()
             raise
 
-    def retune(self, frequency_hz):
+    def retune(self, frequency_hz, *, tx_frequency_hz=None):
         """Safely retune RX and enabled TX while no stream is active."""
         from dataclasses import replace
 
         value = float(frequency_hz)
         if not np.isfinite(value) or value <= 0:
             raise ValueError("frequency_hz must be positive and finite")
+        tx_value = value if tx_frequency_hz is None else float(tx_frequency_hz)
+        if not np.isfinite(tx_value) or tx_value <= 0:
+            raise ValueError("tx_frequency_hz must be positive and finite")
         if self.device is None or self.config is None:
             raise RuntimeError("device not open")
         if self._rx_active or self._tx_active:
@@ -84,7 +87,7 @@ class UHDBackend:
             for channel in self.config.channels:
                 self.device.set_rx_freq(value, channel)
                 if self.tx is not None:
-                    self.device.set_tx_freq(value, channel)
+                    self.device.set_tx_freq(tx_value, channel)
         except Exception:
             # Roll back every configured direction before propagating failure.
             for channel in self.config.channels:
@@ -99,7 +102,7 @@ class UHDBackend:
                         pass
             raise
         self.config = replace(
-            self.config, frequency_hz=value, tx_frequency_hz=value
+            self.config, frequency_hz=value, tx_frequency_hz=tx_value
         )
         return value
 
