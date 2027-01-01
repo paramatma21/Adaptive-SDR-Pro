@@ -185,9 +185,9 @@ class DesktopRuntimeBundle:
         """Bind spectrum scanning and safe retune to the active MAC/radio owner.
 
         The frequency allow-list, calibrated noise power, primary-user
-        observations, and receiver-derived BER/PER provider are mandatory
-        inputs. Missing/stale measurements fail closed; this factory does not
-        invent channel availability or receiver feedback.
+        observations and calibrated noise power are mandatory. The receiver
+        SNR/PER provider is built from live MAC feedback unless explicitly
+        injected. Missing/stale measurements fail closed.
         """
         from adaptive_sdr.desktop.services.cognitive_radio import CognitiveRadioService
         from adaptive_sdr.spectrum.decision_service import (
@@ -200,6 +200,13 @@ class DesktopRuntimeBundle:
             raise RuntimeError("connect a radio before creating cognitive-radio services")
         if mac_service is None or not callable(getattr(mac_service, "suspend_transport", None)):
             raise ValueError("a live MAC service is required to guard spectrum scans")
+        if isinstance(observations_provider, (str, bytes)):
+            from adaptive_sdr.spectrum.decision_service import JsonPrimaryUserObservationProvider
+            observations_provider = JsonPrimaryUserObservationProvider(
+                observations_provider, clock_ns=session.hardware_time_ns
+            )
+        if not callable(observations_provider):
+            raise ValueError("observations_provider must be callable or a JSON file path")
         scanner = SpectrumScanService(
             frequencies_hz,
             sample_rate_hz=float(session.config.sample_rate),
