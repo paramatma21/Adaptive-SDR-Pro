@@ -5,6 +5,9 @@ class FakeRuntime:
     def update_receiver_feedback(self, received, **kwargs):
         return True
 
+    def prepare(self, packet, phy_sequence, now_ns, *, retry=False):
+        return None
+
     def snapshot(self):
         return {}
 
