@@ -106,9 +106,11 @@ class RadioConnectionService:
                 or not math.isfinite(tx_frequency_hz) or tx_frequency_hz <= 0
             ):
                 raise ValueError("tx_frequency_hz must be positive and finite")
-            actual = float(retune(
-                float(frequency_hz), tx_frequency_hz=tx_frequency_hz
-            ))
+            actual = float(
+                retune(float(frequency_hz))
+                if tx_frequency_hz is None else
+                retune(float(frequency_hz), tx_frequency_hz=float(tx_frequency_hz))
+            )
             selected_tx = actual if tx_frequency_hz is None else float(tx_frequency_hz)
             session.config = replace(
                 session.config, frequency_hz=actual, tx_frequency_hz=selected_tx
@@ -150,9 +152,12 @@ class RadioConnectionService:
                         self._rx_active = False
                 try:
                     if session.is_open and session.config.frequency_hz != original_frequency:
-                        self.retune(
-                            original_frequency, tx_frequency_hz=original_tx_frequency
-                        )
+                        if original_tx_frequency == original_frequency:
+                            self.retune(original_frequency)
+                        else:
+                            self.retune(
+                                original_frequency, tx_frequency_hz=original_tx_frequency
+                            )
                 except Exception as exc:
                     primary_error = RuntimeError(
                         f"spectrum capture failed to restore the link frequency: {exc}"
