@@ -309,10 +309,15 @@ class UnifiedDesktopApplication:
             row=1, column=0, sticky="w", padx=8, pady=4)
         config = self._card(self.content, "Radio configuration")
         config.grid(row=2, column=0, sticky="ew", padx=6, pady=10)
-        self.frequency = self._entry(config, "Center frequency (MHz)", "2450")
-        self.sample_rate = self._entry(config, "Sample rate (MS/s)", "4")
-        self.gain = self._entry(config, "RX gain (dB)", "30")
-        self.bandwidth = self._entry(config, "Bandwidth (MHz, optional)", "")
+        current = self.services.radio.snapshot.config
+        frequency_default = "2450" if current is None else f"{current.frequency_hz / 1e6:.6f}"
+        sample_rate_default = "4" if current is None else f"{current.sample_rate / 1e6:g}"
+        gain_default = "30" if current is None else f"{current.gain_db:g}"
+        bandwidth_default = "" if current is None or current.bandwidth_hz is None else f"{current.bandwidth_hz / 1e6:g}"
+        self.frequency = self._entry(config, "Center frequency (MHz)", frequency_default)
+        self.sample_rate = self._entry(config, "Sample rate (MS/s)", sample_rate_default)
+        self.gain = self._entry(config, "RX gain (dB)", gain_default)
+        self.bandwidth = self._entry(config, "Bandwidth (MHz, optional)", bandwidth_default)
         controls = ttk.Frame(config)
         controls.pack(fill="x", pady=(10, 0))
         ttk.Button(controls, text="Connect", command=self._connect).pack(side="left", padx=3)
@@ -1126,9 +1131,6 @@ class UnifiedDesktopApplication:
                     f"Decision: {result.decision.decision.reason}\n"
                     f"Selected and switched to: {result.retuned_frequency_hz / 1e6:.6f} MHz"
                 )
-                if hasattr(self, "frequency"):
-                    self.frequency.delete(0, "end")
-                    self.frequency.insert(0, f"{result.retuned_frequency_hz / 1e6:.6f}")
                 self._record(
                     f"Cognitive radio switched to {result.retuned_frequency_hz / 1e6:.6f} MHz",
                     subsystem="spectrum",
