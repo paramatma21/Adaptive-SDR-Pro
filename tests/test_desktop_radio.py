@@ -138,4 +138,4 @@ def test_stream_active_reports_standalone_stream_lifecycle():
     service.stop_rx()
     assert service.stream_active is False
     service.disconnect()
-\n
+
