@@ -64,4 +64,4 @@ The preflight report includes the dynamically detected local serial, UHD readbac
 
 ## Current status
 
-The serial-agnostic software integration and fake-device tests are implemented. Re-run the focused software suite after pulling the latest commit to validate this update. No physical USRP is currently available for this project session, so physical device preflight and over-the-air validation remain pending. No RF link or performance result is claimed.
+The serial-agnostic software integration and fake-device tests are implemented. The developer reported **27 focused tests passed in 2.21s** across the B210 link, MIMO PHY and desktop radio suites after the dynamic-device update. No physical USRP is currently available for this project session, so physical device preflight and over-the-air validation remain pending. No RF link or performance result is claimed.
