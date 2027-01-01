@@ -6,6 +6,7 @@ from adaptive_sdr.mac.architecture import DeliveryPolicy
 from adaptive_sdr.mac.connection import ConnectionRole
 from adaptive_sdr.mac.packet import MacPacket, PacketKind
 from adaptive_sdr.mac.tdd import TddPlan, TddScheduledPort
+from adaptive_sdr.security import SecureChannel, SecureTddScheduledPort
 
 
 class FakeTimedBackend:
@@ -155,5 +156,38 @@ def test_uhd_tdd_endpoint_uses_ai_prepared_burst_and_preserves_decision():
 
     assert calls == [(_packet(), 4, 0, False)]
     assert result.adaptive_result.reason == "feedback_gated_decision"
+    assert result.transport_report["hardware_timed"] is True
+    session.close()
+
+
+def test_secure_ai_packet_uses_encrypted_mac_codec_before_timed_uhd_tx():
+    from types import SimpleNamespace
+
+    backend = FakeTimedBackend()
+    session = _radio_session(backend).open()
+    secure_port = SecureTddScheduledPort(
+        TddPlan(), ConnectionRole.INITIATOR, 11, 22,
+        secure_channel=SecureChannel(b"S" * 32, b"R" * 32, b"secure-ai-tdd-session"),
+    )
+    endpoint = UhdTddRadioEndpoint(
+        secure_port, session, UhdBurstTransport(session), noise_variance=1e-3
+    )
+
+    class FakeAIController:
+        def prepare(self, packet, phy_sequence, now_ns, *, retry=False):
+            burst = secure_port.prepare(
+                packet, phy_sequence, "BPSK", "repetition", now_ns
+            )
+            return SimpleNamespace(
+                burst=burst, modulation="BPSK", coding="repetition",
+                reason="secure_ai_feedback_gated",
+            )
+
+    wire = secure_port.port.codec.encode(_packet())
+    assert b"timed UHD TDD endpoint test" not in wire
+    result = endpoint.send_ai_packet(
+        FakeAIController(), _packet(), phy_sequence=5
+    )
+    assert result.adaptive_result.reason == "secure_ai_feedback_gated"
     assert result.transport_report["hardware_timed"] is True
     session.close()
