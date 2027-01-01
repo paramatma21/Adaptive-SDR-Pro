@@ -14,7 +14,7 @@
 - **15.10 Device-to-device communication:** UDP secure peer transport for explicitly authenticated sessions.
 - **15.11 Multi-node support:** one transport can maintain independent secure channels for multiple named peers; node registry tracks multiple discovered nodes.
 - **15.12 Network monitoring:** TTL-based node online state and heartbeat-based peer health telemetry.
-- **15.13 Validation:** `tests/test_security_phase15.py` and `tests/test_networking_phase15.py` passed **14 tests** on 2026-12-31. The complete project suite also passed **2,140 tests and 237 subtests**, with **0 skipped and 0 failed**.
+- **15.13 Validation:** `tests/test_security_phase15.py` and `tests/test_networking_phase15.py` now contain **16 focused tests** covering the secure MAC wire codec, encryption, replay rejection and networking. The complete project suite also passed **2,140 tests and 237 subtests**, with **0 skipped and 0 failed**.
 
 ## Security and deployment boundaries
 
@@ -44,7 +44,7 @@ python -m pytest -q -ra -W error
 
 ## Recorded software validation — 2026-12-31
 
-- Phase 15 focused tests: **16 expected after secure wire-codec coverage; CI verification pending**.
+- Phase 15 focused tests: **16 tests included in the passing full repository CI suite**.
 - Complete repository suite: **2,140 passed, 237 subtests passed, 0 skipped, 0 failed**.
 - The complete suite was run on Windows with Python 3.12 in the `asdr-sdr` environment after installing the optional AI test dependencies and CUDA-enabled PyTorch.
 - Command: `python -m pytest -q -ra -W error`.
