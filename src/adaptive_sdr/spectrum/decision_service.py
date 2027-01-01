@@ -100,6 +100,67 @@ class MacReceiverFeedbackProvider:
         return LiveReceiverFeedback(feedback, measured_at_s)
 
 
+class JsonPrimaryUserObservationProvider:
+    """Read timestamped primary-user observations from an external detector.
+
+    The JSON file is an explicit input from a real primary-user/beacon
+    observation source. This provider does not infer primary users from energy
+    occupancy and returns no observations when the source is missing or stale.
+    """
+
+    def __init__(self, path, *, clock_ns: Callable[[], int] = time.monotonic_ns,
+                 maximum_age_ns: int = 1_000_000_000) -> None:
+        from pathlib import Path
+
+        if not callable(clock_ns):
+            raise ValueError("clock_ns must be callable")
+        if type(maximum_age_ns) is not int or maximum_age_ns < 1:
+            raise ValueError("maximum_age_ns must be positive")
+        self.path = Path(path).expanduser()
+        self.clock_ns = clock_ns
+        self.maximum_age_ns = maximum_age_ns
+
+    def __call__(self) -> tuple[PrimaryUserObservation, ...]:
+        import json
+
+        try:
+            document = json.loads(self.path.read_text(encoding="utf-8"))
+            if set(document) != {"version", "observed_ns", "observations"} or document["version"] != 1:
+                return ()
+            observed_ns = document["observed_ns"]
+            if type(observed_ns) is not int or observed_ns < 0:
+                return ()
+            now_ns = self.clock_ns()
+            age_ns = now_ns - observed_ns
+            if age_ns < 0 or age_ns > self.maximum_age_ns:
+                return ()
+            rows = document["observations"]
+            if not isinstance(rows, list) or not rows:
+                return ()
+            observations = []
+            seen = set()
+            for row in rows:
+                if set(row) != {"frequency_hz", "detected", "confidence"}:
+                    return ()
+                frequency = row["frequency_hz"]
+                detected = row["detected"]
+                confidence = row["confidence"]
+                if (isinstance(frequency, bool) or not isinstance(frequency, (int, float))
+                        or not math.isfinite(frequency) or frequency <= 0
+                        or type(detected) is not bool
+                        or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                        or not math.isfinite(confidence) or not 0 <= confidence <= 1
+                        or frequency in seen):
+                    return ()
+                seen.add(frequency)
+                observations.append(PrimaryUserObservation(
+                    float(frequency), detected, float(confidence), age_ns / 1e9
+                ))
+            return tuple(observations)
+        except (OSError, ValueError, TypeError, KeyError):
+            return ()
+
+
 class MacArqMetricsProvider:
     """Read actual peer-reported ACK/NACK statistics from one live MAC node."""
 
