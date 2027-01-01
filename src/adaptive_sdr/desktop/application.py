@@ -122,7 +122,7 @@ class DesktopServices:
             self.sessions.close()
         except Exception as exc:
             errors.append(exc)
-        for service in (self.audio, self.video, self.transfer, self.cognitive_radio, self.spectrum,
+        for service in (self.ai, self.audio, self.video, self.transfer, self.cognitive_radio, self.spectrum,
                         self.channel_quality, self.packet_statistics, self.logging):
             if service is None:
                 continue
