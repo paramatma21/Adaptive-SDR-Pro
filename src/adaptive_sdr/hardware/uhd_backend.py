@@ -81,6 +81,10 @@ class UHDBackend:
             raise RuntimeError("device not open")
         return float(self.device.get_time_now().get_real_secs())
 
+    def get_time_now_ns(self):
+        """Return USRP hardware time in integer nanoseconds."""
+        return int(round(self.get_time_now() * 1_000_000_000))
+
     def set_time_next_pps(self, seconds=0.0):
         """Schedule the USRP hardware time reset at the next external PPS edge."""
         if self.device is None:
