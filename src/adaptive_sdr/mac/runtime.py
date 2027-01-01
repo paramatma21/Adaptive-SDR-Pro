@@ -240,6 +240,7 @@ class UhdMacRuntime:
         identity=None,
         trust_store=None,
         require_secure: bool = False,
+        expected_peer_device_id: str | None = None,
     ):
         """Perform the four-message MAC connection handshake over timed UHD.
 
@@ -290,6 +291,7 @@ class UhdMacRuntime:
                     channel = UhdSecurePeerHandshake.establish(
                         connection, radio_endpoint, identity, trust_store,
                         timeout_s=min(timeout_s, 15.0),
+                        expected_peer_device_id=expected_peer_device_id,
                     )
                     port = SecureTddScheduledPort(
                         port.scheduler.plan, connection.role,
