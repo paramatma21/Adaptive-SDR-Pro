@@ -119,10 +119,6 @@ class FileDataTransferService:
             raise ValueError("transfer SHA-256 mismatch")
         return ("file" if kind == _KIND_FILE else "data", name, payload, actual.hex())
 
-    def _require_active(self):
-        if self._closed or not self.endpoint.snapshot(0).active:
-            raise RuntimeError("file/data transfer service is not active")
-
     def _send(self, kind: int, name: bytes, payload: bytes, stream_id: int,
               policy: DeliveryPolicy, now_ns: int) -> TransferBatch:
         if not isinstance(payload, bytes) or not payload:
