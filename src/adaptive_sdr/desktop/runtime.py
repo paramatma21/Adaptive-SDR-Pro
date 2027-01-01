@@ -93,6 +93,58 @@ class DesktopRuntimeBundle:
         )
         return MacCommunicationService(runtime)
 
+    @staticmethod
+    def create_cognitive_radio_service(
+        radio_service,
+        mac_service,
+        *,
+        frequencies_hz,
+        noise_power: float,
+        observations_provider,
+        receiver_feedback_provider,
+        protection_policy,
+        requests,
+        current_power_dbm: float,
+        transmission_limits,
+    ):
+        """Bind spectrum scanning and safe retune to the active MAC/radio owner.
+
+        The frequency allow-list, calibrated noise power, primary-user
+        observations, and receiver-derived BER/PER provider are mandatory
+        inputs. Missing/stale measurements fail closed; this factory does not
+        invent channel availability or receiver feedback.
+        """
+        from adaptive_sdr.desktop.services.cognitive_radio import CognitiveRadioService
+        from adaptive_sdr.spectrum.decision_service import CognitiveDecisionService
+        from adaptive_sdr.spectrum.scanning import SpectrumScanService
+
+        session = getattr(radio_service, "session", None)
+        if session is None or not session.is_open:
+            raise RuntimeError("connect a radio before creating cognitive-radio services")
+        if mac_service is None or not callable(getattr(mac_service, "suspend_transport", None)):
+            raise ValueError("a live MAC service is required to guard spectrum scans")
+        scanner = SpectrumScanService(
+            frequencies_hz,
+            sample_rate_hz=float(session.config.sample_rate),
+            noise_power=noise_power,
+            capture=radio_service.capture_spectrum,
+        )
+        decision_service = CognitiveDecisionService(
+            scanner,
+            observations=observations_provider,
+            receiver_feedback=receiver_feedback_provider,
+            protection_policy=protection_policy,
+            requests=requests,
+            current_power_dbm=current_power_dbm,
+            transmission_limits=transmission_limits,
+        )
+        return CognitiveRadioService(
+            scanner,
+            decision_service,
+            retune=radio_service.retune,
+            operation_guard=mac_service.suspend_transport,
+        )
+
     def build_services(self):
         """Create the single DesktopServices composition consumed by the GUI."""
         from adaptive_sdr.desktop.application import DesktopServices
