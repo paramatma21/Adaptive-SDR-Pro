@@ -67,3 +67,7 @@ class CognitiveRadioService:
     @property
     def snapshot(self) -> CognitiveRadioSnapshot | None:
         return self._last_snapshot
+
+    def close(self) -> None:
+        """Release the service's retained snapshot; providers own radio cleanup."""
+        self._last_snapshot = None
