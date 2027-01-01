@@ -45,7 +45,7 @@ def test_connect_binds_selected_serial_and_configures_without_starting_streams()
     assert state.connected is True
     assert state.serial == "TEST-SERIAL-A"
     assert state.config.frequency_hz == 2.45e9
-    assert backend.opened_config.serial == "36C3FB3"
+    assert backend.opened_config.serial == "TEST-SERIAL-A"
     assert backend.tx_started is False
     assert backend.rx_started is False
 
