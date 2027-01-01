@@ -184,6 +184,9 @@ class UnifiedDesktopApplication:
         self._device_thread: threading.Thread | None = None
         self._mac_build_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
         self._mac_build_thread: threading.Thread | None = None
+        self._spectrum_updates: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
+        self._spectrum_thread: threading.Thread | None = None
+        self._spectrum_scanner = None
         self._devices = {}
         self._audio_active = False
         self._video_active = False
@@ -590,9 +593,73 @@ class UnifiedDesktopApplication:
                    command=self._scan_cognitive,
                    state="normal" if self.services.cognitive_radio is not None else "disabled").pack(side="left", padx=8)
         if self.services.cognitive_radio is None:
-            ttk.Label(card, text="Cognitive scan/retune adapter not attached.").pack(anchor="w", pady=(8, 0))
+            ttk.Label(card, text="Automatic channel switching remains disabled until genuine primary-user observations and receiver feedback are connected.").pack(anchor="w", pady=(8, 0))
+        scan = ttk.Frame(card)
+        scan.pack(fill="x", pady=(12, 4))
+        ttk.Label(scan, text="Frequencies (MHz, comma-separated)").pack(side="left")
+        self.spectrum_frequencies = ttk.Entry(scan, width=34)
+        self.spectrum_frequencies.insert(0, "2440, 2450, 2460")
+        self.spectrum_frequencies.pack(side="left", padx=6)
+        ttk.Label(scan, text="Calibrated noise power").pack(side="left", padx=(10, 0))
+        self.spectrum_noise = ttk.Entry(scan, width=10)
+        self.spectrum_noise.insert(0, "0.001")
+        self.spectrum_noise.pack(side="left", padx=6)
+        ttk.Button(scan, text="Run multi-frequency scan",
+                   command=self._scan_spectrum).pack(side="left", padx=6)
         ttk.Label(card, textvariable=self._monitor_text, justify="left",
                   wraplength=900).pack(anchor="w", pady=12)
+
+    def _scan_spectrum(self):
+        if self._spectrum_thread is not None and self._spectrum_thread.is_alive():
+            return
+        try:
+            radio = self.services.radio
+            state = radio.snapshot
+            if not state.connected or state.config is None:
+                raise RuntimeError("Connect a UHD device before scanning the spectrum.")
+            frequencies = tuple(
+                float(value.strip()) * 1e6
+                for value in self.spectrum_frequencies.get().split(",")
+                if value.strip()
+            )
+            if not frequencies:
+                raise ValueError("Enter at least one scan frequency in MHz.")
+            noise_power = float(self.spectrum_noise.get())
+            from adaptive_sdr.spectrum.scanning import SpectrumScanService
+
+            scanner = SpectrumScanService(
+                frequencies,
+                sample_rate_hz=float(state.config.sample_rate),
+                noise_power=noise_power,
+                capture=radio.capture_spectrum,
+                monitor=self.services.spectrum.monitor,
+                waterfall_depth=60,
+                fft_size=256,
+            )
+            self._monitor_text.set(
+                f"Scanning {len(frequencies)} frequencies. MAC transport will be paused during acquisition."
+            )
+            self._spectrum_thread = threading.Thread(
+                target=self._spectrum_worker, args=(scanner,), daemon=True
+            )
+            self._spectrum_thread.start()
+        except Exception as exc:
+            self._record("Spectrum scan setup failed", "ERROR", "spectrum", exc)
+            messagebox.showerror("Spectrum scan", str(exc), parent=self.root)
+
+    def _spectrum_worker(self, scanner):
+        try:
+            mac = self.services.mac
+            guard = mac.suspend_transport() if mac is not None else None
+            if guard is None:
+                snapshot = scanner.scan_once()
+            else:
+                with guard:
+                    snapshot = scanner.scan_once()
+            selected = scanner.select_channel()
+            self._spectrum_updates.put((True, (scanner, snapshot, selected)))
+        except Exception as exc:
+            self._spectrum_updates.put((False, f"{type(exc).__name__}: {exc}"))
 
     def _build_logs(self) -> None:
         card = self._card(self.content, "Application events")
@@ -992,6 +1059,37 @@ class UnifiedDesktopApplication:
             else:
                 self._device_status.set(f"Discovery failed: {payload}")
                 self._record(f"Device discovery failed: {payload}", "ERROR", "devices")
+        try:
+            scan_ok, scan_payload = self._spectrum_updates.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            if scan_ok:
+                scanner, snapshot, selected = scan_payload
+                self._spectrum_scanner = scanner
+                rows = snapshot.rows[-len(scanner.frequencies_hz):]
+                lines = [
+                    "Frequency MHz | Occupancy | Interference | SNR dB | Power",
+                ]
+                for row in rows:
+                    lines.append(
+                        f"{row.frequency_hz / 1e6:.3f} | "
+                        f"{'OCCUPIED' if row.occupied else 'available'} | "
+                        f"{row.interference_type} | {row.snr_db:.2f} | "
+                        f"{row.measured_power:.6g}"
+                    )
+                lines.append(
+                    f"Waterfall history: {len(snapshot.waterfall_rows)} rows × "
+                    f"{len(snapshot.waterfall_frequencies_hz)} frequencies; "
+                    f"advisory selection: "
+                    f"{'none' if selected is None else f'{selected / 1e6:.3f} MHz'}."
+                )
+                lines.append("No frequency switch was performed by this scan.")
+                self._monitor_text.set("\\n".join(lines))
+                self._record("Multi-frequency spectrum scan completed", subsystem="spectrum")
+            else:
+                self._monitor_text.set(f"Spectrum scan failed: {scan_payload}")
+                self._record(f"Spectrum scan failed: {scan_payload}", "ERROR", "spectrum")
         try:
             mac_ok, mac_payload = self._mac_build_updates.get_nowait()
         except queue.Empty:
