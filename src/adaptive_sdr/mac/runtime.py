@@ -93,6 +93,7 @@ class MacNodeRuntime:
         self._delivered: dict[int, object] = {}
         self._received: dict[int, object] = {}
         self._rejected_packets = 0
+        self._voice_transmitter = None
         self._closed = False
 
     @staticmethod
@@ -173,16 +174,42 @@ class MacNodeRuntime:
                 self._enqueue_result(self.queue.enqueue_update(update, now_ns))
         return tuple(delivered)
 
+    def attach_voice_transmitter(self, voice_transmitter) -> None:
+        from adaptive_sdr.multimedia.voice_transport import VoiceTransmitter
+
+        if not isinstance(voice_transmitter, VoiceTransmitter):
+            raise ValueError("expected a VoiceTransmitter")
+        if voice_transmitter.flow is not self.flow or voice_transmitter.queue is not self.queue:
+            raise ValueError("voice transmitter must share this MAC flow controller and queue")
+        if self._voice_transmitter is not None:
+            raise RuntimeError("a voice transmitter is already attached")
+        self._voice_transmitter = voice_transmitter
+
+    def detach_voice_transmitter(self, voice_transmitter) -> None:
+        if self._voice_transmitter is voice_transmitter:
+            self._voice_transmitter = None
+
+    def eligible(self, lease_id: int, actual_start_ns: int) -> bool:
+        self._require_active()
+        if self._voice_transmitter is not None:
+            return self._voice_transmitter.eligible(lease_id, actual_start_ns)
+        return self.queue.eligible(lease_id, actual_start_ns)
+
     def prepare_next(self, phy_sequence: int, now_ns: int):
         """Lease and adapt the next packet; None means the queue is idle."""
         self._require_active()
         self.poll(now_ns)
+        if self._voice_transmitter is not None:
+            return self._voice_transmitter.prepare_next(phy_sequence, now_ns)
         return self.queue.prepare_next(phy_sequence, now_ns)
 
     def complete(self, lease_id: int, result: PhyTxResult) -> None:
         """Report local transport completion; peer ACK remains ARQ-owned."""
         self._require_active()
-        self.queue.complete(lease_id, result)
+        if self._voice_transmitter is not None:
+            self._voice_transmitter.complete(lease_id, result)
+        else:
+            self.queue.complete(lease_id, result)
 
     def _require_active(self):
         if self._closed or self.connection.session is None:
@@ -332,7 +359,7 @@ class UhdMacRuntime:
             return None
         sequence = self._phy_sequence
         try:
-            eligible = self.node.queue.eligible(
+            eligible = self.node.eligible(
                 lease.lease_id, lease.adaptive.burst.reservation.start_ns
             )
             if not eligible:
