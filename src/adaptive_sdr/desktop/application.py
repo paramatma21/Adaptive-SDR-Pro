@@ -383,6 +383,11 @@ class UnifiedDesktopApplication:
         )
         ttk.Button(transfer, text="Send file…", command=self._send_file,
                    state="normal" if enabled else "disabled").pack(side="left")
+        if mac_transfer:
+            ttk.Button(
+                transfer, text="Save received files…",
+                command=self._save_received_files,
+            ).pack(side="left", padx=5)
         transfer_label = (
             "File transfer submits through the live MAC queue."
             if mac_transfer else
@@ -659,6 +664,38 @@ class UnifiedDesktopApplication:
         except Exception as exc:
             self._record(f"{label} stop failed", "ERROR", label.lower(), exc)
             messagebox.showerror(f"{label} stop failed", str(exc), parent=self.root)
+
+    def _save_received_files(self):
+        transfer = self.services.transfer
+        if transfer is None or not callable(getattr(transfer, "receive_completed", None)):
+            return
+        completed = transfer.receive_completed()
+        if not completed:
+            messagebox.showinfo("File transfer", "No completed incoming transfers.", parent=self.root)
+            return
+        saved = 0
+        for item in completed:
+            if item.kind != "file" or not item.name:
+                self._record(
+                    f"Received data SDU ({len(item.payload)} bytes, SHA-256 verified)",
+                    subsystem="transfer",
+                )
+                continue
+            destination = filedialog.asksaveasfilename(
+                parent=self.root,
+                title="Save received file",
+                initialfile=Path(item.name).name,
+            )
+            if not destination:
+                continue
+            Path(destination).write_bytes(item.payload)
+            saved += 1
+            self._record(
+                f"Received file saved: {destination} ({len(item.payload)} bytes, SHA-256 verified)",
+                subsystem="transfer",
+            )
+        if saved:
+            messagebox.showinfo("File transfer", f"Saved {saved} received file(s).", parent=self.root)
 
     def _send_file(self):
         path = filedialog.askopenfilename(parent=self.root)
