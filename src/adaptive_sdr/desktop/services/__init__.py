@@ -8,6 +8,7 @@ from .modulation import (
 )
 from .radio import RadioConnectionService, RadioConnectionSnapshot
 from .video import VideoCommunicationService, VideoCommunicationSnapshot
+from .spectrum import SpectrumDashboardService
 from .transfer import (
     CompletedTransfer,
     FileDataTransferService,
@@ -24,6 +25,7 @@ __all__ = [
     "RadioConnectionService",
     "RadioConnectionSnapshot",
     "SUPPORTED_MODULATIONS",
+    "SpectrumDashboardService",
     "VideoCommunicationService",
     "VideoCommunicationSnapshot",
     "CompletedTransfer",
