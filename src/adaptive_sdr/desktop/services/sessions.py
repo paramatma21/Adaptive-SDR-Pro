@@ -168,7 +168,8 @@ class DesktopSessionService:
     def close_resources(self) -> None:
         """Close session resources while keeping the selected radio connected."""
         with self._lock:
-            self._require_connected()
+            if self._state not in (SessionState.CONNECTED, SessionState.FAILED):
+                raise RuntimeError("radio session is not available for resource cleanup")
             errors = self._close_registered_resources()
             if errors:
                 self._last_error = "; ".join(
