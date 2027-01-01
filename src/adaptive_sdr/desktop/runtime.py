@@ -34,6 +34,9 @@ class DesktopRuntimeBundle:
         noise_variance: float = 1e-3,
         timeout_s: float = 20.0,
         use_external_timebase: bool = False,
+        identity=None,
+        trust_store=None,
+        require_secure: bool = False,
     ):
         """Open a peer MAC runtime on an already connected UHD radio session.
 
@@ -89,7 +92,9 @@ class DesktopRuntimeBundle:
         )
         model = CompactModel.load(model_path)
         runtime = UhdMacRuntime.establish(
-            connection, endpoint, model, timeout_s=timeout_s
+            connection, endpoint, model, timeout_s=timeout_s,
+            identity=identity, trust_store=trust_store,
+            require_secure=require_secure,
         )
         return MacCommunicationService(runtime)
 
