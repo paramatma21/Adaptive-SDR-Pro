@@ -1,0 +1,69 @@
+"""Desktop-facing cognitive-radio scan, decision, and retune orchestration."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+from adaptive_sdr.spectrum.decision_service import CognitiveDecisionService
+from adaptive_sdr.spectrum.scanning import SpectrumScanService
+
+
+@dataclass(frozen=True, slots=True)
+class CognitiveRadioSnapshot:
+    scan: object
+    decision: object
+    retuned_frequency_hz: float | None
+
+
+class CognitiveRadioService:
+    """Run a full scan, require live decision inputs, then safely request retune.
+
+    The retune callback is supplied by the radio/session owner. No retune is
+    attempted if observations or genuine receiver feedback are unavailable,
+    or if the decision selects a frequency outside the scanner allow-list.
+    """
+
+    def __init__(
+        self,
+        scanner: SpectrumScanService,
+        decision_service: CognitiveDecisionService,
+        *,
+        retune: Callable[[float], object],
+    ) -> None:
+        if not isinstance(scanner, SpectrumScanService):
+            raise ValueError("scanner must be a SpectrumScanService")
+        if not isinstance(decision_service, CognitiveDecisionService):
+            raise ValueError("decision_service must be a CognitiveDecisionService")
+        if decision_service.scanner is not scanner:
+            raise ValueError("decision service must use the same scanner")
+        if not callable(retune):
+            raise ValueError("retune callback is required")
+        self.scanner = scanner
+        self.decision_service = decision_service
+        self._retune = retune
+        self._last_snapshot: CognitiveRadioSnapshot | None = None
+
+    def scan_decide_and_switch(self) -> CognitiveRadioSnapshot:
+        scan = self.scanner.scan_once()
+        self.scanner.select_channel()
+        scan = self.scanner.snapshot()
+        decision = self.decision_service.decide()
+        if decision is None:
+            result = CognitiveRadioSnapshot(scan, None, None)
+            self._last_snapshot = result
+            return result
+        selected = decision.decision.selected_frequency_hz
+        if selected is None:
+            result = CognitiveRadioSnapshot(scan, decision, None)
+            self._last_snapshot = result
+            return result
+        if selected not in self.scanner.frequencies_hz:
+            raise RuntimeError("cognitive decision selected a frequency outside the scan allow-list")
+        self._retune(selected)
+        result = CognitiveRadioSnapshot(scan, decision, selected)
+        self._last_snapshot = result
+        return result
+
+    @property
+    def snapshot(self) -> CognitiveRadioSnapshot | None:
+        return self._last_snapshot
