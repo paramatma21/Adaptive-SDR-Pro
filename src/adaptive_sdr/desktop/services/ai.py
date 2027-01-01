@@ -66,3 +66,10 @@ class AIControllerService:
 
     def snapshot(self):
         return self._runtime.snapshot()
+
+    def close(self):
+        """Close the injected AI runtime when it exposes an owned lifecycle."""
+        close = getattr(self._runtime, "close", None)
+        if callable(close):
+            close()
+        self._last_feedback_key = None
