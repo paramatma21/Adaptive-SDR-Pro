@@ -10,6 +10,7 @@ from .policy import (
     allocate_spectrum, make_cognitive_decision, primary_user_blocked, select_channel,
 )
 from .scanning import SpectrumScanRow, SpectrumScanService, SpectrumScanSnapshot
+from .decision_service import CognitiveDecisionService, CognitiveDecisionSnapshot
 from .sensing import EnergyDetectionResult, energy_detect, spectrum_occupancy
 
 __all__ = [
