@@ -48,5 +48,29 @@ does not include all native-library or GPU allocations. Results are a
 reproducible software baseline, not measured RF goodput, RF packet loss,
 hardware latency, or complete system resource consumption.
 
-Focused tests:
-`python -m pytest -v tests/test_end_to_end_profiling.py`
+## Validation results
+
+- Focused profiler tests: **8 passed in 0.78s**.
+- End-to-end benchmark: **PASS** using the Conda environment launcher.
+- Profiled wall time: **49.261 s**; process CPU time: **49.375 s**; CPU/wall ratio: **1.0023**.
+- Python-traced peak memory: **13,021,462 bytes** (about 13.02 MB).
+- Aggregate simulated transport goodput: **255,877 bps**; all application payloads were exact.
+- Audio and video simulated transport each delivered **8/8 units**.
+- H.264 codec round-trip: **249.79 fps**, PSNR **32.87 dB**; 60/60 decoded frames exact.
+- Opus and H.264 native codec checks both passed.
+
+The direct interpreter invocation failed to initialize PyAV's native DLLs in
+this Windows session. Running through `conda run -n asdr-sdr` correctly
+activated the environment and resolved the DLL-loading issue without package
+reinstallation. Use the environment launcher for this benchmark:
+
+```powershell
+& "$env:USERPROFILE\\radioconda\\Scripts\\conda.exe" run -n asdr-sdr python scripts/profile_end_to_end.py
+```
+
+Focused tests can still be run with the environment's Python executable:
+
+```powershell
+& "$env:USERPROFILE\\radioconda\\envs\\asdr-sdr\\python.exe" -m pytest -v tests/test_end_to_end_profiling.py
+```
+
