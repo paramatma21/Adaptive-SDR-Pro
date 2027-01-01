@@ -97,24 +97,32 @@ Milestone 16.16 adds cross-service acceptance tests covering discovery, radio/se
 
 ## Phase 14 — Cognitive Radio
 
-The Phase 14 software architecture now includes multi-frequency scanning, bounded waterfall history, GUI-based advisory selection, a desktop scan/decision/retune action, and fresh timestamped receiver-feedback gating. Actual receiver/primary-user providers and the retune callback must be bound to the active session before live operation:
-energy sensing and occupancy, broadband/narrowband interference indicators,
-candidate-channel identification, dynamic selection, priority-based spectrum
-allocation, bounded advisory transmission adaptation, fail-closed primary-user
-protection, combined decision engine, and thread-safe dashboard telemetry.
-The Tkinter spectrum monitor GUI accepts a comma-separated frequency allow-list, sequentially retunes the UHD receiver, acquires IQ samples, and renders a bounded waterfall view. The unified desktop monitor exposes a scan/select/switch action when the cognitive-radio service is injected. It acquires IQ samples through the UHD receive
-backend and displays spectrum, occupancy and interference indicators. The
-expanded Phase 14 focused test suite passed **38 tests** on 2026-12-31.
-Software implementations for 14.1–14.12 are present; current regression validation is pending and live provider binding must be completed in the deployed runtime. 14.13 remains a physical two-USRP validation milestone.
+**Software status: PASS for 14.1–14.12.** The unified desktop includes
+multi-frequency IQ scanning, a persistent bounded waterfall, occupancy and
+interference indicators, and a safe cognitive scan/decision/retune workflow.
+The decision service consumes a complete, fresh external primary-user
+observation set plus session-bound receiver SNR/SINR and peer ACK/NACK PER.
+Missing, stale, partial or low-confidence evidence fails closed. Retuning is
+performed while MAC transport is paused; RX/TX frequencies are restored if
+the tune fails. The primary-user JSON input contract is documented in
+`docs/phase14_primary_user_observation_input.md`; an external detector must
+supply the observations at runtime. Energy detection is not treated as proof
+of primary-user absence. Phase 14.13 physical two-USRP validation remains
+pending.
 
-## Remaining software work
+## Remaining validation work (not software implementation)
 
-- Phase 12: higher-order modulation software implementation and software validation are complete; real B210 RF qualification remains pending.
-- Phase 13: 2x2 MIMO baseband primitives and a two-channel RadioSession PHY bridge are implemented and included in the passing cumulative software suite. Cross-device synchronization, RF calibration, complete OFDM/MAC multimedia integration, and B210 over-the-air validation remain pending.
-- Phase 14: software milestones 14.1–14.12 implemented; 38 focused tests passed.
-- Phase 15: all 13 security and networking software milestones implemented; 14 focused tests passed; included in the passing cumulative suite.
-- Phase 16: unified desktop application.
-- Phase 17: software performance optimization and research validation.
+- Phase 12: higher-order modulation RF qualification with compatible USRPs.
+- Phase 13: cross-device MIMO synchronization, phase/RF calibration and over-the-air validation.
+- Phase 14: live external primary-user detector feed and physical cognitive-radio validation.
+- Phase 15: secure peer session and directional-key validation over the actual RF link.
+- Phase 16: physical bidirectional MAC/media/file-transfer validation with the target audio/video devices.
+- Phase 17: two-USRP bidirectional RF, live adaptive modulation, MIMO, cognitive-radio and sustained RF stress experiments.
+- Phase 17.19: the source-backed literature review and matched in-repository software comparison are complete; a direct external-platform comparison still requires matched physical RF measurements.
+
+The software implementations and full-suite regression are complete. Do not mark
+hardware-dependent milestones complete until the corresponding RF experiments
+are performed.
 
 ## Hardware validation boundary
 
@@ -147,11 +155,6 @@ The TX StreamPump now uses a fixed pool of channel-major complex64 blocks instea
 ### 17.8 AI inference optimization
 
 Optimized the existing `AdvancedAIController` hot decision path to reduce temporary allocations during SNR prediction, weighted packet-loss prediction, confidence calculation and modulation candidate selection. The implementation preserves receiver-feedback freshness and sequence checks, existing prediction thresholds, confidence gating, modulation/coding policy, and robust BPSK fallback. **Validation PASS:** 25 tests passed in 7.28s. The 16,000-decision fresh-feedback benchmark measured 0.01770 ms median, 0.02620 ms p95 and 53,358.25 decisions/second, compared with baseline values of 0.02340 ms, 0.04930 ms and 35,024.91 decisions/second. This represents 24.4% lower median latency, 46.9% lower p95 latency and 52.3% higher decision throughput. Software-only; no RF/USRP performance is implied. This is software-only optimization, not RF/USRP performance validation. See [Phase 17.8 AI inference optimization](docs/phase17_milestone17_8_ai_inference_optimization.md).
-
-
-### 17.9 Multimedia quality optimization
-
-Added objective timestamp-aligned Opus PCM quality metrics to the native software self-test: SNR, MSE, peak absolute error and aligned correlation. Existing H.264 RGB24 round-trip PSNR, encoded bitrate, compression ratio and codec timing measurements are included in the quality review. No codec bitrate/preset defaults or live transport behavior were changed. **Validation pending:** run focused tests and native Opus/H.264 synthetic-media benchmarks. This does not establish wireless multimedia quality or B210 RF performance. See [Phase 17.9 multimedia quality optimization](docs/phase17_milestone17_9_multimedia_quality_optimization.md).
 
 
 ### 17.9 Multimedia quality optimization — PASS
