@@ -15,7 +15,7 @@ AI-driven bidirectional software-defined radio and wireless communication resear
 | 12 | Higher-order modulation implementation and RF validation | ✅ Software validated — 13 focused tests passed; cumulative suite now 2,088 passed, 237 subtests passed, no skips; B210 RF validation pending |
 | 13 | MIMO implementation | 🟡 2x2 baseband and two-channel radio-session bridge implemented; included in passing cumulative software suite; B210 RF validation pending |
 | 14 | Cognitive radio | 🟡 Multi-frequency scan/waterfall GUI and fresh-feedback decision/retune services implemented; current full-suite validation pending; two-USRP validation pending |
-| 15 | Security and networking | 🟡 Secure TDD software MAC/PHY endpoint binding implemented with fail-closed authentication; physical UHD transport binding and RF validation pending |
+| 15 | Security and networking | 🟡 Secure TDD MAC/PHY plus UHD hardware-time TX/RX transport implemented; shared 10 MHz/PPS setup and RF validation pending |
 | 16 | Unified desktop application | 🟡 GUI now includes cognitive scan/switch and AI feedback-provider integration; media/transfer adapters poll when injected; default launcher still requires a live MAC/PHY runtime composition |
 | 17 | Performance optimization, hardware and research validation | 🟡 Software implementation through 17.21; full GitHub Actions suite **2,289 passed, 43 skipped, 197 subtests passed**; sourced competitor comparison and physical hardware validation remain pending |
 
