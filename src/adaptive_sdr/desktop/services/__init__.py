@@ -26,7 +26,11 @@ from .transfer import (
 )
 
 __all__ = [
-    "AIControllerService",\n    "ApplicationLogRecord",\n    "ApplicationLoggingService",\n    "ApplicationLoggingSnapshot",\n    "LogLevel",
+    "AIControllerService",
+    "ApplicationLogRecord",
+    "ApplicationLoggingService",
+    "ApplicationLoggingSnapshot",
+    "LogLevel",
     "AudioCommunicationService",
     "AudioCommunicationSnapshot",
     "ModulationConfig",
