@@ -437,3 +437,103 @@ def run_cognitive_software_check(*, seed: int = 17016, samples: int = 4096) -> d
         "rf_used": False,
         "regulatory_clearance_established": False,
     }
+
+
+def run_adaptive_baseline_comparison(*, model_path: str | Path | None = None,
+                                     config=None, messages=None) -> dict:
+    """Run a matched fixed-robust vs adaptive-ACM MAC/OFDM software comparison.
+
+    Both cases use the same MAC, ARQ, TDD schedule, message set, channel seed,
+    SNR, CFO and erasure pattern. The baseline model contains only the robust
+    BPSK/repetition profile; the candidate uses the full trained compact ACM
+    model. This is an in-repository algorithm comparison, not a claim against
+    unrelated commercial SDR systems or a physical RF benchmark.
+    """
+    from adaptive_sdr.intelligence.compact_acm import CompactModel, ROBUST
+    from adaptive_sdr.mac.integrated_simulation import (
+        SimulationConfig, default_messages, run_simulation,
+    )
+
+    if model_path is None:
+        model_path = Path(__file__).resolve().parents[3] / "configs" / "phase9_compact_acm_model.json"
+    model = CompactModel.load(model_path)
+    robust_index = model.profiles.index(ROBUST)
+    robust_model = CompactModel(
+        model.sample_rate_hz,
+        model.buckets,
+        (ROBUST,),
+        tuple(
+            model.trees[bucket_index * len(model.profiles) + robust_index]
+            for bucket_index in range(len(model.buckets))
+        ),
+    )
+    selected_config = config if config is not None else SimulationConfig()
+    workload = tuple(messages) if messages is not None else default_messages()
+
+    baseline = run_simulation(robust_model, workload, selected_config)
+    candidate = run_simulation(model, workload, selected_config)
+
+    def summarize(report):
+        elapsed_s = report["elapsed_ns"] / 1_000_000_000
+        payload_bits = sum(len(item.payload) * 8 for item in workload)
+        latencies_ms = [
+            row["latency_ns"] / 1_000_000
+            for row in report["deliveries"]
+            if row.get("latency_ns") is not None
+        ]
+        latency = analyze_samples(latencies_ms) if latencies_ms else {
+            "count": 0, "p95": 0.0, "mean": 0.0,
+        }
+        data_frames = [row for row in report["trace"] if row["kind"] == "data"]
+        modulation_counts = {}
+        for row in data_frames:
+            profile = f'{row["modulation"]}/{row["coding"]}'
+            modulation_counts[profile] = modulation_counts.get(profile, 0) + 1
+        retransmissions = sum(
+            node["retransmissions"] for node in report["nodes"].values()
+        )
+        return {
+            "passed": report["passed"],
+            "messages_exact": report["messages_exact"],
+            "messages_requested": report["messages_requested"],
+            "goodput_bps": payload_bits / elapsed_s if elapsed_s > 0 else 0.0,
+            "elapsed_seconds": elapsed_s,
+            "latency_mean_ms": latency["mean"],
+            "latency_p95_ms": latency["p95"],
+            "data_frames": len(data_frames),
+            "retransmissions": retransmissions,
+            "modulation_counts": modulation_counts,
+            "rf_used": False,
+        }
+
+    baseline_metrics = summarize(baseline)
+    candidate_metrics = summarize(candidate)
+    comparison = compare_metrics(
+        {
+            key: baseline_metrics[key]
+            for key in ("goodput_bps", "latency_p95_ms", "retransmissions")
+        },
+        {
+            key: candidate_metrics[key]
+            for key in ("goodput_bps", "latency_p95_ms", "retransmissions")
+        },
+        {
+            "goodput_bps": "higher",
+            "latency_p95_ms": "lower",
+            "retransmissions": "lower",
+        },
+    )
+    passed = baseline_metrics["passed"] and candidate_metrics["passed"]
+    return {
+        "status": "PASS" if passed else "FAIL",
+        "scope": "software_simulation",
+        "comparison_type": "matched in-repository fixed-robust baseline vs adaptive ACM",
+        "baseline_profile": "BPSK/repetition",
+        "candidate": "trained compact ACM",
+        "same_workload_and_channel": True,
+        "baseline": baseline_metrics,
+        "candidate_metrics": candidate_metrics,
+        "comparison": [asdict(row) for row in comparison],
+        "external_sdr_comparison_performed": False,
+        "physical_rf_validation_performed": False,
+    }
