@@ -228,6 +228,77 @@ class UhdMacRuntime:
         self._phy_sequence = 0
         self._closed = False
 
+    @classmethod
+    def establish(
+        cls,
+        connection: ConnectionEndpoint,
+        radio_endpoint,
+        model: CompactModel,
+        *,
+        timeout_s: float = 20.0,
+        receive_timeout: float = 0.25,
+    ):
+        """Perform the four-message MAC connection handshake over timed UHD.
+
+        Call on both peers at approximately the same time after both radios
+        share the configured TDD plan and synchronized hardware timebase.
+        The initiator starts the handshake; the responder listens. No session
+        is returned unless both the local handshake and peer transcript pass.
+        """
+        import time
+        from math import isfinite
+
+        from adaptive_sdr.hardware.tdd_endpoint import UhdTddRadioEndpoint
+        from adaptive_sdr.intelligence.compact_acm import ROBUST
+
+        if not isinstance(connection, ConnectionEndpoint):
+            raise ValueError("expected a MAC ConnectionEndpoint")
+        if not isinstance(radio_endpoint, UhdTddRadioEndpoint):
+            raise ValueError("expected a UhdTddRadioEndpoint")
+        if radio_endpoint.port.local_address != connection.local_address:
+            raise ValueError("radio endpoint address does not match connection")
+        if radio_endpoint.port.peer_address != connection.peer_address:
+            raise ValueError("radio endpoint peer does not match connection")
+        if radio_endpoint.port.scheduler.role != connection.role:
+            raise ValueError("radio endpoint role does not match connection")
+        if (isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float))
+                or not isfinite(timeout_s) or timeout_s <= 0):
+            raise ValueError("timeout_s must be positive and finite")
+        if (isinstance(receive_timeout, bool) or not isinstance(receive_timeout, (int, float))
+                or not isfinite(receive_timeout) or receive_timeout <= 0):
+            raise ValueError("receive_timeout must be positive and finite")
+
+        deadline = time.monotonic() + timeout_s
+        sequence = 0
+        outbound = None
+        if connection.role.value == "initiator":
+            outbound = connection.start(radio_endpoint.session.hardware_time_ns())
+        while time.monotonic() < deadline:
+            if connection.session is not None:
+                return cls(
+                    MacNodeRuntime(connection, radio_endpoint.port, model),
+                    radio_endpoint,
+                )
+            if outbound is not None:
+                radio_endpoint.send_packet(
+                    outbound, phy_sequence=sequence,
+                    modulation=ROBUST[0], coding=ROBUST[1],
+                )
+                sequence = (sequence + 1) & 0xFFFFFFFF
+                outbound = None
+            reception = radio_endpoint.receive_peer_slot(timeout=receive_timeout)
+            observed_ns = radio_endpoint.session.hardware_time_ns()
+            for accepted in reception.result.accepted:
+                reply = connection.on_packet(accepted.packet, observed_ns)
+                if reply is not None:
+                    outbound = reply
+                    break
+            if outbound is None and connection.role.value == "initiator":
+                outbound = connection.poll(observed_ns)
+            if connection.state == ConnectionState.FAILED:
+                raise ConnectionError(connection.failure_reason or "MAC handshake failed")
+        raise TimeoutError("MAC peer handshake did not establish before timeout")
+
     def send_next(self):
         """Transmit at most one queued packet in this endpoint's owned TDD slot."""
         if self._closed:
