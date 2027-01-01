@@ -22,6 +22,8 @@ class MacVideoSnapshot:
     rejected_frames: int
     received_indications: int
     dropped_indications: int
+    keyframe_requests_sent: int
+    keyframe_requests_received: int
     last_error: str | None
 
 
@@ -172,7 +174,8 @@ class MacVideoTransport:
         with self._lock:
             return MacVideoSnapshot(
                 self._tx_frames, self._tx_sdus, self._rejected,
-                self._rx, self._dropped, self._last_error,
+                self._rx, self._dropped, self._keyframe_requests_sent,
+                self._keyframe_requests_received, self._last_error,
             )
 
     def close(self):
