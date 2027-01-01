@@ -2,21 +2,21 @@
 
 ## Implementation
 
-The shared-clock software OFDM/TDD simulation now supports a configurable
-symmetric TDD slot duration. The simulation default is reduced from 10 ms to
-5 ms per direction, retaining the existing 1 ms guard intervals. This creates
-more frequent transmit opportunities and targets the wait before a queued
-voice/video/control packet can obtain its direction's slot.
+The first experiment reduced the symmetric TDD slots from 10 ms to 5 ms.
+Validation showed that 5 ms slots were too short for some existing OFDM
+bursts: the integrated simulation failed delivery, adaptation and retransmission
+checks. That experiment was rejected and the 10 ms slot duration is retained.
 
-The change is confined to the simulation configuration and its TDD plan. The
-standalone TDD scheduler defaults, MAC wire format, modulation, coding, ARQ
-policy and physical-radio settings are unchanged. The regression compares
-the optimized 5 ms schedule with the prior 10 ms schedule, requiring exact
-delivery of all 14 messages and no worse p95 application delivery latency.
+The corrected experiment keeps each TX slot at 10 ms and reduces the
+inter-direction guard interval from 1 ms to 0.5 ms. This reduces schedule
+turnaround overhead without reducing the time available for an OFDM burst.
+The guard is configurable through `SimulationConfig.tdd_guard_ns`; the
+standalone TDD scheduler defaults and radio settings are unchanged.
 
-A shorter slot increases guard-interval overhead, so throughput and total
-runtime must also be checked. The change is not considered validated until
-the focused tests pass and latency/throughput results are reviewed.
+Regression tests compare p95 application delivery latency at 0.5 ms and
+1 ms guards, require exact delivery of all 14 messages, and validate the
+guard-duration bounds. Throughput and the existing packet-loss tests must
+also pass before this milestone can be marked PASS.
 
 ## Validation
 
