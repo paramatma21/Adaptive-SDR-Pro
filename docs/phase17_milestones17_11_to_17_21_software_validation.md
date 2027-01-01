@@ -145,3 +145,14 @@ retransmissions and selected modulation counts. This closes the missing
 **matched in-repository software baseline**. It does not constitute a
 comparison against an external SDR platform; that still requires comparable,
 source-backed measurements. No RF is used.
+
+## External SDR literature review — 2027-01-01
+
+A source-backed literature comparison is now documented in
+`docs/phase17_19_external_sdr_literature_comparison.md`. It summarizes
+published srsRAN/OpenAirInterface results, a B210-based Open5GS/srsRAN
+measurement and SDR driver-latency context, with the testbed differences
+explicitly recorded. These are literature references, not direct project
+measurements. The direct apples-to-apples comparison remains pending until
+Adaptive-SDR-Pro and an external platform are measured under a common RF
+protocol and hardware configuration.
