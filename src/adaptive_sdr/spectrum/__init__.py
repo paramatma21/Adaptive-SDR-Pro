@@ -10,11 +10,11 @@ from .policy import (
     allocate_spectrum, make_cognitive_decision, primary_user_blocked, select_channel,
 )
 from .scanning import SpectrumScanRow, SpectrumScanService, SpectrumScanSnapshot
-from .decision_service import CognitiveDecisionService, CognitiveDecisionSnapshot, LiveReceiverFeedback, MacArqMetricsProvider, MacReceiverFeedbackProvider
+from .decision_service import CognitiveDecisionService, CognitiveDecisionSnapshot, LiveReceiverFeedback, JsonPrimaryUserObservationProvider, MacArqMetricsProvider, MacReceiverFeedbackProvider
 from .sensing import EnergyDetectionResult, energy_detect, spectrum_occupancy
 
 __all__ = [
-    "AllocationRequest", "AvailableChannel", "CognitiveRadioDecision", "CognitiveDecisionService", "CognitiveDecisionSnapshot", "LiveReceiverFeedback", "MacArqMetricsProvider", "MacReceiverFeedbackProvider",
+    "AllocationRequest", "AvailableChannel", "CognitiveRadioDecision", "CognitiveDecisionService", "CognitiveDecisionSnapshot", "LiveReceiverFeedback", "JsonPrimaryUserObservationProvider", "MacArqMetricsProvider", "MacReceiverFeedbackProvider",
     "EnergyDetectionResult", "InterferenceDetectionResult", "PrimaryUserObservation",
     "PrimaryUserProtectionPolicy", "SpectrumAllocation", "SpectrumChannelState",
     "SpectrumDashboardSnapshot", "SpectrumMonitor", "SpectrumScanRow",
