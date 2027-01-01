@@ -62,6 +62,12 @@ class RadioConnectionService:
                 True, self._session.config.serial, self._session.config
             )
 
+    @property
+    def stream_active(self) -> bool:
+        """Whether the desktop's standalone continuous TX/RX stream is active."""
+        with self._lock:
+            return self._tx_active or self._rx_active
+
     def connect(
         self, device: DiscoveredDevice, config: RadioConfig
     ) -> RadioConnectionSnapshot:
