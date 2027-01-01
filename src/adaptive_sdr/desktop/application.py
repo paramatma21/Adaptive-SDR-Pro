@@ -380,8 +380,17 @@ class UnifiedDesktopApplication:
             ttk.Label(mac, textvariable=self._mac_text, wraplength=650).pack(side="left", padx=8)
         media = self._card(self.content, "Live multimedia adapters")
         media.grid(row=4, column=0, sticky="ew", padx=6, pady=6)
+        if self.services.mac is not None and self.services.voice is None:
+            ttk.Button(
+                media, text="Enable PTT voice", command=self._enable_voice
+            ).pack(side="left", padx=5)
         self._media_controls(media, "Audio", self.services.audio)
         self._media_controls(media, "Video", self.services.video)
+        if self.services.voice is not None:
+            ptt = ttk.Button(media, text="Hold to talk")
+            ptt.pack(side="left", padx=6)
+            ptt.bind("<ButtonPress-1>", lambda _event: self._ptt_press())
+            ptt.bind("<ButtonRelease-1>", lambda _event: self._ptt_release())
         transfer = self._card(self.content, "File/data transfer")
         transfer.grid(row=5, column=0, sticky="ew", padx=6, pady=6)
         mac_transfer = bool(getattr(self.services.transfer, "submits_via_mac", False))
@@ -404,6 +413,40 @@ class UnifiedDesktopApplication:
         )
         ttk.Label(transfer, text=transfer_label, wraplength=650).pack(side="left", padx=10)
 
+    def _enable_voice(self):
+        if self.services.mac is None:
+            messagebox.showerror("PTT voice", "Establish the MAC peer link first.", parent=self.root)
+            return
+        try:
+            voice = DesktopRuntimeBundle.create_voice_service(self.services.mac)
+            self.services.voice = voice
+            self.services.audio = voice.audio_service
+            self.services.sessions.register_resource(voice)
+            self._record("PTT/Opus/jitter voice service attached to the MAC session", subsystem="audio")
+            self.show_page("communication")
+        except Exception as exc:
+            self._record("PTT voice setup failed", "ERROR", "audio", exc)
+            messagebox.showerror("PTT voice", str(exc), parent=self.root)
+
+    def _ptt_press(self):
+        if self.services.voice is None:
+            return
+        if not self._audio_active:
+            self._record("PTT press ignored: start audio devices first", "WARNING", "audio")
+            return
+        try:
+            self.services.voice.press()
+        except Exception as exc:
+            self._record("PTT floor request failed", "ERROR", "audio", exc)
+
+    def _ptt_release(self):
+        if self.services.voice is None:
+            return
+        try:
+            self.services.voice.release()
+        except Exception as exc:
+            self._record("PTT floor release failed", "ERROR", "audio", exc)
+
     def _start_mac(self):
         if self.services.mac is None:
             return
@@ -421,9 +464,17 @@ class UnifiedDesktopApplication:
         if self.services.mac is None:
             return
         try:
+            if self.services.voice is not None:
+                self.services.voice.close()
+                self.services.voice = None
+                self.services.audio = None
+                self._audio_active = False
             self.services.mac.close()
-            self._mac_text.set("Stopped")
+            self.services.mac = None
+            self.services.transfer = None
+            self._mac_text.set("Stopped; re-establish the peer link to reconnect")
             self._record("Bidirectional MAC packet pump stopped", subsystem="mac")
+            self.show_page("communication")
         except Exception as exc:
             self._record("MAC runtime shutdown failed", "ERROR", "mac", exc)
             messagebox.showerror("MAC runtime", str(exc), parent=self.root)
@@ -626,6 +677,9 @@ class UnifiedDesktopApplication:
             self.services.sessions.disconnect()
             self.services.mac = None
             self.services.transfer = None
+            self.services.voice = None
+            self.services.audio = None
+            self._audio_active = False
             self._mac_text.set("Disconnected")
             self._record("Radio disconnected", subsystem="session")
             self._refresh_status()
@@ -826,6 +880,8 @@ class UnifiedDesktopApplication:
             if mac_ok:
                 try:
                     mac_service, credential_store = mac_payload
+                    if self.services.voice is not None:
+                        self.services.voice.close()
                     if self.services.mac is not None:
                         self.services.mac.close()
                     if self.services.transfer is not None and getattr(
@@ -833,6 +889,8 @@ class UnifiedDesktopApplication:
                     ):
                         self.services.transfer.close()
                     self.services.mac = mac_service
+                    self.services.voice = None
+                    self.services.audio = None
                     self.services.transfer = MacFileDataTransferService(mac_service)
                     self._credential_store = credential_store
                     self.services.sessions.register_resource(self.services.transfer)
