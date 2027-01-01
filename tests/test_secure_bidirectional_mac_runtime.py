@@ -78,8 +78,8 @@ def test_secure_mac_runtime_delivers_reliable_payloads_in_both_directions():
     assert [item.payload for item in delivered_b] == [payload_a]
 
     node_b.submit(
-        ServiceRequest(1, 4, payload_b, DeliveryPolicy.RELIABLE, 21_000_000),
-        21_000_000,
+        ServiceRequest(1, 4, payload_b, DeliveryPolicy.RELIABLE, 20_500_000),
+        20_500_000,
     )
     burst_b, delivered_a = _deliver_one(
         node_b, port_b, node_a, port_a, 1, 20_500_000
