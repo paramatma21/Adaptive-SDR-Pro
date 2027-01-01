@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from threading import Event
 
 import pytest
 
@@ -98,3 +99,28 @@ def test_polling_requires_active_service():
         service.capture_once()
     with pytest.raises(RuntimeError, match="not active"):
         service.receive_once()
+
+
+
+def test_background_audio_worker_polls_at_frame_cadence_and_stops_cleanly():
+    capture = FakeAudioDevice((b"one", b"two", b"three"))
+    playback = FakeAudioDevice()
+    sent = []
+    ready = Event()
+
+    def transmit(frame):
+        sent.append(frame)
+        if len(sent) >= 3:
+            ready.set()
+        return True
+
+    service = AudioCommunicationService(capture, playback, transmit, lambda: ())
+    service.start(background=True)
+
+    assert ready.wait(1.0)
+    assert service.background_active
+    service.close()
+
+    assert sent == [b"one", b"two", b"three"]
+    assert not service.background_active
+    assert capture.closed == playback.closed == 1
