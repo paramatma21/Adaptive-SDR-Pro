@@ -116,19 +116,17 @@ class DesktopRuntimeBundle:
         from adaptive_sdr.desktop.services.mac_video import MacVideoTransport
         from adaptive_sdr.desktop.services.video import VideoCommunicationService
 
-        request_keyframe = getattr(encoder, "request_keyframe", None)
         transport = MacVideoTransport(
             mac_service,
             playback_worker=playback_worker,
             max_sdu_bytes=max_sdu_bytes,
             max_chunks_per_frame=max_chunks_per_frame,
-            on_keyframe_request=(
-                (lambda _request: request_keyframe())
-                if callable(request_keyframe) else None
-            ),
         )
         service = VideoCommunicationService(
             source, encoder, transport.transmit_access_unit, playback_worker
+        )
+        transport.set_keyframe_request_handler(
+            lambda _request: service.request_keyframe()
         )
         return service, transport
 
