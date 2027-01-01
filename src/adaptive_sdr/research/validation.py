@@ -366,3 +366,74 @@ def compare_metrics(baseline: Mapping[str, float], candidate: Mapping[str, float
     if not rows:
         raise ValueError("baseline and candidate must share at least one metric")
     return tuple(rows)
+
+
+def run_cognitive_software_check(*, seed: int = 17016, samples: int = 4096) -> dict:
+    """Exercise energy sensing, interference filtering and primary-user policy."""
+    if type(seed) is not int or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
+    samples = _positive_int(samples, "samples")
+    if samples < 64:
+        raise ValueError("at least 64 samples are required")
+    import numpy as np
+    from adaptive_sdr.spectrum.available import identify_available_channels
+    from adaptive_sdr.spectrum.interference import detect_interference
+    from adaptive_sdr.spectrum.policy import (
+        PrimaryUserObservation, PrimaryUserProtectionPolicy, primary_user_blocked,
+        select_channel,
+    )
+    from adaptive_sdr.spectrum.sensing import energy_detect
+
+    rng = np.random.default_rng(seed)
+    noise_scale = 0.1
+    noise = (rng.standard_normal(samples) + 1j * rng.standard_normal(samples)) * (
+        noise_scale / math.sqrt(2.0)
+    )
+    noise_power = noise_scale ** 2
+    tone = 0.8 * np.exp(2j * np.pi * 0.125 * np.arange(samples))
+    occupied = noise + tone
+    idle_result = energy_detect(noise, noise_power, threshold_db=6.0)
+    occupied_result = energy_detect(occupied, noise_power, threshold_db=6.0)
+    idle_interference = detect_interference(noise, noise_power)
+    occupied_interference = detect_interference(occupied, noise_power)
+    candidates = identify_available_channels(
+        (915e6, 920e6),
+        (idle_result, occupied_result),
+        (idle_interference, occupied_interference),
+    )
+    selected = select_channel(candidates)
+    policy = PrimaryUserProtectionPolicy(
+        protected_ranges_hz=((930e6, 940e6),),
+        max_observation_age_s=1.0,
+        minimum_confidence=0.9,
+    )
+    observation = PrimaryUserObservation(915e6, False, 0.99, 0.1)
+    allowed = not primary_user_blocked(915e6, (observation,), policy)
+    blocked_missing = primary_user_blocked(915e6, (), policy)
+    blocked_protected = primary_user_blocked(935e6, (), policy)
+    passed = (
+        not idle_result.occupied
+        and occupied_result.occupied
+        and not idle_interference.detected
+        and occupied_interference.detected
+        and occupied_interference.interference_type == "narrowband"
+        and selected is not None
+        and selected.frequency_hz == 915e6
+        and allowed and blocked_missing and blocked_protected
+    )
+    return {
+        "status": "PASS" if passed else "FAIL",
+        "scope": "software_simulation",
+        "idle_channel_detected_occupied": idle_result.occupied,
+        "signal_channel_detected_occupied": occupied_result.occupied,
+        "idle_interference_detected": idle_interference.detected,
+        "signal_interference_type": occupied_interference.interference_type,
+        "selected_available_frequency_hz": (
+            None if selected is None else selected.frequency_hz
+        ),
+        "valid_primary_user_observation_allowed": allowed,
+        "missing_primary_user_observation_blocked": blocked_missing,
+        "protected_band_blocked": blocked_protected,
+        "rf_used": False,
+        "regulatory_clearance_established": False,
+    }
