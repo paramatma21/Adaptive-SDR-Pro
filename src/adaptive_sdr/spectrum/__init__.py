@@ -14,7 +14,7 @@ from .decision_service import CognitiveDecisionService, CognitiveDecisionSnapsho
 from .sensing import EnergyDetectionResult, energy_detect, spectrum_occupancy
 
 __all__ = [
-    "AllocationRequest", "AvailableChannel", "CognitiveRadioDecision",
+    "AllocationRequest", "AvailableChannel", "CognitiveRadioDecision", "CognitiveDecisionService", "CognitiveDecisionSnapshot", "LiveReceiverFeedback",
     "EnergyDetectionResult", "InterferenceDetectionResult", "PrimaryUserObservation",
     "PrimaryUserProtectionPolicy", "SpectrumAllocation", "SpectrumChannelState",
     "SpectrumDashboardSnapshot", "SpectrumMonitor", "SpectrumScanRow",
