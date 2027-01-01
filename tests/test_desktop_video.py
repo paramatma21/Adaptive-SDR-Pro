@@ -179,3 +179,19 @@ def test_operations_require_active_service():
         service.transmit_once()
     with pytest.raises(RuntimeError, match="not active"):
         service.receive_indication("mac-indication")
+
+def test_mac_video_admission_failure_is_not_counted_as_transmitted():
+    source = FakeSource((raw_frame(),))
+    encoder = FakeEncoder((encoded_frame(),))
+    playback = FakePlayback()
+    service = VideoCommunicationService(
+        source, encoder, lambda _unit: False, playback
+    )
+    service.start(source_background=False, playback_background=False)
+
+    with pytest.raises(BufferError, match="rejected by the MAC"):
+        service.transmit_once()
+
+    snapshot = service.snapshot()
+    assert snapshot.transmitted_access_units == 0
+    assert snapshot.errors == 1
