@@ -67,8 +67,8 @@ class TwoB210LinkProfile:
         checks = (
             (a.tx_frequency_hz, b.radio.frequency_hz, "endpoint A TX must match endpoint B RX frequency"),
             (b.tx_frequency_hz, a.radio.frequency_hz, "endpoint B TX must match endpoint A RX frequency"),
-            (a.tx_sample_rate, b.radio.sample_rate, "endpoint A TX rate must match endpoint B RX rate"),
-            (b.tx_sample_rate, a.radio.sample_rate, "endpoint B TX rate must match endpoint A RX rate"),
+            (a.tx_sample_rate, b.radio.sample_rate, "endpoint A TX sample rate must match endpoint B RX sample rate"),
+            (b.tx_sample_rate, a.radio.sample_rate, "endpoint B TX sample rate must match endpoint A RX sample rate"),
         )
         for actual, expected, message in checks:
             if not math.isclose(actual, expected, rel_tol=0.0, abs_tol=1.0 if "frequency" in message else 1e-3):
