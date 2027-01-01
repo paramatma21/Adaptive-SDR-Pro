@@ -16,7 +16,7 @@ The repository now contains software-side implementations and repeatable validat
 | 17.16 Cognitive radio hardware validation | Synthetic-IQ energy sensing, interference classification, available-channel selection and fail-closed primary-user policy scenario | Synthetic IQ only; live spectrum measurements and regulatory assessment pending |
 | 17.17 Full-system stress testing | Bounded stress runner with per-operation latency, p50/p95/max, CPU time, throughput, failure count and Python-traced peak memory | Software workload only; sustained RF stress pending |
 | 17.18 Experimental results collection | Timestamped JSONL experiment records with explicit scope, status, metrics and notes | Only actual measured values should be recorded; no inferred RF metrics |
-| 17.19 Comparison with existing SDR systems | Metric-pair comparison helper requiring explicit baseline/candidate values and higher/lower-is-better direction | Comparison tooling implemented; comparable, sourced measurements still required |
+| 17.19 Comparison with existing SDR systems | Matched fixed-robust BPSK/repetition vs trained adaptive-ACM MAC/PHY software benchmark, plus provenance-checked external dataset comparator | Internal matched software comparison runs in the Phase 17 report; external SDR comparison still requires comparable sourced measurements |
 | 17.20 Research performance analysis | Mean, median, nearest-rank p50/p95, min/max and population standard deviation | Analysis is limited to supplied or measured samples |
 | 17.21 Final system validation and documentation | Repeatable software audit runner and explicit software-vs-hardware status report | Software audit can pass while all hardware-dependent validation remains pending |
 
@@ -86,7 +86,7 @@ Audio, video and AI software integration regression suites:
 
 ## Status
 
-The software-side implementation for milestones 17.11–17.21 is committed. The repository's Python 3.12 GitHub Actions full-suite run passed **2,368 tests, 197 subtests, with 43 skipped and 0 failures** on 2027-01-01. This is software CI evidence only. Phase 17.19 still needs comparable, sourced baseline measurements. Hardware validation and experimental RF results remain pending.
+The software-side implementation for milestones 17.11–17.21 is committed. The repository's Python 3.12 GitHub Actions full-suite run passed **2,368 tests, 197 subtests, with 43 skipped and 0 failures** on 2027-01-01. This is software CI evidence only. Phase 17.19 now runs a matched in-repository fixed-robust vs adaptive-ACM MAC/PHY comparison using identical workload/channel settings and reports goodput, p95 latency, data-frame count, retransmissions and profile selection. This is software-simulation evidence, not a comparison with unrelated external SDR products. External platform comparison and physical RF experiments remain pending.
 
 
 ## Phase 17.19 comparison tooling addendum — 2027-01-01
@@ -99,11 +99,15 @@ timestamps and warns that identical scenario labels do not prove identical
 test conditions.
 
 No competitor values have been inserted as if they were measured by this
-project. Published SDR latency studies use different radios, host systems,
-sample rates and test methods; those values cannot be fairly compared to the
-project's software-loopback timings. Phase 17.19's software comparison tooling
-is implemented; the evidence-based comparison remains pending comparable
-measurements collected under a documented common test protocol.
+project. The Phase 17 runner now executes a matched internal fixed-robust
+BPSK/repetition baseline against the trained adaptive compact-ACM model using
+the same message set, MAC/ARQ, TDD schedule, channel seed, SNR, CFO and packet
+erasure pattern. The generated comparison reports goodput, p95 latency,
+retransmissions and selected modulation/coding profiles. This completes the
+reproducible internal software benchmark. It does not establish superiority
+over GNU Radio, srsRAN, OpenAirInterface or other external SDR platforms.
+Those comparisons remain pending until comparable sourced measurements are
+collected under a common protocol.
 
 
 ## UHD burst transport software adapter — 2027-01-01
