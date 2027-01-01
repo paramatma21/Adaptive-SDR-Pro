@@ -60,7 +60,7 @@ missing/stale or all channels are blocked, it does not switch frequency.
 
 The desktop AI adapter now accepts an optional receiver-feedback provider.
 The provider must supply the actual accepted session-bound `ReceivedQuality`
-report, its monotonic receive time, and measured BER/PER counters. The adapter
+report, its monotonic receive time, and measured receiver SNR/SINR plus peer ACK/NACK packet-error-rate (PER) counters. The adapter
 deduplicates report sequence/session pairs before forwarding them to
 `AdvancedAIMacRuntime`. No synthetic feedback is generated.
 
@@ -82,7 +82,7 @@ the MAC closes its media/transfer callbacks before releasing the runtime.
 Added tests:
 - `tests/test_desktop_cognitive_radio.py`
 - `tests/test_mac_receiver_feedback_provider.py`
-- `tests/test_secure_bidirectional_mac_runtime.py`
+- `tests/test_secure_bidirectional_mac_runtime.py`.py`
 - expanded `tests/test_desktop_ai.py`, `tests/test_desktop_radio.py`,
   and `tests/test_desktop_integration.py`
 
