@@ -1,0 +1,15 @@
+Simulated tests, Linux, GNU Radio 3.10.9.2. NOT over the air.
+case             MER dB  pre-FEC BER  RS fixed  uncorr     PER  post BER  SHA-256
+clean              58.5     0.00e+00         0       0   0.000         0  PASS
+AWGN 25 dB         24.1     2.03e-04         0       0   0.000         0  PASS
+AWGN 18 dB         18.4     3.38e-02       619       0   0.000         0  PASS
+CFO +9 kHz         27.1     0.00e+00         0       0   0.000         0  PASS
+CFO -9 kHz         27.1     2.20e-06         0       0   0.000         0  PASS
+timing offset      27.1     7.35e-07         0       0   0.000         0  PASS
+phase error        27.1     3.67e-07         0       0   0.000         0  PASS
+multipath          26.6     2.83e-05         0       0   0.000         0  PASS
+clock +4 ppm       24.6     1.21e-03         0       0   0.000         0  PASS
+noise both ends    24.1     1.77e-04         0       0   0.000         0  PASS
+combined           20.3     1.52e-02        77       0   0.000         0  PASS
+negative control (8 dB must fail): PASS
+ALL TESTS PASSED
