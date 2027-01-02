@@ -15,12 +15,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install native media test libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libopus0 libportaudio2
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install project and test dependencies
-        run: python -m pip install -e ".[dev]"
+      - name: Install CPU PyTorch
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
+      - name: Install project and complete test dependencies
+        run: python -m pip install -e ".[dev,ai-test,media,media-test]"
       - name: Run test suite
         run: python -m pytest -q -rs
